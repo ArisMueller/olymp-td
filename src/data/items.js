@@ -12,6 +12,7 @@ export const RARITIES = [
 ];
 
 export const GEAR_SLOTS = 4;
+export const CHEST_SLOTS = 4; // Truhe für abgelegte Ausrüstung (in der Bauphase gratis tauschen)
 export const POTION_SLOTS = 2;
 export const POTION_STACK = 3; // so viele gleiche Tränke passen in ein Fach
 export const GEAR_SELL_REFUND = 0.5; // Verkauf: die Hälfte von allem, was man dafür bezahlt hat
@@ -32,7 +33,7 @@ export const GEAR = {
     name: 'Hoplon',
     icon: '🛡️',
     stat: 'armor',
-    values: [0.08, 0.12, 0.17, 0.22],
+    values: [0.2, 0.28, 0.36, 0.45], // wird zur Rüstung des Helden addiert (höchstens 80 % insgesamt)
     legendary: 'Jeder 4. Treffer gegen den Helden wird ganz abgeblockt.',
   },
   boots: {
@@ -88,7 +89,7 @@ export function statText(stat, v) {
     case 'damage':
       return `+${pct} % Schaden`;
     case 'armor':
-      return `${pct} % weniger Schaden`;
+      return `+${pct} % Rüstung`;
     case 'speed':
       return `+${pct} % Lauftempo`;
     case 'health':
@@ -96,7 +97,7 @@ export function statText(stat, v) {
     case 'cooldown':
       return `−${pct} % Abklingzeit`;
     case 'regen':
-      return `+${v} Leben pro Sekunde, auch im Kampf`;
+      return `+${v} Leben/s, auch im Kampf`;
     case 'xp':
       return `+${pct} % Erfahrung`;
     case 'attackSpeed':

@@ -89,41 +89,50 @@ export class Shop {
 
     // ---------- Ausrüstung ----------
     const used = hero.gear.filter(Boolean).length;
-    this.text(160, 132, `Ausrüstung · ${used} von ${hero.gear.length} Plätzen belegt`, 17, '#bfae9c');
+    const inChest = hero.chest.filter(Boolean).length;
+    this.text(
+      160,
+      132,
+      `Ausrüstung · angelegt ${used} von ${hero.gear.length} · Truhe ${inChest} von ${hero.chest.length}`,
+      17,
+      '#bfae9c'
+    );
     GEAR_ORDER.forEach((id, i) => {
       const item = GEAR[id];
       const y = 175 + i * 54;
-      const slot = hero.gear.findIndex((g) => g && g.id === id);
-      const owned = slot >= 0 ? hero.gear[slot] : null;
+      const where = scene.findOwned(id); // { list, slot } oder null
+      const owned = where ? hero[where.list][where.slot] : null;
+      const equipped = where && where.list === 'gear';
 
       const row = this.add(scene.add.rectangle(450, y, 590, 50, 0x2a2017).setInteractive());
       row.on('pointerover', () => this.showInfo(id));
-      if (owned) row.setStrokeStyle(2, RARITIES[owned.rarity].color);
+      if (owned) row.setStrokeStyle(equipped ? 3 : 1, RARITIES[owned.rarity].color);
 
-      this.text(172, y, item.icon, 24, '#ffffff').setOrigin(0.5);
-      const nameColor = owned ? RARITIES[owned.rarity].text : '#f4e9dc';
-      const name = owned ? `${item.name} · ${RARITIES[owned.rarity].name}` : item.name;
-      this.text(196, y - 20, name, 16, nameColor);
+      // Teile in der Truhe sind blasser: Sie wirken erst, wenn sie angelegt sind
+      this.text(172, y, item.icon, 24, '#ffffff').setOrigin(0.5).setAlpha(owned && !equipped ? 0.45 : 1);
+      this.text(196, y - 20, item.name, 15, owned ? RARITIES[owned.rarity].text : '#f4e9dc');
       let line = statText(item.stat, item.values[owned ? owned.rarity : 0]);
-      if (owned && owned.rarity < 3) line += `   ›  ${statText(item.stat, item.values[owned.rarity + 1])}`;
-      if (owned && owned.rarity === 3) line += '   ★ legendärer Effekt';
-      this.text(196, y + 2, line, 13, '#bfae9c');
+      if (owned) line = `${RARITIES[owned.rarity].name} · ${line}${owned.rarity === 3 ? ' ★' : ''}`;
+      if (owned && !equipped) line = `📦 Truhe · ${line}`;
+      this.text(196, y + 2, line, 12, '#bfae9c');
 
       if (owned) {
+        const { list, slot } = where;
+        this.button(492, y, 80, equipped ? 'Ablegen' : 'Anlegen', 0xe9c25a, true, () => scene.toggleEquip(list, slot));
         const refund = scene.gearRefund(owned);
-        this.button(578, y, 104, `Verkaufen +${refund}`, 0x8a7a6a, true, () => scene.sellGear(slot));
+        this.button(590, y, 100, `Verkaufen +${refund}`, 0x8a7a6a, true, () => scene.sellGear(list, slot));
         if (owned.rarity < 3) {
           const next = RARITIES[owned.rarity + 1];
           const cost = GEAR_COSTS[owned.rarity + 1];
-          this.button(686, y, 100, `${next.name} ${cost}`, next.color, gold >= cost, () => scene.upgradeGear(slot));
+          this.button(692, y, 96, `${next.name} ${cost}`, next.color, gold >= cost, () => scene.upgradeGear(list, slot));
         } else {
-          this.text(686, y, 'Max ★', 15, RARITIES[3].text).setOrigin(0.5);
+          this.text(692, y, 'Max ★', 15, RARITIES[3].text).setOrigin(0.5);
         }
       } else {
-        const full = used >= hero.gear.length;
+        const can = scene.canBuyGear(id);
         const cost = GEAR_COSTS[0];
-        const label = full ? 'Kein Platz' : `Kaufen ${cost}`;
-        this.button(686, y, 100, label, RARITIES[0].color, !full && gold >= cost, () => scene.buyGear(id));
+        const label = can ? `Kaufen ${cost}` : 'Kein Platz';
+        this.button(692, y, 96, label, RARITIES[0].color, can && gold >= cost, () => scene.buyGear(id));
       }
     });
 
@@ -144,7 +153,7 @@ export class Shop {
 
     // ---------- Details ----------
     this.add(scene.add.rectangle(950, 510, 350, 200, 0x14100d).setStrokeStyle(2, 0x3e2f24));
-    this.infoText = this.text(785, 418, '', 14, '#e2d4c4', { wordWrap: { width: 330 }, lineSpacing: 3 });
+    this.infoText = this.text(785, 416, '', 13, '#e2d4c4', { wordWrap: { width: 330 }, lineSpacing: 1 });
     this.showInfo(this.infoId);
   }
 
@@ -165,6 +174,8 @@ export class Shop {
     const lines = [`${item.icon} ${item.name}`, ''];
     RARITIES.forEach((r, i) => lines.push(`${r.name}: ${statText(item.stat, item.values[i])}`));
     lines.push('', `★ Legendär zusätzlich: ${item.legendary}`);
+    if (item.stat === 'armor') lines.push('Rüstung wehrt diesen Anteil vom Schaden ab.');
+    lines.push('Abgelegte Teile kommen in die Truhe.');
     this.infoText.setText(lines.join('\n'));
   }
 }

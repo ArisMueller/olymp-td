@@ -35,6 +35,9 @@ export class GameScene extends Phaser.Scene {
     this.waves = WAVES_MAP1;
 
     this.gold = this.map.startGold;
+    // Nur auf dem eigenen PC zum Testen: ?gold=1000 gibt mehr Startgold
+    const testGold = Number(new URLSearchParams(window.location.search).get('gold'));
+    if (import.meta.env.DEV && testGold) this.gold = testGold;
     this.lives = this.map.startLives;
     this.waveIndex = 0; // wie viele Wellen schon gestartet wurden
     this.spawnQueue = []; // Gegner, die in der aktuellen Welle noch kommen
@@ -743,17 +746,48 @@ export class GameScene extends Phaser.Scene {
     this.updateInventory();
   }
 
+  // Wo liegt dieses Teil? { list: 'gear' oder 'chest', slot } oder null
+  findOwned(id) {
+    for (const list of ['gear', 'chest']) {
+      const slot = this.hero[list].findIndex((g) => g && g.id === id);
+      if (slot >= 0) return { list, slot };
+    }
+    return null;
+  }
+
+  // Neues Teil: zuerst auf einen freien Platz, sonst in die Truhe
+  canBuyGear(id) {
+    const hero = this.hero;
+    return !this.findOwned(id) && (hero.gear.includes(null) || hero.chest.includes(null));
+  }
+
   buyGear(id) {
     const hero = this.hero;
-    const free = hero.gear.indexOf(null);
-    if (free < 0 || hero.gear.some((g) => g && g.id === id)) return;
+    if (!this.canBuyGear(id)) return;
     if (!this.pay(GEAR_COSTS[0])) return;
-    hero.gear[free] = { id, rarity: 0, spent: GEAR_COSTS[0] };
+    const list = hero.gear.includes(null) ? 'gear' : 'chest';
+    hero[list][hero[list].indexOf(null)] = { id, rarity: 0, spent: GEAR_COSTS[0] };
+    if (list === 'chest') this.floatText(640, 560, 'In die Truhe gelegt (alle Plätze belegt)', '#e9c25a');
     this.afterShopping();
   }
 
-  upgradeGear(slot) {
-    const g = this.hero.gear[slot];
+  // Anlegen oder ablegen (gratis, nur in der Bauphase)
+  toggleEquip(list, slot) {
+    const hero = this.hero;
+    const other = list === 'gear' ? 'chest' : 'gear';
+    const free = hero[other].indexOf(null);
+    if (free < 0) {
+      const msg = other === 'gear' ? 'Alle Plätze belegt: zuerst ein Teil ablegen' : 'Die Truhe ist voll';
+      this.floatText(640, 560, msg, '#ff8a7a');
+      return;
+    }
+    hero[other][free] = hero[list][slot];
+    hero[list][slot] = null;
+    this.afterShopping();
+  }
+
+  upgradeGear(list, slot) {
+    const g = this.hero[list][slot];
     if (!g || g.rarity >= 3) return;
     const cost = GEAR_COSTS[g.rarity + 1];
     if (!this.pay(cost)) return;
@@ -767,11 +801,11 @@ export class GameScene extends Phaser.Scene {
     return Math.floor(g.spent * GEAR_SELL_REFUND);
   }
 
-  sellGear(slot) {
-    const g = this.hero.gear[slot];
+  sellGear(list, slot) {
+    const g = this.hero[list][slot];
     if (!g) return;
     this.gold += this.gearRefund(g);
-    this.hero.gear[slot] = null;
+    this.hero[list][slot] = null;
     this.hero.health = Math.min(this.hero.health, this.hero.maxHealth);
     this.afterShopping();
   }
@@ -1549,7 +1583,7 @@ export class GameScene extends Phaser.Scene {
               const slot = h.gear.findIndex((g) => g && g.id === id);
               if (slot < 0 && this.gold >= GEAR_COSTS[0] + 60) this.buyGear(id);
               else if (slot >= 0 && h.gear[slot].rarity < 3 && this.gold >= GEAR_COSTS[h.gear[slot].rarity + 1] + 60) {
-                this.upgradeGear(slot);
+                this.upgradeGear('gear', slot);
               }
             }
           }

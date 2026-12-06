@@ -7,7 +7,7 @@ import {
   RANK_COOLDOWN,
   respawnTime,
 } from '../data/heroes.js';
-import { GEAR, GEAR_SLOTS, POTION_SLOTS } from '../data/items.js';
+import { GEAR, GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS } from '../data/items.js';
 
 const FONT = 'Georgia, serif';
 const MELEE_ACQUIRE = 110; // so nah müssen Gegner sein, damit ein Nahkämpfer sie von selbst angreift
@@ -34,7 +34,9 @@ export class Hero {
     this.abilityCooldowns = def.abilities.map(() => 0);
 
     // Inventar: Ausrüstung { id, rarity, spent } und Tränke { id, count }
+    // Angelegte Ausrüstung wirkt, die Truhe (chest) bewahrt abgelegte Teile auf
     this.gear = new Array(GEAR_SLOTS).fill(null);
+    this.chest = new Array(CHEST_SLOTS).fill(null);
     this.potions = new Array(POTION_SLOTS).fill(null);
     this.hermesTimer = 0; // Trank des Hermes: schneller
     this.sprintTimer = 0; // legendäre Flügelschuhe: kurz noch schneller
