@@ -89,14 +89,16 @@ export const HEROES = {
     regen: 8,
     abilities: [
       {
-        id: 'plan',
-        name: 'Schlachtplan',
+        id: 'rain',
+        name: 'Speerhagel',
         key: 'Q',
-        target: 'self',
-        cooldown: 16000,
-        radius: 240,
-        duration: 8000,
-        desc: 'Türme in ihrer Nähe schiessen eine Weile schneller und weiter.',
+        target: 'point',
+        cooldown: 10000,
+        castRange: 380,
+        radius: 85,
+        damage: 35, // pro Speer-Welle, es kommen 3 Wellen
+        volleys: 3,
+        desc: 'Drei Wellen von Speeren regnen auf die Stelle der Maus, auch auf Flieger.',
       },
       {
         id: 'aegis',
@@ -104,9 +106,10 @@ export const HEROES = {
         key: 'W',
         target: 'self',
         cooldown: 15000,
-        radius: 180,
+        radius: 200,
         duration: 6000,
-        desc: 'Athene und Hopliten in der Nähe nehmen eine Weile 70 % weniger Schaden.',
+        heal: 0.25, // heilt sofort diesen Anteil der Lebenspunkte
+        desc: 'Athene und Hopliten in der Nähe werden geheilt und nehmen eine Weile 70 % weniger Schaden.',
       },
       {
         id: 'spear',

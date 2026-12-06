@@ -315,18 +315,26 @@ export class Hero {
         used = true;
         break;
       }
-      case 'plan': {
-        const towers = near(scene.towers.filter((t) => t.def.kind === 'ranged'), this.x, this.y, ab.radius);
-        for (const t of towers) t.applyBuff(dur);
-        used = towers.length > 0;
-        if (used) scene.burst(this.x, this.y, ab.radius, 0xe9c25a);
+      case 'rain': {
+        const p = clampToRange(ab.castRange);
+        scene.spearRain(p.x, p.y, ab.radius, dmg, ab.volleys);
+        used = true;
         break;
       }
       case 'aegis': {
         const soldiers = near(scene.allSoldiers().filter((s) => s !== this), this.x, this.y, ab.radius);
-        for (const s of soldiers) s.applyShield(dur);
-        this.shieldTimer = dur;
-        this.body.setStrokeStyle(4, 0x5b9bd8);
+        for (const unit of [this, ...soldiers]) {
+          unit.health = Math.min(unit.maxHealth, unit.health + unit.maxHealth * ab.heal);
+          if (unit === this) {
+            this.shieldTimer = dur;
+            this.body.setStrokeStyle(4, 0x5b9bd8);
+          } else {
+            unit.applyShield(dur);
+          }
+          unit.draw();
+          scene.shieldBubble(unit, unit === this ? 24 : 16);
+          scene.floatText(unit.x, unit.y - 22, '+', '#7ec8ff');
+        }
         used = true;
         scene.burst(this.x, this.y, ab.radius, 0x5b9bd8);
         break;

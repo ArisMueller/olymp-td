@@ -42,6 +42,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies = [];
     this.towers = [];
     this.projectiles = [];
+    this.bubbles = []; // sichtbare Ägis-Schilde rund um Held und Hopliten
     this.seenTypes = new Set(); // welche Gegnerarten schon aufgetaucht sind (für die Hinweise)
 
     this.input.mouse.disableContextMenu(); // Rechtsklick ist für den Helden, nicht fürs Browsermenü
@@ -451,6 +452,7 @@ export class GameScene extends Phaser.Scene {
         .text(x, 670, `${ab.key}  ${ab.name}`, { fontFamily: FONT, fontSize: '14px', color: '#f4e9dc' })
         .setOrigin(0.5)
         .setDepth(43);
+      if (label.width > 122) label.setScale(122 / label.width); // lange Namen passen in den Knopf
       const sub = this.add
         .text(x, 691, '', { fontFamily: FONT, fontSize: '13px', color: '#e9c25a' })
         .setOrigin(0.5)
@@ -611,6 +613,49 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  // Athenes Speerhagel: mehrere Wellen von Speeren fallen auf die Stelle (treffen auch Flieger)
+  spearRain(x, y, radius, damage, volleys) {
+    const mark = this.add.circle(x, y, radius, 0xdfe6ee, 0.12).setStrokeStyle(2, 0xdfe6ee, 0.6).setDepth(8);
+    for (let v = 0; v < volleys; v++) {
+      const last = v === volleys - 1;
+      for (let i = 0; i < 7; i++) {
+        // zufällige Stelle im Kreis
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * radius * 0.9;
+        const sx = x + Math.cos(a) * r;
+        const sy = y + Math.sin(a) * r;
+        const spear = this.add.rectangle(sx, sy - 90, 3, 22, 0xdfe6ee).setStrokeStyle(1, 0x5a5a5a).setDepth(31);
+        const hits = i === 0; // nur ein Speer pro Welle löst den Schaden aus
+        this.tweens.add({
+          targets: spear,
+          y: sy,
+          duration: 220,
+          delay: 150 + v * 300 + i * 25,
+          onComplete: () => {
+            spear.destroy();
+            if (!hits) return;
+            for (const e of this.enemies) {
+              if (e.targetable && Math.hypot(e.x - x, e.drawY - y) <= radius + e.stats.size / 2) {
+                e.takeDamage(damage, 'physical');
+              }
+            }
+            this.burst(x, y, radius * 0.6, 0xdfe6ee);
+            if (last) mark.destroy();
+          },
+        });
+      }
+    }
+  }
+
+  // Ein sichtbarer Schild-Ring um eine Einheit (Athenes Ägis)
+  shieldBubble(unit, size) {
+    const old = this.bubbles.find((b) => b.unit === unit);
+    if (old) return;
+    const b = this.add.circle(unit.x, unit.y, size, 0x5b9bd8, 0.25).setStrokeStyle(2, 0x9fd0ff).setDepth(17);
+    b.unit = unit;
+    this.bubbles.push(b);
+  }
+
   // Athenes Speer der Weisheit: trifft alle Gegner auf einer Linie (auch Flieger).
   // Er ist Magie und geht deshalb durch Rüstung.
   spearLine(x1, y1, x2, y2, width, damage) {
@@ -661,6 +706,17 @@ export class GameScene extends Phaser.Scene {
     this.projectiles = this.projectiles.filter((p) => {
       if (p.done) p.destroy();
       return !p.done;
+    });
+
+    // Ägis-Schilde folgen ihrer Einheit und verschwinden, wenn sie ablaufen
+    this.bubbles = this.bubbles.filter((b) => {
+      if (b.unit.dead || b.unit.shieldTimer <= 0) {
+        b.destroy();
+        return false;
+      }
+      b.setPosition(b.unit.x, b.unit.y);
+      b.setAlpha(b.unit.shieldTimer < 1000 ? 0.5 + 0.5 * Math.sin(time / 60) : 1); // blinkt kurz vor dem Ende
+      return true;
     });
 
     // Besiegte und durchgekommene Gegner wegräumen
@@ -849,8 +905,8 @@ export class GameScene extends Phaser.Scene {
           const d = Math.hypot(target.x - h.x, target.y - h.y);
           h.def.abilities.forEach((ab, i) => {
             if (h.abilityCooldowns[i] > 0) return;
-            // Stärkende Fähigkeiten (Schlachtplan, Ägis) wirken auch ohne Gegner direkt daneben
-            const support = ab.id === 'plan' || ab.id === 'aegis';
+            // Die Ägis wirkt auch ohne Gegner direkt daneben
+            const support = ab.id === 'aegis';
             if (ab.target === 'self' && !support && d > 90) return;
             if (ab.target !== 'self' && d > (ab.castRange || ab.length || 200)) return;
             h.useAbility(i, target.x, target.drawY);
