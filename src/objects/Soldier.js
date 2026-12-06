@@ -44,7 +44,7 @@ export class Soldier {
     }
 
     // Ziel loslassen, wenn es besiegt ist oder zu weit weg
-    if (this.target && (this.target.dead || this.target.reachedEnd || !this.barracks.isInBlockRange(this.target))) {
+    if (this.target && (!this.target.targetable || !this.barracks.isInBlockRange(this.target))) {
       if (this.target.blocker === this) this.target.blocker = null;
       this.target = null;
     }
@@ -59,7 +59,7 @@ export class Soldier {
       } else {
         this.cooldown -= delta;
         if (this.cooldown <= 0) {
-          this.target.takeDamage(this.stats.damage);
+          this.target.takeDamage(this.stats.damage, 'physical');
           this.cooldown = this.stats.attackDelay;
         }
       }

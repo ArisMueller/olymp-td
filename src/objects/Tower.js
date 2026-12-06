@@ -22,7 +22,7 @@ export class Tower extends Building {
   findTarget(enemies) {
     let best = null;
     for (const enemy of enemies) {
-      if (enemy.dead || enemy.reachedEnd) continue;
+      if (!enemy.targetable) continue;
       const dist = Math.hypot(enemy.x - this.x, enemy.y - this.y);
       if (dist > this.stats.range) continue;
       if (!best || enemy.traveled > best.traveled) best = enemy;

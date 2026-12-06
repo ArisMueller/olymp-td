@@ -1,4 +1,4 @@
-// Karte 1: Küstendorf
+﻿// Karte 1: Küstendorf
 // Alles in Bildpunkten (Pixel). Das Spielfeld ist 1280 breit und 720 hoch.
 // (0, 0) ist oben links.
 
@@ -6,7 +6,7 @@ export const MAP1 = {
   name: 'Küstendorf',
 
   // Startwerte
-  startGold: 200,
+  startGold: 260,
   startLives: 20,
 
   // Der Weg der Gegner: Sie laufen von Punkt zu Punkt.

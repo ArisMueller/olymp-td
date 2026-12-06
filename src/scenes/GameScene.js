@@ -35,6 +35,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies = [];
     this.towers = [];
     this.projectiles = [];
+    this.seenTypes = new Set(); // welche Gegnerarten schon aufgetaucht sind (für die Hinweise)
 
     this.drawMap();
     this.rangePreview = this.add.circle(0, 0, 100).setDepth(30).setVisible(false);
@@ -354,7 +355,12 @@ export class GameScene extends Phaser.Scene {
       this.spawnTimer -= delta;
       if (this.spawnTimer <= 0) {
         const next = this.spawnQueue.shift();
-        this.enemies.push(new Enemy(this, ENEMIES[next.type], this.map.path));
+        const stats = ENEMIES[next.type];
+        this.enemies.push(new Enemy(this, stats, this.map.path));
+        if (!this.seenTypes.has(next.type)) {
+          this.seenTypes.add(next.type);
+          if (stats.intro) this.announce(stats.intro, stats.boss);
+        }
         this.spawnTimer = next.wait;
         // Alle Gegner dieser Welle sind unterwegs: Countdown zur nächsten Welle beginnt
         if (this.spawnQueue.length === 0 && this.waveIndex < this.waves.length) {
@@ -371,7 +377,24 @@ export class GameScene extends Phaser.Scene {
 
   fireProjectile(tower, target) {
     const look = tower.def.projectile;
-    this.projectiles.push(new Projectile(this, tower.x, tower.y, target, tower.stats.damage, look));
+    const type = tower.def.magic ? 'magic' : 'physical';
+    this.projectiles.push(new Projectile(this, tower.x, tower.y, target, tower.stats.damage, look, type));
+  }
+
+  // Zentauren werfen Speere auf Hopliten
+  fireEnemySpear(enemy, soldier, damage) {
+    const look = { shape: 'arrow', color: 0x2b1a0e, speed: 450 };
+    this.projectiles.push(new Projectile(this, enemy.x, enemy.drawY, soldier, damage, look));
+  }
+
+  // Alle Hopliten, die gerade leben (für die Speerwürfe der Zentauren)
+  allSoldiers() {
+    const result = [];
+    for (const tower of this.towers) {
+      if (!tower.soldiers) continue;
+      for (const s of tower.soldiers) if (!s.dead) result.push(s);
+    }
+    return result;
   }
 
   // ---------- Spielablauf (läuft viele Male pro Sekunde) ----------
@@ -403,7 +426,7 @@ export class GameScene extends Phaser.Scene {
         return false;
       }
       if (enemy.reachedEnd) {
-        this.lives -= 1;
+        this.lives -= enemy.stats.livesCost || 1;
         enemy.destroy();
         return false;
       }
@@ -452,6 +475,21 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  // Grosser Hinweis oben in der Mitte, z. B. wenn ein neuer Gegner auftaucht
+  announce(text, important = false) {
+    const t = this.add
+      .text(640, 95, text, {
+        fontFamily: FONT,
+        fontSize: important ? '30px' : '24px',
+        color: important ? '#ff8a7a' : '#f4e9dc',
+        backgroundColor: '#14100dcc',
+        padding: { x: 16, y: 8 },
+      })
+      .setOrigin(0.5)
+      .setDepth(46);
+    this.tweens.add({ targets: t, alpha: 0, delay: 3500, duration: 800, onComplete: () => t.destroy() });
+  }
+
   // Kleine Schrift, die nach oben schwebt und verblasst (z. B. «+6» Gold)
   floatText(x, y, text, color) {
     const t = this.add
@@ -462,36 +500,78 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---------- Testmodus (nur auf dem eigenen PC) ----------
-  // Adresse mit ?autotest öffnen: Das Spiel baut selbst Türme, startet die Wellen
-  // und meldet jede Sekunde den Zustand in der Browser-Konsole.
+  // Adresse mit ?autotest öffnen: Ein «Computerspieler» spielt die Karte wie ein normaler
+  // Spieler (baut und baut aus, sobald das Gold reicht, startet Wellen nicht früher),
+  // auf 4-fachem Tempo. Jede Sekunde meldet er den Zustand in der Browser-Konsole.
   startAutotest() {
     if (!import.meta.env.DEV || !new URLSearchParams(window.location.search).has('autotest')) return;
 
-    this.gold = 1000;
+    // Bauplätze: 0 oben Mitte-links, 1 links, 2 Mitte, 3 unten Mitte, 4 Mitte-rechts,
+    // 5 oben rechts, 6 unten rechts, 7 rechts, 8 rechts unten
     const plan = [
-      [1, 'barracks'],
-      [0, 'archer'],
-      [2, 'temple'],
-      [3, 'archer'],
+      ['build', 1, 'archer'],
+      ['build', 2, 'barracks'],
+      ['build', 4, 'temple'],
+      ['build', 0, 'archer'],
+      ['upgrade', 1],
+      ['build', 6, 'archer'],
+      ['upgrade', 4],
+      ['build', 7, 'temple'],
+      ['upgrade', 2],
+      ['upgrade', 0],
+      ['upgrade', 6],
+      ['build', 3, 'archer'],
+      ['upgrade', 7],
+      ['upgrade', 4],
+      ['upgrade', 1],
+      ['build', 8, 'barracks'],
+      ['build', 5, 'archer'],
+      ['upgrade', 2],
+      ['upgrade', 3],
+      ['upgrade', 7],
+      ['upgrade', 6],
+      ['upgrade', 0],
+      ['upgrade', 8],
+      ['upgrade', 5],
+      ['upgrade', 3],
+      ['upgrade', 5],
+      ['upgrade', 8],
     ];
-    for (const [i, type] of plan) this.build(this.spotCircles[i], type);
-    this.upgrade(this.spotCircles[0].tower);
-    this.toggleSpeed();
-    this.startNextWave(true);
+    let step = 0;
+    const costOf = (action) => {
+      const entry = this.spotCircles[action[1]];
+      return action[0] === 'build' ? TOWERS[action[2]].levels[0].cost : entry.tower.upgradeCost;
+    };
 
+    this.speed = 4;
+    this.startNextWave(false);
+
+    this.time.addEvent({
+      delay: 250,
+      loop: true,
+      callback: () => {
+        while (step < plan.length && this.state === 'playing' && this.gold >= costOf(plan[step])) {
+          const action = plan[step];
+          const entry = this.spotCircles[action[1]];
+          if (action[0] === 'build') this.build(entry, action[2]);
+          else this.upgrade(entry.tower);
+          step += 1;
+        }
+      },
+    });
     this.time.addEvent({
       delay: 1000,
       loop: true,
       callback: () => {
-        const barracks = this.towers.find((t) => t.def.kind === 'barracks');
-        const alive = barracks ? barracks.soldiers.filter((s) => !s.dead).length : 0;
-        const blocked = this.enemies.filter((e) => e.blocker).length;
+        if (this.autotestDone) return;
+        const boss = this.enemies.find((e) => e.stats.boss);
         console.log(
-          `[autotest] Welle ${this.waveIndex}, Gegner ${this.enemies.length} (aufgehalten ${blocked}), ` +
-            `Hopliten am Leben ${alive}, Gold ${this.gold}, Leben ${this.lives}, ` +
-            `Countdown ${this.countdown === null ? '-' : Math.ceil(this.countdown / 1000)}, Zustand ${this.state}`
+          `[autotest] Welle ${this.waveIndex}/${this.waves.length}, Gegner ${this.enemies.length}, ` +
+            `Gold ${this.gold}, Leben ${this.lives}, Bau-Schritt ${step}/${plan.length}` +
+            (boss ? `, Boss-Leben ${Math.round(boss.health)}` : '') +
+            `, Zustand ${this.state}`
         );
-        if (this.countdown !== null && this.countdown < WAVE_PAUSE - 3000) this.startNextWave(true);
+        if (this.state !== 'playing') this.autotestDone = true;
       },
     });
   }

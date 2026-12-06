@@ -1,4 +1,4 @@
-// Die Werte der Türme. Jeder Turm hat 3 Stufen.
+﻿// Die Werte der Türme. Jeder Turm hat 3 Stufen.
 // Bei Stufe 1 ist cost der Baupreis, bei Stufe 2 und 3 der Preis fürs Ausbauen.
 //
 // Fernkampf-Türme (kind: 'ranged'):
@@ -19,9 +19,9 @@ export const TOWERS = {
     color: 0x3f6fb5,
     projectile: { shape: 'arrow', color: 0x3b2a1a, speed: 600 },
     levels: [
-      { cost: 70, damage: 10, range: 165, fireDelay: 800 },
-      { cost: 60, damage: 15, range: 180, fireDelay: 700 },
-      { cost: 90, damage: 22, range: 195, fireDelay: 600 },
+      { cost: 70, damage: 12, range: 165, fireDelay: 800 },
+      { cost: 60, damage: 18, range: 180, fireDelay: 700 },
+      { cost: 90, damage: 26, range: 195, fireDelay: 600 },
     ],
   },
 

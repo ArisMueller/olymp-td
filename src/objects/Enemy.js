@@ -1,5 +1,9 @@
-// Ein Gegner läuft den Weg entlang, bis er besiegt wird oder das Ende erreicht.
-// Im Moment ist er ein einfaches Quadrat mit Lebensbalken.
+// Ein Gegner läuft den Weg entlang, bis er besiegt wird oder das Stadttor erreicht.
+// Im Moment ist er ein Quadrat mit Lebensbalken (später kommen echte Grafiken).
+// Seine Werte und Fähigkeiten stehen in data/enemies.js.
+
+const FLY_HEIGHT = 22; // so hoch über dem Weg fliegen fliegende Gegner
+const REVIVE_TIME = 1500; // so lange liegt ein Skelett am Boden, bevor es aufsteht
 
 export class Enemy {
   constructor(scene, stats, path) {
@@ -7,28 +11,92 @@ export class Enemy {
     this.stats = stats;
     this.path = path;
 
+    this.maxHealth = stats.health;
     this.health = stats.health;
     this.nextPoint = 1; // zu welchem Wegpunkt er gerade läuft
     this.traveled = 0; // wie weit er schon gelaufen ist (für die Zielwahl der Türme)
     this.x = path[0].x;
     this.y = path[0].y;
+
     this.dead = false;
     this.reachedEnd = false;
+    this.flying = !!stats.flying;
+    this.revivesLeft = stats.revives || 0;
+    this.downed = false; // liegt am Boden (Skelett vor dem Aufstehen)
+    this.downTimer = 0;
+
     this.blocker = null; // der Hoplit, der ihn gerade aufhält
     this.attackCooldown = 0;
+    this.rangedCooldown = 0;
 
-    const s = stats.size;
-    this.body = scene.add.rectangle(this.x, this.y, s, s, stats.color).setStrokeStyle(2, 0x000000);
-    this.barBack = scene.add.rectangle(this.x, this.y - s / 2 - 8, s + 6, 5, 0x000000);
-    // Der grüne Balken wächst von links aus, damit er beim Schaden nach links schrumpft.
-    this.bar = scene.add.rectangle(this.x - (s + 6) / 2, this.y - s / 2 - 8, s + 6, 5, 0x6fd16f).setOrigin(0, 0.5);
-    this.body.setDepth(10);
-    this.barBack.setDepth(11);
-    this.bar.setDepth(12);
+    this.createShapes();
+  }
+
+  // Kann ein Turm ihn gerade anvisieren?
+  get targetable() {
+    return !this.dead && !this.reachedEnd && !this.downed;
+  }
+
+  // Wo er gezeichnet wird (Flieger etwas höher als ihr Schatten)
+  get drawY() {
+    return this.flying ? this.y - FLY_HEIGHT : this.y;
+  }
+
+  createShapes() {
+    const { size, color } = this.stats;
+    const scene = this.scene;
+    const depth = this.flying ? 25 : 10;
+
+    if (this.flying) {
+      this.shadow = scene.add.ellipse(this.x, this.y, size, size * 0.4, 0x000000, 0.3).setDepth(9);
+    }
+
+    // Rüstung: dicker grauer Rand. Magie-Schutz: blauer Rand. Sonst: dünner schwarzer Rand.
+    let strokeWidth = 2;
+    let strokeColor = 0x000000;
+    if (this.stats.armor) {
+      strokeWidth = 4;
+      strokeColor = 0xb0b8c4;
+    } else if (this.stats.magicResist) {
+      strokeWidth = 4;
+      strokeColor = 0x5b9bd8;
+    }
+    this.body = scene.add.rectangle(this.x, this.y, size, size, color).setStrokeStyle(strokeWidth, strokeColor);
+    this.body.setDepth(depth);
+
+    const barW = size + 6;
+    this.barBack = scene.add.rectangle(0, 0, barW, 5, 0x000000).setOrigin(0, 0.5).setDepth(depth + 1);
+    this.bar = scene.add.rectangle(0, 0, barW, 5, 0x6fd16f).setOrigin(0, 0.5).setDepth(depth + 2);
+
+    if (this.stats.boss) {
+      this.nameText = scene.add
+        .text(0, 0, this.stats.name, {
+          fontFamily: 'Georgia, serif',
+          fontSize: '16px',
+          color: '#ffffff',
+          stroke: '#000000',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5)
+        .setDepth(depth + 2);
+    }
+    this.draw();
   }
 
   update(delta) {
     if (this.dead || this.reachedEnd) return;
+
+    // Skelett liegt am Boden und steht gleich wieder auf
+    if (this.downed) {
+      this.downTimer -= delta;
+      if (this.downTimer <= 0) {
+        this.downed = false;
+        this.health = this.maxHealth / 2;
+        this.body.setAlpha(1);
+        this.draw();
+      }
+      return;
+    }
 
     // Wird er von einem Hopliten aufgehalten, bleibt er stehen und kämpft
     if (this.blocker && this.blocker.dead) this.blocker = null;
@@ -44,6 +112,14 @@ export class Enemy {
       return;
     }
 
+    // Zentauren werfen im Vorbeilaufen Speere auf Hopliten
+    if (this.stats.ranged) this.updateRanged(delta);
+
+    this.walk(delta);
+    this.draw();
+  }
+
+  walk(delta) {
     let step = (this.stats.speed * delta) / 1000;
     while (step > 0 && this.nextPoint < this.path.length) {
       const target = this.path[this.nextPoint];
@@ -63,36 +139,73 @@ export class Enemy {
         step = 0;
       }
     }
+    if (this.nextPoint >= this.path.length) this.reachedEnd = true;
+  }
 
-    if (this.nextPoint >= this.path.length) {
-      this.reachedEnd = true;
+  updateRanged(delta) {
+    const { range, damage, delay } = this.stats.ranged;
+    this.rangedCooldown -= delta;
+    if (this.rangedCooldown > 0) return;
+
+    let closest = null;
+    let closestDist = range;
+    for (const soldier of this.scene.allSoldiers()) {
+      const d = Math.hypot(soldier.x - this.x, soldier.y - this.y);
+      if (d <= closestDist) {
+        closest = soldier;
+        closestDist = d;
+      }
     }
-    this.draw();
+    if (!closest) return;
+    this.scene.fireEnemySpear(this, closest, damage);
+    this.rangedCooldown = delay;
+  }
+
+  // type: 'physical' (Pfeile, Hopliten) oder 'magic' (Tempel)
+  takeDamage(amount, type = 'physical') {
+    if (!this.targetable) return;
+    const blocked = type === 'magic' ? this.stats.magicResist || 0 : this.stats.armor || 0;
+    this.health -= amount * (1 - blocked);
+
+    if (this.health > 0) {
+      this.draw();
+      return;
+    }
+
+    if (this.revivesLeft > 0) {
+      // Skelett fällt um und steht gleich wieder auf
+      this.revivesLeft -= 1;
+      this.downed = true;
+      this.downTimer = REVIVE_TIME;
+      this.health = 0;
+      if (this.blocker) this.blocker = null;
+      this.body.setAlpha(0.35);
+      this.draw();
+      this.scene.floatText(this.x, this.drawY - 24, 'steht wieder auf …', '#e0d8c0');
+      return;
+    }
+    this.dead = true;
   }
 
   draw() {
-    const s = this.stats.size;
-    this.body.setPosition(this.x, this.y);
-    this.barBack.setPosition(this.x, this.y - s / 2 - 8);
-    const full = s + 6;
-    const part = Math.max(0, this.health / this.stats.health);
-    this.bar.setScale(part, 1);
-    this.bar.setPosition(this.x - full / 2, this.y - s / 2 - 8);
-  }
+    const size = this.stats.size;
+    const y = this.drawY;
+    this.body.setPosition(this.x, y);
+    if (this.shadow) this.shadow.setPosition(this.x, this.y + size * 0.3);
 
-  takeDamage(amount) {
-    if (this.dead) return;
-    this.health -= amount;
-    if (this.health <= 0) {
-      this.dead = true;
-    } else {
-      this.draw();
-    }
+    const barW = size + 6;
+    const barY = y - size / 2 - 8;
+    this.barBack.setPosition(this.x - barW / 2, barY);
+    this.bar.setPosition(this.x - barW / 2, barY);
+    this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
+    if (this.nameText) this.nameText.setPosition(this.x, barY - 14);
   }
 
   destroy() {
     this.body.destroy();
     this.barBack.destroy();
     this.bar.destroy();
+    if (this.shadow) this.shadow.destroy();
+    if (this.nameText) this.nameText.destroy();
   }
 }
