@@ -78,12 +78,14 @@ export const HEROES = {
 
   athene: {
     name: 'Athene',
-    role: 'Die Strategin: kämpft aus der Ferne und stärkt Türme und Hopliten',
+    role: 'Die Strategin: kämpft aus der Ferne und schützt ihre Hopliten',
     color: 0x5dade2,
     health: 300,
     damage: 20,
     attackDelay: 1000,
     attackRange: 170,
+    pierceEvery: 3, // jeder dritte Speer durchbohrt das Ziel ...
+    pierceExtra: 120, // ... und fliegt noch so weit dahinter weiter
     armor: 0.1,
     speed: 100,
     regen: 8,

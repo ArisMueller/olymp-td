@@ -40,6 +40,7 @@ export class Hero {
     this.moveTarget = null; // wohin der Spieler ihn geschickt hat
     this.attackCooldown = 0;
     this.shieldTimer = 0;
+    this.attackCount = 0; // zählt die Angriffe (Athene: jeder dritte Speer durchbohrt)
     this.leaping = false; // mitten im Kempa-Sprung
 
     this.body = scene.add.circle(this.x, this.y, 15, def.color).setStrokeStyle(3, 0xffffff).setDepth(16);
@@ -131,7 +132,10 @@ export class Hero {
         if (!this.ranged && !this.target.blocker) this.target.blocker = this;
         this.attackCooldown -= delta;
         if (this.attackCooldown <= 0) {
-          if (this.ranged) this.scene.fireHeroProjectile(this, this.target);
+          this.attackCount += 1;
+          const pierce = this.def.pierceEvery && this.attackCount % this.def.pierceEvery === 0;
+          if (pierce) this.scene.firePiercingSpear(this, this.target, this.def.pierceExtra);
+          else if (this.ranged) this.scene.fireHeroProjectile(this, this.target);
           else this.target.takeDamage(this.damage, 'physical');
           this.attackCooldown = this.def.attackDelay;
         }

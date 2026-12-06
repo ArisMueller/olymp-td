@@ -576,6 +576,18 @@ export class GameScene extends Phaser.Scene {
     this.projectiles.push(new Projectile(this, hero.x, hero.y, target, hero.damage, look));
   }
 
+  // Athenes durchbohrender Speer (jeder dritte Wurf): fliegt durch das Ziel hindurch
+  // und trifft alle Gegner auf der Linie bis ein Stück dahinter
+  firePiercingSpear(hero, target, extra) {
+    const tx = target.x;
+    const ty = target.drawY;
+    const d = Math.hypot(tx - hero.x, ty - hero.y) || 1;
+    const len = d + extra;
+    const ex = hero.x + ((tx - hero.x) / d) * len;
+    const ey = hero.y + ((ty - hero.y) / d) * len;
+    this.spearLine(hero.x, hero.y, ex, ey, 18, hero.damage, 'physical', 0xe9c25a);
+  }
+
   // Zentauren werfen Speere auf Hopliten und den Helden
   fireEnemySpear(enemy, soldier, damage) {
     const look = { shape: 'arrow', color: 0x2b1a0e, speed: 450 };
@@ -658,7 +670,8 @@ export class GameScene extends Phaser.Scene {
 
   // Athenes Speer der Weisheit: trifft alle Gegner auf einer Linie (auch Flieger).
   // Er ist Magie und geht deshalb durch Rüstung.
-  spearLine(x1, y1, x2, y2, width, damage) {
+  // (Auch für den durchbohrenden Speer ihres normalen Angriffs, dann als normaler Schaden.)
+  spearLine(x1, y1, x2, y2, width, damage, type = 'magic', color = 0xdfe6ee) {
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len2 = dx * dx + dy * dy;
@@ -667,10 +680,10 @@ export class GameScene extends Phaser.Scene {
       const ey = e.drawY;
       const t = Math.max(0, Math.min(1, ((e.x - x1) * dx + (ey - y1) * dy) / len2));
       const d = Math.hypot(x1 + dx * t - e.x, y1 + dy * t - ey);
-      if (d <= width / 2 + e.stats.size / 2) e.takeDamage(damage, 'magic');
+      if (d <= width / 2 + e.stats.size / 2) e.takeDamage(damage, type);
     }
     const line = this.add.graphics().setDepth(31);
-    line.lineStyle(width / 2, 0xdfe6ee, 0.8);
+    line.lineStyle(width / 2, color, 0.8);
     line.lineBetween(x1, y1, x2, y2);
     this.tweens.add({ targets: line, alpha: 0, duration: 400, onComplete: () => line.destroy() });
   }
