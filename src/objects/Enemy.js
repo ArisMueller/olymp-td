@@ -14,6 +14,8 @@ export class Enemy {
     this.y = path[0].y;
     this.dead = false;
     this.reachedEnd = false;
+    this.blocker = null; // der Hoplit, der ihn gerade aufhält
+    this.attackCooldown = 0;
 
     const s = stats.size;
     this.body = scene.add.rectangle(this.x, this.y, s, s, stats.color).setStrokeStyle(2, 0x000000);
@@ -27,6 +29,20 @@ export class Enemy {
 
   update(delta) {
     if (this.dead || this.reachedEnd) return;
+
+    // Wird er von einem Hopliten aufgehalten, bleibt er stehen und kämpft
+    if (this.blocker && this.blocker.dead) this.blocker = null;
+    if (this.blocker) {
+      const dist = Math.hypot(this.blocker.x - this.x, this.blocker.y - this.y);
+      if (dist <= 34) {
+        this.attackCooldown -= delta;
+        if (this.attackCooldown <= 0) {
+          this.blocker.takeDamage(this.stats.damage);
+          this.attackCooldown = this.stats.attackDelay;
+        }
+      }
+      return;
+    }
 
     let step = (this.stats.speed * delta) / 1000;
     while (step > 0 && this.nextPoint < this.path.length) {

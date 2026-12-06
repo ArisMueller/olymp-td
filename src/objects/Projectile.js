@@ -1,15 +1,21 @@
-// Ein Pfeil fliegt einem Gegner hinterher, bis er ihn trifft.
-// Ist der Gegner schon vorher besiegt, verschwindet der Pfeil.
+// Ein Geschoss (Pfeil oder Magiekugel) fliegt einem Gegner hinterher, bis es ihn trifft.
+// Ist der Gegner schon vorher besiegt, verschwindet das Geschoss.
 
-export class Arrow {
-  constructor(scene, x, y, target, damage, speed) {
+export class Projectile {
+  constructor(scene, x, y, target, damage, look) {
     this.x = x;
     this.y = y;
     this.target = target;
     this.damage = damage;
-    this.speed = speed;
+    this.speed = look.speed;
     this.done = false;
-    this.shape = scene.add.rectangle(x, y, 14, 3, 0x3b2a1a).setDepth(20);
+
+    if (look.shape === 'orb') {
+      this.shape = scene.add.circle(x, y, 6, look.color).setStrokeStyle(2, 0xffffff);
+    } else {
+      this.shape = scene.add.rectangle(x, y, 14, 3, look.color);
+    }
+    this.shape.setDepth(20);
   }
 
   update(delta) {

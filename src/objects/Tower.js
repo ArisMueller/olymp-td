@@ -1,16 +1,11 @@
-// Ein Turm steht auf einem Bauplatz und schiesst auf Gegner in seiner Reichweite.
+import { Building } from './Building.js';
+
+// Ein Fernkampf-Turm (Bogenschützen, Tempel) schiesst auf Gegner in seiner Reichweite.
 // Er zielt immer auf den Gegner, der am weitesten gelaufen ist (also am gefährlichsten ist).
-
-export class Tower {
-  constructor(scene, stats, x, y) {
-    this.scene = scene;
-    this.stats = stats;
-    this.x = x;
-    this.y = y;
+export class Tower extends Building {
+  constructor(scene, type, def, x, y) {
+    super(scene, type, def, x, y);
     this.cooldown = 0;
-
-    this.base = scene.add.circle(x, y, 26, stats.color).setStrokeStyle(3, 0x1a1a1a).setDepth(5);
-    this.top = scene.add.circle(x, y, 10, 0xf4e9dc).setDepth(6);
   }
 
   update(delta, enemies) {
@@ -20,7 +15,7 @@ export class Tower {
     const target = this.findTarget(enemies);
     if (!target) return;
 
-    this.scene.fireArrow(this, target);
+    this.scene.fireProjectile(this, target);
     this.cooldown = this.stats.fireDelay;
   }
 
