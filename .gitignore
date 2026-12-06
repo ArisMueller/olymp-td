@@ -1,0 +1,11 @@
+# Persönliche VS-Code-Einstellungen (z. B. Fensterfarbe) nicht auf GitHub speichern
+.vscode/
+
+# Persönliche Claude-Einstellungen (Erlaubnisse)
+.claude/settings.local.json
+
+# Heruntergeladene Bausteine (werden mit "npm install" neu geholt)
+node_modules/
+
+# Fertig gebautes Spiel (wird automatisch erzeugt)
+dist/
