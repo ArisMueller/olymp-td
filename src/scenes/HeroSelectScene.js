@@ -19,31 +19,31 @@ export class HeroSelectScene extends Phaser.Scene {
 
     this.add.rectangle(640, 360, 1280, 720, 0x14100d);
     this.add
-      .text(640, 70, 'Wähle deinen Helden', { fontFamily: FONT, fontSize: '44px', color: '#d8743a' })
+      .text(640, 52, 'Wähle deinen Helden', { fontFamily: FONT, fontSize: '42px', color: '#d8743a' })
       .setOrigin(0.5);
     this.add
-      .text(640, 118, 'Er kämpft an deiner Seite gegen die Armee der Unterwelt.', {
+      .text(640, 98, 'Zwischen den Wellen baust du. Im Kampf steuerst du ihn: Rechtsklick und Q W E.', {
         fontFamily: FONT,
-        fontSize: '20px',
+        fontSize: '19px',
         color: '#bfae9c',
       })
       .setOrigin(0.5);
 
-    HERO_ORDER.forEach((id, i) => this.createCard(id, 230 + i * 410, 400));
+    HERO_ORDER.forEach((id, i) => this.createCard(id, 230 + i * 410, 410));
   }
 
   createCard(id, x, y) {
     const hero = HEROES[id];
     const w = 370;
-    const h = 470;
+    const h = 540;
 
     const card = this.add.rectangle(x, y, w, h, 0x1f1813).setStrokeStyle(3, 0x3e2f24);
     card.setInteractive({ useHandCursor: true });
 
-    this.add.circle(x, y - 170, 38, hero.color).setStrokeStyle(4, 0xffffff);
-    this.add.text(x, y - 108, hero.name, { fontFamily: FONT, fontSize: '32px', color: '#f4e9dc' }).setOrigin(0.5);
+    this.add.circle(x, y - 222, 30, hero.color).setStrokeStyle(4, 0xffffff);
+    this.add.text(x, y - 170, hero.name, { fontFamily: FONT, fontSize: '30px', color: '#f4e9dc' }).setOrigin(0.5);
     this.add
-      .text(x, y - 70, hero.role, {
+      .text(x, y - 140, hero.role, {
         fontFamily: FONT,
         fontSize: '17px',
         color: '#bfae9c',
@@ -53,13 +53,13 @@ export class HeroSelectScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
 
     hero.abilities.forEach((ab, i) => {
-      const top = y - 5 + i * 105;
+      const top = y - 78 + i * 88;
       this.add.text(x - w / 2 + 24, top, `${ab.key}  ${ab.name}`, {
         fontFamily: FONT,
-        fontSize: '21px',
+        fontSize: '20px',
         color: '#e9c25a',
       });
-      this.add.text(x - w / 2 + 24, top + 30, ab.desc, {
+      this.add.text(x - w / 2 + 24, top + 28, ab.desc, {
         fontFamily: FONT,
         fontSize: '16px',
         color: '#e2d4c4',
@@ -68,7 +68,7 @@ export class HeroSelectScene extends Phaser.Scene {
     });
 
     const pick = this.add
-      .text(x, y + h / 2 - 34, 'Wählen', {
+      .text(x, y + h / 2 - 32, 'Wählen', {
         fontFamily: FONT,
         fontSize: '22px',
         color: '#1c0c02',

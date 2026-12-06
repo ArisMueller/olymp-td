@@ -2,19 +2,22 @@ import Phaser from 'phaser';
 import { MAP1 } from '../data/map1.js';
 import { TOWERS, BUILD_ORDER } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { WAVES_MAP1, WAVE_PAUSE } from '../data/waves.js';
+import { WAVES_MAP1, WAVE_HEALTH_GROWTH } from '../data/waves.js';
+import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { Enemy } from '../objects/Enemy.js';
 import { Tower } from '../objects/Tower.js';
-import { Barracks } from '../objects/Barracks.js';
+import { Barracks, nearestPointOnPath } from '../objects/Barracks.js';
 import { Projectile } from '../objects/Projectile.js';
-import { TowerMenu } from '../ui/TowerMenu.js';
-import { HEROES } from '../data/heroes.js';
 import { Hero } from '../objects/Hero.js';
+import { TowerMenu } from '../ui/TowerMenu.js';
 
 const FONT = 'Georgia, serif';
 const BLOCK_PREVIEW = 75; // Grösse des Kreises, der zeigt, wo Hopliten kämpfen
 
 // Die Spielszene: Hier läuft eine Karte von Anfang bis Ende.
+// Sie wechselt zwischen zwei Phasen:
+//   'build': Bauphase. Türme bauen, ausbauen, verkaufen, Sammelplatz verschieben.
+//   'wave':  Kampfphase. Nur der Held wird gesteuert (Rechtsklick, Q W E), kein Bauen.
 export class GameScene extends Phaser.Scene {
   constructor() {
     super('GameScene');
@@ -30,15 +33,18 @@ export class GameScene extends Phaser.Scene {
     this.waveIndex = 0; // wie viele Wellen schon gestartet wurden
     this.spawnQueue = []; // Gegner, die in der aktuellen Welle noch kommen
     this.spawnTimer = 0;
-    this.countdown = null; // Zeit bis zur nächsten Welle (null = kein Countdown)
     this.state = 'playing'; // 'playing', 'won' oder 'lost'
+    this.phase = 'build'; // 'build' oder 'wave'
     this.paused = false;
     this.speed = 1;
+    this.rallyMode = null; // Kaserne, deren Sammelplatz gerade verschoben wird
 
     this.enemies = [];
     this.towers = [];
     this.projectiles = [];
     this.seenTypes = new Set(); // welche Gegnerarten schon aufgetaucht sind (für die Hinweise)
+
+    this.input.mouse.disableContextMenu(); // Rechtsklick ist für den Helden, nicht fürs Browsermenü
 
     this.drawMap();
     this.rangePreview = this.add.circle(0, 0, 100).setDepth(30).setVisible(false);
@@ -50,21 +56,67 @@ export class GameScene extends Phaser.Scene {
     this.createHero();
     this.updateHud();
 
-    // Klick ins Leere schliesst das Menü. Ist der Held ausgewählt, läuft er dorthin.
-    this.input.on('pointerdown', (pointer, over) => {
-      if (!over.some((obj) => obj.getData && obj.getData('keepMenu'))) {
-        this.menu.close();
-      }
-      if (over.length === 0 && this.hero.selected && this.state === 'playing') {
-        const x = Phaser.Math.Clamp(pointer.worldX, 20, 1260);
-        const y = Phaser.Math.Clamp(pointer.worldY, 60, 640);
-        this.hero.orderMove(x, y);
-        this.hero.setSelected(false);
-        this.moveMarker(x, y);
-      }
-    });
+    this.input.on('pointerdown', (pointer, over) => this.onPointerDown(pointer, over));
 
+    this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
     this.startAutotest();
+  }
+
+  // Wenn es nur einen Knopf für die linke Maustaste geben soll
+  leftClick(obj, fn) {
+    obj.on('pointerdown', (pointer) => {
+      if (!pointer.rightButtonDown()) fn(pointer);
+    });
+  }
+
+  // ---------- Klicks auf die Karte ----------
+
+  onPointerDown(pointer, over) {
+    if (this.state !== 'playing') return;
+    const isUi = over.some((obj) => !(obj.getData && obj.getData('keepMenu')));
+
+    // Rechtsklick: Held laufen lassen oder einen Gegner angreifen lassen
+    if (pointer.rightButtonDown()) {
+      if (isUi) return;
+      this.commandHero(pointer.worldX, pointer.worldY);
+      return;
+    }
+
+    // Linksklick während «Sammelplatz verschieben»
+    if (this.rallyMode && !isUi) {
+      this.placeRally(pointer.worldX, pointer.worldY);
+      return;
+    }
+
+    // Klick ins Leere schliesst das Menü
+    if (!over.some((obj) => obj.getData && obj.getData('keepMenu'))) this.menu.close();
+  }
+
+  commandHero(x, y) {
+    if (this.paused) return;
+    const hero = this.hero;
+    // Wurde ein Gegner angeklickt?
+    let clicked = null;
+    let best = Infinity;
+    for (const e of this.enemies) {
+      if (!e.targetable) continue;
+      const d = Math.hypot(e.x - x, e.drawY - y);
+      if (d <= e.stats.size / 2 + 12 && d < best) {
+        clicked = e;
+        best = d;
+      }
+    }
+    if (clicked) {
+      if (hero.orderAttack(clicked)) {
+        this.clickMarker(clicked.x, clicked.drawY, 0xff5d4a);
+        return;
+      }
+      this.floatText(hero.x, hero.y - 40, 'Flieger erreicht er nicht', '#ff8a7a');
+    }
+    const cx = Phaser.Math.Clamp(x, 20, 1260);
+    const cy = Phaser.Math.Clamp(y, 60, 640);
+    hero.orderMove(cx, cy);
+    this.clickMarker(cx, cy, 0x7dff7a);
   }
 
   // ---------- Karte ----------
@@ -100,7 +152,7 @@ export class GameScene extends Phaser.Scene {
     this.rangePreview.setVisible(false);
   }
 
-  // ---------- Bauplätze und Bauen ----------
+  // ---------- Bauplätze und Bauen (nur in der Bauphase) ----------
 
   createBuildSpots() {
     this.spotCircles = [];
@@ -112,16 +164,27 @@ export class GameScene extends Phaser.Scene {
       this.spotCircles.push(entry);
 
       circle.on('pointerover', () => {
-        if (!entry.tower && this.state === 'playing') circle.setStrokeStyle(3, 0xffffff);
+        if (!entry.tower && this.phase === 'build') circle.setStrokeStyle(3, 0xffffff);
       });
       circle.on('pointerout', () => circle.setStrokeStyle(3, 0x4a4030));
-      circle.on('pointerdown', () => this.openBuildMenu(entry));
+      this.leftClick(circle, () => this.openBuildMenu(entry));
     }
   }
 
+  // Bauen geht nur zwischen den Wellen
+  canBuildNow(x, y) {
+    if (this.state !== 'playing' || this.rallyMode) return false;
+    if (this.phase !== 'build') {
+      this.floatText(x, y - 40, 'Bauen geht nur zwischen den Wellen', '#ff8a7a');
+      return false;
+    }
+    return true;
+  }
+
   openBuildMenu(entry) {
-    if (entry.tower || this.state !== 'playing') return;
+    if (entry.tower) return;
     const { spot } = entry;
+    if (!this.canBuildNow(spot.x, spot.y)) return;
 
     const options = BUILD_ORDER.map((type) => {
       const def = TOWERS[type];
@@ -165,9 +228,9 @@ export class GameScene extends Phaser.Scene {
       if (!this.menu.isOpen) this.showTowerArea(tower);
     });
     tower.base.on('pointerout', () => {
-      if (!this.menu.isOpen) this.hideRange();
+      if (!this.menu.isOpen && !this.rallyMode) this.hideRange();
     });
-    tower.base.on('pointerdown', () => this.openTowerMenu(entry));
+    this.leftClick(tower.base, () => this.openTowerMenu(entry));
 
     this.updateHud();
   }
@@ -180,14 +243,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   openTowerMenu(entry) {
-    if (this.state !== 'playing') return;
     const tower = entry.tower;
+    if (!this.canBuildNow(tower.x, tower.y)) return;
     const options = [];
 
     if (tower.canUpgrade) {
       const cost = tower.upgradeCost;
       options.push({
-        title: `Ausbauen`,
+        title: 'Ausbauen',
         sub: `${cost} Gold`,
         enabled: true,
         warn: this.gold < cost,
@@ -197,6 +260,14 @@ export class GameScene extends Phaser.Scene {
     } else {
       options.push({ title: 'Höchste Stufe', sub: 'III', enabled: false });
     }
+    if (tower.def.kind === 'barracks') {
+      options.push({
+        title: 'Sammelplatz',
+        sub: 'verschieben',
+        enabled: true,
+        onClick: () => this.startRallyMode(tower),
+      });
+    }
     options.push({
       title: 'Verkaufen',
       sub: `+${tower.sellValue} Gold`,
@@ -204,7 +275,9 @@ export class GameScene extends Phaser.Scene {
       onClick: () => this.sell(entry),
     });
 
-    this.menu.open(tower.x, tower.y, options, () => this.hideRange());
+    this.menu.open(tower.x, tower.y, options, () => {
+      if (!this.rallyMode) this.hideRange();
+    });
     this.showTowerArea(tower);
   }
 
@@ -231,6 +304,32 @@ export class GameScene extends Phaser.Scene {
     this.updateHud();
   }
 
+  // ---------- Sammelplatz der Kaserne verschieben ----------
+
+  startRallyMode(barracks) {
+    this.rallyMode = barracks;
+    // Zeigt, wie weit weg der Sammelplatz sein darf
+    this.showRange(barracks.x, barracks.y, barracks.def.rallyRange);
+    this.announce('Klicke auf den Weg, wo die Hopliten stehen sollen');
+  }
+
+  placeRally(x, y) {
+    const barracks = this.rallyMode;
+    const p = nearestPointOnPath(this.map.path, x, y);
+    if (Math.hypot(p.x - x, p.y - y) > this.map.pathWidth) {
+      this.floatText(x, y - 20, 'Bitte auf den Weg klicken', '#ff8a7a');
+      return;
+    }
+    if (Math.hypot(p.x - barracks.x, p.y - barracks.y) > barracks.def.rallyRange) {
+      this.floatText(x, y - 20, 'Zu weit von der Kaserne', '#ff8a7a');
+      return;
+    }
+    barracks.setRally(p);
+    this.rallyMode = null;
+    this.hideRange();
+    this.clickMarker(p.x, p.y, 0xb5523a);
+  }
+
   // ---------- Anzeige oben, Wellen-Knopf ----------
 
   createHud() {
@@ -238,13 +337,8 @@ export class GameScene extends Phaser.Scene {
     this.hudText = this.add
       .text(16, 10, '', { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc' })
       .setDepth(41);
-
-    this.add
-      .text(1264, 13, 'Bauplatz anklicken zum Bauen · Leertaste: Pause · T: Tempo', {
-        fontFamily: FONT,
-        fontSize: '15px',
-        color: '#e9c25a',
-      })
+    this.hintText = this.add
+      .text(1264, 13, '', { fontFamily: FONT, fontSize: '15px', color: '#e9c25a' })
       .setOrigin(1, 0)
       .setDepth(41);
 
@@ -254,111 +348,28 @@ export class GameScene extends Phaser.Scene {
       .setStrokeStyle(3, 0x14100d)
       .setInteractive({ useHandCursor: true })
       .setDepth(40);
-    this.waveButton.setData('keepMenu', false);
     this.waveButtonText = this.add
       .text(1105, 680, '', { fontFamily: FONT, fontSize: '20px', color: '#1c0c02' })
       .setOrigin(0.5)
       .setDepth(41);
-    this.waveButton.on('pointerdown', () => this.startNextWave(true));
+    this.leftClick(this.waveButton, () => this.startWave());
   }
 
   updateHud() {
-    this.hudText.setText(
-      `Gold: ${this.gold}     Leben: ${this.lives}     Welle: ${this.waveIndex} / ${this.waves.length}`
-    );
+    const hud = `Gold: ${this.gold}     Leben: ${this.lives}     Welle: ${this.waveIndex} / ${this.waves.length}`;
+    if (this.hudText.text !== hud) this.hudText.setText(hud);
 
-    const spawning = this.spawnQueue.length > 0;
-    const moreWaves = this.waveIndex < this.waves.length;
-    const canStart = this.state === 'playing' && !spawning && moreWaves;
+    const hint =
+      this.phase === 'build'
+        ? 'Bauphase: Bauplätze und Türme anklicken · dann Welle starten'
+        : 'Kampf: Rechtsklick = laufen/angreifen · Q W E = Fähigkeiten · Leertaste = Pause';
+    if (this.hintText.text !== hint) this.hintText.setText(hint);
+
+    const canStart = this.state === 'playing' && this.phase === 'build' && this.waveIndex < this.waves.length;
     this.waveButton.setAlpha(canStart ? 1 : 0.4);
     this.waveButtonText.setAlpha(canStart ? 1 : 0.4);
-
-    let label;
-    if (this.waveIndex === 0) label = 'Erste Welle ▶';
-    else if (spawning) label = 'Welle läuft …';
-    else if (!moreWaves) label = 'Letzte Welle';
-    else if (this.countdown !== null) {
-      const secs = Math.ceil(this.countdown / 1000);
-      label = `Nächste Welle in ${secs} s ▶ +${secs} Gold`;
-    } else label = 'Nächste Welle ▶';
+    const label = canStart ? `Welle ${this.waveIndex + 1} starten ▶` : `Welle ${this.waveIndex} läuft …`;
     if (this.waveButtonText.text !== label) this.waveButtonText.setText(label);
-  }
-
-  // ---------- Held ----------
-
-  createHero() {
-    const def = HEROES[this.heroId];
-    const start = this.map.heroStart;
-    this.hero = new Hero(this, def, start.x, start.y);
-    this.hero.body.on('pointerdown', () => {
-      if (this.state !== 'playing') return;
-      this.hero.setSelected(!this.hero.selected);
-    });
-
-    // Anzeige unten in der Mitte: Name, Stufe, Leben und die zwei Fähigkeiten
-    this.add.rectangle(612, 680, 620, 56, 0x14100d, 0.85).setStrokeStyle(2, 0x3e2f24).setDepth(40);
-    this.heroInfo = this.add
-      .text(316, 664, '', { fontFamily: FONT, fontSize: '17px', color: '#f4e9dc' })
-      .setDepth(41);
-    this.heroBarBack = this.add.rectangle(316, 694, 140, 8, 0x000000).setOrigin(0, 0.5).setDepth(41);
-    this.heroBar = this.add.rectangle(316, 694, 140, 8, 0x6fd16f).setOrigin(0, 0.5).setDepth(42);
-
-    this.abilityButtons = def.abilities.map((ab, i) => {
-      const x = 590 + i * 190;
-      const rect = this.add
-        .rectangle(x, 680, 178, 44, 0x2b1e15)
-        .setStrokeStyle(2, 0xd8743a)
-        .setInteractive({ useHandCursor: true })
-        .setDepth(41);
-      // Dunkle Fläche, die schrumpft, während die Fähigkeit wieder lädt
-      const shade = this.add.rectangle(x - 89, 680, 178, 44, 0x000000, 0.6).setOrigin(0, 0.5).setDepth(42);
-      const label = this.add
-        .text(x, 680, '', { fontFamily: FONT, fontSize: '16px', color: '#f4e9dc' })
-        .setOrigin(0.5)
-        .setDepth(43);
-      rect.on('pointerdown', () => this.useHeroAbility(i));
-      return { rect, shade, label, ability: ab };
-    });
-
-    this.input.keyboard.on('keydown-E', () => this.useHeroAbility(0));
-    this.input.keyboard.on('keydown-R', () => this.useHeroAbility(1));
-    this.updateHeroPanel();
-  }
-
-  useHeroAbility(index) {
-    if (this.state !== 'playing' || this.paused) return;
-    this.hero.useAbility(index);
-    this.updateHeroPanel();
-  }
-
-  updateHeroPanel() {
-    const hero = this.hero;
-    const info = hero.dead
-      ? `${hero.def.name} · zurück in ${Math.ceil(hero.respawnTimer / 1000)} s`
-      : `${hero.def.name} · Stufe ${hero.level}`;
-    if (this.heroInfo.text !== info) this.heroInfo.setText(info);
-    this.heroBar.setScale(hero.dead ? 0 : Math.max(0, hero.health / hero.maxHealth), 1);
-
-    this.abilityButtons.forEach((btn, i) => {
-      const left = hero.abilityCooldowns[i];
-      const part = left / btn.ability.cooldown;
-      btn.shade.setScale(part, 1);
-      const label = left > 0 ? `${btn.ability.name} ${Math.ceil(left / 1000)} s` : `${btn.ability.key}: ${btn.ability.name}`;
-      if (btn.label.text !== label) btn.label.setText(label);
-      btn.label.setAlpha(left > 0 || hero.dead ? 0.6 : 1);
-    });
-  }
-
-  // Kleiner Kreis, der zeigt, wohin der Held läuft
-  moveMarker(x, y) {
-    const m = this.add.circle(x, y, 14).setStrokeStyle(3, 0xffffff).setDepth(14);
-    this.tweens.add({ targets: m, scale: 0.3, alpha: 0, duration: 600, onComplete: () => m.destroy() });
-  }
-
-  // Ein Ring, der sich ausbreitet: zeigt, wo eine Fähigkeit wirkt
-  burst(x, y, radius, color) {
-    const c = this.add.circle(x, y, radius, color, 0.25).setStrokeStyle(3, color).setDepth(29).setScale(0.2);
-    this.tweens.add({ targets: c, scale: 1, alpha: 0, duration: 500, onComplete: () => c.destroy() });
   }
 
   // ---------- Pause und Tempo ----------
@@ -374,7 +385,7 @@ export class GameScene extends Phaser.Scene {
         .text(x, 680, text, { fontFamily: FONT, fontSize: '18px', color: '#f4e9dc' })
         .setOrigin(0.5)
         .setDepth(41);
-      rect.on('pointerdown', onClick);
+      this.leftClick(rect, onClick);
       return label;
     };
     this.pauseLabel = makeButton(80, '⏸ Pause', () => this.togglePause());
@@ -401,30 +412,112 @@ export class GameScene extends Phaser.Scene {
     this.paused = !this.paused;
     this.pauseLabel.setText(this.paused ? '▶ Weiter' : '⏸ Pause');
     this.pauseOverlay.setVisible(this.paused);
+    // Auch Sprünge und fliegende Felsen anhalten
+    if (this.paused) this.tweens.pauseAll();
+    else this.tweens.resumeAll();
   }
 
   toggleSpeed() {
     this.speed = this.speed === 1 ? 2 : 1;
     this.speedLabel.setText(`Tempo ${this.speed}×`);
+    this.tweens.timeScale = this.speed;
+  }
+
+  // ---------- Held und seine Leiste unten in der Mitte ----------
+
+  createHero() {
+    const def = HEROES[this.heroId];
+    this.hero = new Hero(this, def, this.map.heroStart, this.map.heroRespawn);
+
+    this.add.rectangle(612, 680, 626, 56, 0x14100d, 0.85).setStrokeStyle(2, 0x3e2f24).setDepth(40);
+    this.heroInfo = this.add
+      .text(310, 657, '', { fontFamily: FONT, fontSize: '16px', color: '#f4e9dc' })
+      .setDepth(41);
+    this.heroBarBack = this.add.rectangle(310, 686, 130, 8, 0x000000).setOrigin(0, 0.5).setDepth(41);
+    this.heroBar = this.add.rectangle(310, 686, 130, 8, 0x6fd16f).setOrigin(0, 0.5).setDepth(42);
+    this.xpBarBack = this.add.rectangle(310, 698, 130, 5, 0x000000).setOrigin(0, 0.5).setDepth(41);
+    this.xpBar = this.add.rectangle(310, 698, 130, 5, 0x5b9bd8).setOrigin(0, 0.5).setDepth(42);
+
+    this.abilityButtons = def.abilities.map((ab, i) => {
+      const x = 520 + i * 137;
+      const rect = this.add
+        .rectangle(x, 680, 130, 46, 0x2b1e15)
+        .setStrokeStyle(2, 0xd8743a)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(41);
+      // Dunkle Fläche, die schrumpft, während die Fähigkeit wieder lädt
+      const shade = this.add.rectangle(x - 65, 680, 130, 46, 0x000000, 0.6).setOrigin(0, 0.5).setDepth(42);
+      const label = this.add
+        .text(x, 670, `${ab.key}  ${ab.name}`, { fontFamily: FONT, fontSize: '14px', color: '#f4e9dc' })
+        .setOrigin(0.5)
+        .setDepth(43);
+      const sub = this.add
+        .text(x, 691, '', { fontFamily: FONT, fontSize: '13px', color: '#e9c25a' })
+        .setOrigin(0.5)
+        .setDepth(43);
+      this.leftClick(rect, () => this.useHeroAbility(i));
+
+      // «+»-Knopf: Fähigkeitspunkt in diese Fähigkeit stecken
+      const plus = this.add
+        .text(x + 52, 648, '+', {
+          fontFamily: FONT,
+          fontSize: '20px',
+          color: '#1c0c02',
+          backgroundColor: '#e9c25a',
+          padding: { x: 6, y: 0 },
+        })
+        .setOrigin(0.5)
+        .setDepth(44)
+        .setInteractive({ useHandCursor: true });
+      this.leftClick(plus, () => {
+        if (this.hero.rankUp(i)) this.updateHeroPanel();
+      });
+      return { rect, shade, label, sub, plus, ability: ab };
+    });
+
+    ['Q', 'W', 'E'].forEach((key, i) => {
+      this.input.keyboard.on(`keydown-${key}`, () => this.useHeroAbility(i));
+    });
+    this.updateHeroPanel();
+  }
+
+  useHeroAbility(index) {
+    if (this.state !== 'playing' || this.paused) return;
+    const p = this.input.activePointer;
+    this.hero.useAbility(index, p.worldX, p.worldY);
+    this.updateHeroPanel();
+  }
+
+  updateHeroPanel() {
+    const hero = this.hero;
+    let info = `${hero.def.name} · Stufe ${hero.level}`;
+    if (hero.dead) info = `${hero.def.name} · zurück in ${Math.ceil(hero.respawnTimer / 1000)} s`;
+    else if (hero.skillPoints > 0) info += ` · ${hero.skillPoints} Punkt${hero.skillPoints > 1 ? 'e' : ''}`;
+    if (this.heroInfo.text !== info) this.heroInfo.setText(info);
+    this.heroBar.setScale(hero.dead ? 0 : Math.max(0, hero.health / hero.maxHealth), 1);
+    this.xpBar.setScale(hero.xpNeeded ? Math.min(1, hero.xp / hero.xpNeeded) : 0, 1);
+
+    this.abilityButtons.forEach((btn, i) => {
+      const left = hero.abilityCooldowns[i];
+      btn.shade.setScale(left / hero.cooldownOf(i), 1);
+      const rank = hero.ranks[i];
+      const sub = left > 0 ? `${Math.ceil(left / 1000)} s` : '●'.repeat(rank) + '○'.repeat(5 - rank);
+      if (btn.sub.text !== sub) btn.sub.setText(sub);
+      btn.label.setAlpha(left > 0 || hero.dead ? 0.6 : 1);
+      btn.plus.setVisible(hero.canRankUp(i));
+    });
   }
 
   // ---------- Wellen ----------
 
-  // early = true, wenn der Spieler den Knopf gedrückt hat
-  startNextWave(early) {
-    if (this.state !== 'playing') return;
-    if (this.spawnQueue.length > 0) return; // die aktuelle Welle kommt noch
+  startWave() {
+    if (this.state !== 'playing' || this.phase !== 'build') return;
     if (this.waveIndex >= this.waves.length) return;
 
-    // Bonus-Gold, wenn man früher startet
-    if (early && this.countdown !== null) {
-      const bonus = Math.ceil(this.countdown / 1000);
-      if (bonus > 0) {
-        this.gold += bonus;
-        this.floatText(1105, 630, `+${bonus} Gold Bonus`, '#e9c25a');
-      }
-    }
-    this.countdown = null;
+    this.menu.close();
+    this.rallyMode = null;
+    this.hideRange();
+    this.phase = 'wave';
 
     // Aus den Gruppen der Welle eine Liste machen: welcher Gegner, nach welcher Wartezeit
     const wave = this.waves[this.waveIndex];
@@ -434,35 +527,40 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.spawnTimer = 0;
-    if (this.waveIndex > 0) this.hero.levelUp(); // der Held wird mit jeder Welle stärker
     this.waveIndex += 1;
+    this.announce(`Welle ${this.waveIndex}: Steuere deinen Helden mit Rechtsklick!`);
     this.updateHud();
   }
 
   updateSpawning(delta) {
-    if (this.spawnQueue.length > 0) {
-      this.spawnTimer -= delta;
-      if (this.spawnTimer <= 0) {
-        const next = this.spawnQueue.shift();
-        const stats = ENEMIES[next.type];
-        this.enemies.push(new Enemy(this, stats, this.map.path));
-        if (!this.seenTypes.has(next.type)) {
-          this.seenTypes.add(next.type);
-          if (stats.intro) this.announce(stats.intro, stats.boss);
-        }
-        this.spawnTimer = next.wait;
-        // Alle Gegner dieser Welle sind unterwegs: Countdown zur nächsten Welle beginnt
-        if (this.spawnQueue.length === 0 && this.waveIndex < this.waves.length) {
-          this.countdown = WAVE_PAUSE;
-        }
-      }
-    } else if (this.countdown !== null) {
-      this.countdown -= delta;
-      if (this.countdown <= 0) this.startNextWave(false);
+    if (this.spawnQueue.length === 0) return;
+    this.spawnTimer -= delta;
+    if (this.spawnTimer > 0) return;
+
+    const next = this.spawnQueue.shift();
+    const stats = ENEMIES[next.type];
+    const healthFactor = 1 + WAVE_HEALTH_GROWTH * (this.waveIndex - 1);
+    this.enemies.push(new Enemy(this, stats, this.map.path, healthFactor));
+    this.spawnTimer = next.wait;
+    if (!this.seenTypes.has(next.type)) {
+      this.seenTypes.add(next.type);
+      if (stats.intro) this.announce(stats.intro, stats.boss);
     }
   }
 
-  // ---------- Schiessen ----------
+  // Alle Gegner der Welle sind besiegt oder durch: zurück in die Bauphase
+  endWave() {
+    if (this.waveIndex >= this.waves.length) {
+      this.endGame(true);
+      return;
+    }
+    this.phase = 'build';
+    this.hero.restoreForBuildPhase();
+    this.announce(`Welle ${this.waveIndex} geschafft! Bauphase: Baue und rüste nach`);
+    this.updateHud();
+  }
+
+  // ---------- Schiessen und Effekte ----------
 
   fireProjectile(tower, target) {
     const look = tower.def.projectile;
@@ -470,7 +568,13 @@ export class GameScene extends Phaser.Scene {
     this.projectiles.push(new Projectile(this, tower.x, tower.y, target, tower.stats.damage, look, type));
   }
 
-  // Zentauren werfen Speere auf Hopliten
+  // Athenes Speerwurf (Auto-Angriff)
+  fireHeroProjectile(hero, target) {
+    const look = { shape: 'arrow', color: 0xdfe6ee, speed: 600 };
+    this.projectiles.push(new Projectile(this, hero.x, hero.y, target, hero.damage, look));
+  }
+
+  // Zentauren werfen Speere auf Hopliten und den Helden
   fireEnemySpear(enemy, soldier, damage) {
     const look = { shape: 'arrow', color: 0x2b1a0e, speed: 450 };
     this.projectiles.push(new Projectile(this, enemy.x, enemy.drawY, soldier, damage, look));
@@ -487,6 +591,57 @@ export class GameScene extends Phaser.Scene {
     return result;
   }
 
+  // Herkules' Felsbrocken: fliegt zur Stelle und trifft dort alle Gegner am Boden
+  throwBoulder(fromX, fromY, x, y, radius, damage) {
+    const rock = this.add.circle(fromX, fromY, 12, 0x7f7f7f).setStrokeStyle(2, 0x3a3a3a).setDepth(31);
+    const mark = this.add.circle(x, y, radius).setStrokeStyle(2, 0xffffff, 0.5).setDepth(8);
+    this.tweens.add({
+      targets: rock,
+      x,
+      y,
+      duration: 450,
+      onComplete: () => {
+        rock.destroy();
+        mark.destroy();
+        for (const e of this.enemies) {
+          if (e.targetable && !e.flying && Math.hypot(e.x - x, e.y - y) <= radius) e.takeDamage(damage, 'physical');
+        }
+        this.burst(x, y, radius, 0x9e9e9e);
+      },
+    });
+  }
+
+  // Athenes Speer der Weisheit: trifft alle Gegner auf einer Linie (auch Flieger).
+  // Er ist Magie und geht deshalb durch Rüstung.
+  spearLine(x1, y1, x2, y2, width, damage) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len2 = dx * dx + dy * dy;
+    for (const e of this.enemies) {
+      if (!e.targetable) continue;
+      const ey = e.drawY;
+      const t = Math.max(0, Math.min(1, ((e.x - x1) * dx + (ey - y1) * dy) / len2));
+      const d = Math.hypot(x1 + dx * t - e.x, y1 + dy * t - ey);
+      if (d <= width / 2 + e.stats.size / 2) e.takeDamage(damage, 'magic');
+    }
+    const line = this.add.graphics().setDepth(31);
+    line.lineStyle(width / 2, 0xdfe6ee, 0.8);
+    line.lineBetween(x1, y1, x2, y2);
+    this.tweens.add({ targets: line, alpha: 0, duration: 400, onComplete: () => line.destroy() });
+  }
+
+  // Kleiner Kreis, der zeigt, wohin geklickt wurde
+  clickMarker(x, y, color) {
+    const m = this.add.circle(x, y, 14).setStrokeStyle(3, color).setDepth(14);
+    this.tweens.add({ targets: m, scale: 0.3, alpha: 0, duration: 500, onComplete: () => m.destroy() });
+  }
+
+  // Ein Ring, der sich ausbreitet: zeigt, wo eine Fähigkeit wirkt
+  burst(x, y, radius, color) {
+    const c = this.add.circle(x, y, radius, color, 0.25).setStrokeStyle(3, color).setDepth(29).setScale(0.2);
+    this.tweens.add({ targets: c, scale: 1, alpha: 0, duration: 500, onComplete: () => c.destroy() });
+  }
+
   // ---------- Spielablauf (läuft viele Male pro Sekunde) ----------
 
   update(time, rawDelta) {
@@ -500,7 +655,6 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.enemies) enemy.update(delta);
     for (const tower of this.towers) tower.update(delta, this.enemies);
     this.hero.update(delta, this.enemies);
-    this.updateHeroPanel();
     for (const p of this.projectiles) p.update(delta);
 
     // Getroffene Geschosse wegräumen
@@ -510,10 +664,15 @@ export class GameScene extends Phaser.Scene {
     });
 
     // Besiegte und durchgekommene Gegner wegräumen
+    const hero = this.hero;
     this.enemies = this.enemies.filter((enemy) => {
       if (enemy.dead) {
         this.gold += enemy.stats.reward;
         this.floatText(enemy.x, enemy.y - 20, `+${enemy.stats.reward}`, '#e9c25a');
+        // Erfahrung für den Helden, wenn er in der Nähe war
+        if (!hero.dead && Math.hypot(hero.x - enemy.x, hero.y - enemy.y) <= XP_RADIUS) {
+          hero.gainXp(enemy.stats.reward * XP_FACTOR);
+        }
         enemy.destroy();
         return false;
       }
@@ -526,6 +685,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.updateHud();
+    this.updateHeroPanel();
     this.checkEnd();
   }
 
@@ -535,9 +695,8 @@ export class GameScene extends Phaser.Scene {
       this.endGame(false);
       return;
     }
-    const allWavesSent = this.waveIndex >= this.waves.length && this.spawnQueue.length === 0;
-    if (allWavesSent && this.enemies.length === 0) {
-      this.endGame(true);
+    if (this.phase === 'wave' && this.spawnQueue.length === 0 && this.enemies.length === 0) {
+      this.endWave();
     }
   }
 
@@ -569,6 +728,7 @@ export class GameScene extends Phaser.Scene {
 
   // Grosser Hinweis oben in der Mitte, z. B. wenn ein neuer Gegner auftaucht
   announce(text, important = false) {
+    if (this.announceText) this.announceText.destroy();
     const t = this.add
       .text(640, 95, text, {
         fontFamily: FONT,
@@ -579,7 +739,17 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(46);
-    this.tweens.add({ targets: t, alpha: 0, delay: 3500, duration: 800, onComplete: () => t.destroy() });
+    this.announceText = t;
+    this.tweens.add({
+      targets: t,
+      alpha: 0,
+      delay: 3500,
+      duration: 800,
+      onComplete: () => {
+        if (this.announceText === t) this.announceText = null;
+        t.destroy();
+      },
+    });
   }
 
   // Kleine Schrift, die nach oben schwebt und verblasst (z. B. «+6» Gold)
@@ -592,9 +762,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---------- Testmodus (nur auf dem eigenen PC) ----------
-  // Adresse mit ?autotest öffnen: Ein «Computerspieler» spielt die Karte wie ein normaler
-  // Spieler (baut und baut aus, sobald das Gold reicht, startet Wellen nicht früher),
-  // auf 4-fachem Tempo. Jede Sekunde meldet er den Zustand in der Browser-Konsole.
+  // Adresse mit ?autotest&hero=herkules (oder athene, yannick) öffnen: Ein «Computerspieler»
+  // baut in der Bauphase, startet die Wellen und steuert im Kampf den Helden wie ein Spieler
+  // (Gegner angreifen, Fähigkeiten einsetzen, Fähigkeitspunkte verteilen), auf 4-fachem Tempo.
   startAutotest() {
     if (!import.meta.env.DEV || !new URLSearchParams(window.location.search).has('autotest')) return;
 
@@ -634,28 +804,59 @@ export class GameScene extends Phaser.Scene {
       const entry = this.spotCircles[action[1]];
       return action[0] === 'build' ? TOWERS[action[2]].levels[0].cost : entry.tower.upgradeCost;
     };
+    const anchor = { x: 600, y: 330 }; // hier wartet der Held, wenn nichts los ist
+    const skillOrder = [2, 0, 1];
+    let buildWait = 0;
 
     this.speed = 4;
-    this.startNextWave(false);
+    this.tweens.timeScale = 4;
 
     this.time.addEvent({
       delay: 250,
       loop: true,
       callback: () => {
-        // Fähigkeiten des Helden einsetzen, sobald Gegner in der Nähe sind
+        if (this.state !== 'playing') return;
         const h = this.hero;
-        const busy = this.enemies.some((e) => e.targetable && Math.hypot(e.x - h.x, e.y - h.y) < 110);
-        if (busy && this.state === 'playing') {
-          h.abilityCooldowns.forEach((cd, i) => {
-            if (cd <= 0) this.useHeroAbility(i);
-          });
+
+        // Fähigkeitspunkte verteilen
+        for (const i of skillOrder) while (h.rankUp(i));
+
+        if (this.phase === 'build') {
+          while (step < plan.length && this.gold >= costOf(plan[step])) {
+            const action = plan[step];
+            const entry = this.spotCircles[action[1]];
+            if (action[0] === 'build') this.build(entry, action[2]);
+            else this.upgrade(entry.tower);
+            step += 1;
+          }
+          buildWait += 1;
+          if (buildWait >= 3) {
+            buildWait = 0;
+            this.startWave();
+          }
+          return;
         }
-        while (step < plan.length && this.state === 'playing' && this.gold >= costOf(plan[step])) {
-          const action = plan[step];
-          const entry = this.spotCircles[action[1]];
-          if (action[0] === 'build') this.build(entry, action[2]);
-          else this.upgrade(entry.tower);
-          step += 1;
+
+        // Kampf: den gefährlichsten Gegner in der Nähe angreifen
+        if (h.dead) return;
+        let target = null;
+        for (const e of this.enemies) {
+          if (!h.canAttack(e) || Math.hypot(e.x - h.x, e.y - h.y) > 350) continue;
+          if (!target || e.traveled > target.traveled) target = e;
+        }
+        if (target) {
+          if (h.forcedTarget !== target) h.orderAttack(target);
+          const d = Math.hypot(target.x - h.x, target.y - h.y);
+          h.def.abilities.forEach((ab, i) => {
+            if (h.abilityCooldowns[i] > 0) return;
+            // Stärkende Fähigkeiten (Schlachtplan, Ägis) wirken auch ohne Gegner direkt daneben
+            const support = ab.id === 'plan' || ab.id === 'aegis';
+            if (ab.target === 'self' && !support && d > 90) return;
+            if (ab.target !== 'self' && d > (ab.castRange || ab.length || 200)) return;
+            h.useAbility(i, target.x, target.drawY);
+          });
+        } else if (!h.moveTarget && Math.hypot(anchor.x - h.x, anchor.y - h.y) > 40) {
+          h.orderMove(anchor.x, anchor.y);
         }
       },
     });
@@ -667,11 +868,11 @@ export class GameScene extends Phaser.Scene {
         const h = this.hero;
         const boss = this.enemies.find((e) => e.stats.boss);
         console.log(
-          `[autotest] Welle ${this.waveIndex}/${this.waves.length}, Gegner ${this.enemies.length}, ` +
-            `Gold ${this.gold}, Leben ${this.lives}, Bau-Schritt ${step}/${plan.length}` +
+          `[autotest] ${this.phase === 'build' ? 'Bauphase' : 'Kampf'} Welle ${this.waveIndex}/${this.waves.length}, ` +
+            `Gegner ${this.enemies.length}, Gold ${this.gold}, Leben ${this.lives}, Bau-Schritt ${step}/${plan.length}` +
             (boss ? `, Boss-Leben ${Math.round(boss.health)}` : '') +
-            `, Held ${h.def.name} St.${h.level} ${h.dead ? 'gefallen' : Math.round(h.health) + ' LP'}` +
-            `, Zustand ${this.state}`
+            `, Held ${h.def.name} St.${h.level} Ränge ${h.ranks.join('/')} ` +
+            `${h.dead ? 'gefallen' : Math.round(h.health) + ' LP'}, Zustand ${this.state}`
         );
         if (this.state !== 'playing') this.autotestDone = true;
       },

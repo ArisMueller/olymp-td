@@ -6,13 +6,14 @@ const FLY_HEIGHT = 22; // so hoch über dem Weg fliegen fliegende Gegner
 const REVIVE_TIME = 1500; // so lange liegt ein Skelett am Boden, bevor es aufsteht
 
 export class Enemy {
-  constructor(scene, stats, path) {
+  // healthFactor: spätere Wellen schicken zähere Gegner (z. B. 1.3 = 30 % mehr Leben)
+  constructor(scene, stats, path, healthFactor = 1) {
     this.scene = scene;
     this.stats = stats;
     this.path = path;
 
-    this.maxHealth = stats.health;
-    this.health = stats.health;
+    this.maxHealth = stats.health * healthFactor;
+    this.health = this.maxHealth;
     this.nextPoint = 1; // zu welchem Wegpunkt er gerade läuft
     this.traveled = 0; // wie weit er schon gelaufen ist (für die Zielwahl der Türme)
     this.x = path[0].x;

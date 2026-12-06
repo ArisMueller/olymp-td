@@ -61,7 +61,8 @@ export class TowerMenu {
         rect.setFillStyle(0x2b1e15, 0.95);
         if (opt.onHover) opt.onHover(false);
       });
-      rect.on('pointerdown', () => {
+      rect.on('pointerdown', (pointer) => {
+        if (pointer.rightButtonDown()) return; // Rechtsklick ist für den Helden
         if (!opt.enabled) {
           if (opt.onDisabled) opt.onDisabled();
           return;

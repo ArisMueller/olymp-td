@@ -15,8 +15,8 @@ export class Soldier {
   constructor(scene, barracks, index) {
     this.scene = scene;
     this.barracks = barracks;
-    const offset = POSTS[index % POSTS.length];
-    this.post = { x: barracks.rally.x + offset.x, y: barracks.rally.y + offset.y };
+    this.offset = POSTS[index % POSTS.length];
+    this.updatePost();
 
     this.x = barracks.x;
     this.y = barracks.y;
@@ -35,6 +35,12 @@ export class Soldier {
 
   get stats() {
     return this.barracks.stats;
+  }
+
+  // Sein Platz am Sammelplatz der Kaserne
+  updatePost() {
+    const r = this.barracks.rally;
+    this.post = { x: r.x + this.offset.x, y: r.y + this.offset.y };
   }
 
   update(delta, enemies) {

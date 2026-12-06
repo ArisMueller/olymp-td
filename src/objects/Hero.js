@@ -1,38 +1,50 @@
-import { HERO_RESPAWN, HERO_MAX_LEVEL, HERO_LEVEL_BONUS } from '../data/heroes.js';
+import {
+  HERO_MAX_LEVEL,
+  HERO_LEVEL_BONUS,
+  xpToNextLevel,
+  MAX_RANK,
+  RANK_POWER,
+  RANK_COOLDOWN,
+  respawnTime,
+} from '../data/heroes.js';
 
 const FONT = 'Georgia, serif';
-const REACH = 26; // so nah muss er am Gegner sein, um zuzuschlagen
-const ENGAGE_RANGE = 90; // so nah müssen Gegner sein, damit er sie von selbst angreift
-const LEASH = 150; // läuft ein Gegner weiter weg, lässt er ihn los
+const MELEE_ACQUIRE = 110; // so nah müssen Gegner sein, damit ein Nahkämpfer sie von selbst angreift
+const LEASH = 170; // läuft ein selbst gewähltes Ziel weiter weg, lässt er es los
 
-// Der Held: wird vom Spieler herumgeschickt, kämpft von selbst mit Gegnern in der Nähe
-// und hat zwei Fähigkeiten.
+// Der Held: Der Spieler steuert ihn mit der Maus wie in einem MOBA.
+// - Rechtsklick auf den Boden: hinlaufen. Rechtsklick auf einen Gegner: diesen angreifen.
+// - Steht er, greift er von selbst Gegner in Reichweite an (Auto-Angriff).
+// - Drei Fähigkeiten (Q, W, E), die mit Fähigkeitspunkten stärker werden.
+// - Sammelt Erfahrung, steigt auf und kommt nach einer Niederlage am Stadttor zurück.
 export class Hero {
-  constructor(scene, def, x, y) {
+  constructor(scene, def, start, respawnPoint, startLevel = 1) {
     this.scene = scene;
     this.def = def;
-    this.home = { x, y };
-    this.x = x;
-    this.y = y;
+    this.respawnPoint = respawnPoint;
+    this.x = start.x;
+    this.y = start.y;
+    this.ranged = def.attackRange > 60;
 
-    this.level = 1;
-    this.maxHealth = def.health;
-    this.health = def.health;
-    this.dead = false;
-    this.respawnTimer = 0;
-    this.target = null;
-    this.attackCooldown = 0;
-    this.moveTarget = null;
-    this.selected = false;
-    this.shieldTimer = 0;
+    this.level = startLevel;
+    this.xp = 0;
+    this.skillPoints = startLevel - 1;
+    this.ranks = def.abilities.map(() => 1);
     this.abilityCooldowns = def.abilities.map(() => 0);
 
-    this.ring = scene.add.circle(x, y, 22).setStrokeStyle(3, 0xffffff).setDepth(15).setVisible(false);
-    this.body = scene.add.circle(x, y, 15, def.color).setStrokeStyle(3, 0xffffff).setDepth(16);
-    this.body.setInteractive({ useHandCursor: true });
-    this.body.setData('keepMenu', true);
+    this.health = this.maxHealth;
+    this.dead = false;
+    this.respawnTimer = 0;
+    this.target = null; // wen er gerade angreift
+    this.forcedTarget = null; // wen der Spieler ihm per Rechtsklick befohlen hat
+    this.moveTarget = null; // wohin der Spieler ihn geschickt hat
+    this.attackCooldown = 0;
+    this.shieldTimer = 0;
+    this.leaping = false; // mitten im Kempa-Sprung
+
+    this.body = scene.add.circle(this.x, this.y, 15, def.color).setStrokeStyle(3, 0xffffff).setDepth(16);
     this.nameText = scene.add
-      .text(x, y + 26, def.name, {
+      .text(this.x, this.y + 26, def.name, {
         fontFamily: FONT,
         fontSize: '14px',
         color: '#ffffff',
@@ -46,11 +58,34 @@ export class Hero {
     this.draw();
   }
 
-  get damage() {
-    return this.def.damage * (1 + HERO_LEVEL_BONUS * (this.level - 1));
+  // ---------- Werte, die mit der Stufe wachsen ----------
+
+  get levelFactor() {
+    return 1 + HERO_LEVEL_BONUS * (this.level - 1);
   }
 
-  // ---------- Bewegung und Kampf ----------
+  get maxHealth() {
+    return this.def.health * this.levelFactor;
+  }
+
+  get damage() {
+    return this.def.damage * this.levelFactor;
+  }
+
+  get xpNeeded() {
+    return xpToNextLevel(this.level);
+  }
+
+  // Wert einer Fähigkeit (Schaden oder Dauer) beim aktuellen Rang
+  power(index, value) {
+    return value * (1 + RANK_POWER * (this.ranks[index] - 1));
+  }
+
+  cooldownOf(index) {
+    return this.def.abilities[index].cooldown * (1 - RANK_COOLDOWN * (this.ranks[index] - 1));
+  }
+
+  // ---------- Ablauf (läuft viele Male pro Sekunde) ----------
 
   update(delta, enemies) {
     for (let i = 0; i < this.abilityCooldowns.length; i++) {
@@ -66,28 +101,37 @@ export class Hero {
       if (this.respawnTimer <= 0) this.revive();
       return;
     }
+    if (this.leaping) return;
 
-    // Der Spieler hat ihn irgendwohin geschickt: hinlaufen, nicht kämpfen
+    // Vom Spieler geschickt: hinlaufen, nicht kämpfen
     if (this.moveTarget) {
-      const arrived = this.moveTowards(this.moveTarget.x, this.moveTarget.y, delta, 0);
-      if (arrived) this.moveTarget = null;
+      if (this.moveTowards(this.moveTarget.x, this.moveTarget.y, delta, 0)) this.moveTarget = null;
       this.draw();
       return;
     }
 
-    if (this.target && (!this.target.targetable || this.target.flying || this.distTo(this.target) > LEASH)) {
+    if (this.forcedTarget && !this.canAttack(this.forcedTarget)) this.forcedTarget = null;
+    if (this.forcedTarget && this.target !== this.forcedTarget) {
+      this.releaseTarget();
+      this.target = this.forcedTarget;
+    }
+    if (this.target && !this.forcedTarget && (!this.canAttack(this.target) || this.distTo(this.target) > LEASH)) {
       this.releaseTarget();
     }
     if (!this.target) this.target = this.findEnemy(enemies);
-    if (this.target && !this.target.blocker) this.target.blocker = this;
 
     if (this.target) {
-      if (this.distTo(this.target) > REACH) {
-        this.moveTowards(this.target.x, this.target.y, delta, REACH);
+      // Nahkämpfer halten ihren Gegner auf: Er bleibt stehen und kämpft mit ihm
+      if (!this.ranged && !this.target.blocker) this.target.blocker = this;
+
+      const reach = this.def.attackRange + (this.target.stats.size || 20) / 2;
+      if (this.distTo(this.target) > reach) {
+        this.moveTowards(this.target.x, this.target.y, delta, reach - 2);
       } else {
         this.attackCooldown -= delta;
         if (this.attackCooldown <= 0) {
-          this.target.takeDamage(this.damage, 'physical');
+          if (this.ranged) this.scene.fireHeroProjectile(this, this.target);
+          else this.target.takeDamage(this.damage, 'physical');
           this.attackCooldown = this.def.attackDelay;
         }
       }
@@ -97,24 +141,26 @@ export class Hero {
     this.draw();
   }
 
+  // Nahkämpfer erreichen keine Flieger
+  canAttack(enemy) {
+    return enemy.targetable && (this.ranged || !enemy.flying);
+  }
+
   findEnemy(enemies) {
-    let free = null;
-    let busy = null;
+    const range = this.ranged ? this.def.attackRange + 20 : MELEE_ACQUIRE;
+    let best = null;
+    let bestDist = range;
     for (const enemy of enemies) {
-      if (!enemy.targetable || enemy.flying) continue;
+      if (!this.canAttack(enemy)) continue;
       const d = this.distTo(enemy);
-      if (d > ENGAGE_RANGE) continue;
-      if (!enemy.blocker) {
-        if (!free || d < this.distTo(free)) free = enemy;
-      } else if (!busy || d < this.distTo(busy)) {
-        busy = enemy;
+      // Nahkämpfer nehmen lieber Gegner, die noch niemand aufhält
+      const score = !this.ranged && enemy.blocker ? d + 60 : d;
+      if (score <= bestDist) {
+        best = enemy;
+        bestDist = score;
       }
     }
-    if (free) {
-      free.blocker = this;
-      return free;
-    }
-    return busy;
+    return best;
   }
 
   releaseTarget() {
@@ -139,16 +185,25 @@ export class Hero {
     return step >= remaining;
   }
 
+  // ---------- Befehle des Spielers ----------
+
   orderMove(x, y) {
-    if (this.dead) return;
+    if (this.dead || this.leaping) return;
     this.releaseTarget();
+    this.forcedTarget = null;
     this.moveTarget = { x, y };
   }
 
-  setSelected(on) {
-    this.selected = on && !this.dead;
-    this.ring.setVisible(this.selected);
+  // Gibt false zurück, wenn er diesen Gegner nicht angreifen kann
+  orderAttack(enemy) {
+    if (this.dead || this.leaping) return false;
+    if (!this.canAttack(enemy)) return false;
+    this.moveTarget = null;
+    this.forcedTarget = enemy;
+    return true;
   }
+
+  // ---------- Schaden, Niederlage, Rückkehr ----------
 
   takeDamage(amount) {
     if (this.dead) return;
@@ -161,95 +216,165 @@ export class Hero {
 
   die() {
     this.dead = true;
-    this.respawnTimer = HERO_RESPAWN;
+    this.respawnTimer = respawnTime(this.level);
     this.releaseTarget();
+    this.forcedTarget = null;
     this.moveTarget = null;
-    this.setSelected(false);
     this.setVisible(false);
-    this.scene.announce(`${this.def.name} ist gefallen und kommt in 15 Sekunden zurück`);
+    this.scene.announce(`${this.def.name} ist gefallen und kommt in ${Math.ceil(this.respawnTimer / 1000)} s zurück`);
   }
 
   revive() {
     this.dead = false;
     this.health = this.maxHealth;
-    this.x = this.home.x;
-    this.y = this.home.y;
+    this.x = this.respawnPoint.x;
+    this.y = this.respawnPoint.y;
     this.setVisible(true);
     this.draw();
   }
 
-  levelUp() {
+  // Zwischen den Wellen: wieder voll geheilt (und zurück, falls er gefallen war)
+  restoreForBuildPhase() {
+    if (this.dead) this.revive();
+    this.health = this.maxHealth;
+    this.releaseTarget();
+    this.forcedTarget = null;
+    this.draw();
+  }
+
+  // ---------- Erfahrung und Fähigkeitspunkte ----------
+
+  gainXp(amount) {
     if (this.level >= HERO_MAX_LEVEL) return;
-    this.level += 1;
-    const ratio = this.health / this.maxHealth;
-    this.maxHealth = this.def.health * (1 + HERO_LEVEL_BONUS * (this.level - 1));
-    this.health = this.maxHealth * ratio;
-    if (!this.dead) this.scene.floatText(this.x, this.y - 30, `Stufe ${this.level}`, '#e9c25a');
+    this.xp += amount;
+    while (this.level < HERO_MAX_LEVEL && this.xp >= this.xpNeeded) {
+      this.xp -= this.xpNeeded;
+      const ratio = this.health / this.maxHealth;
+      this.level += 1;
+      this.skillPoints += 1;
+      this.health = this.maxHealth * ratio;
+      if (!this.dead) this.scene.floatText(this.x, this.y - 34, `Stufe ${this.level}!`, '#e9c25a');
+    }
+    if (this.level >= HERO_MAX_LEVEL) this.xp = 0;
+  }
+
+  canRankUp(index) {
+    return this.skillPoints > 0 && this.ranks[index] < MAX_RANK;
+  }
+
+  rankUp(index) {
+    if (!this.canRankUp(index)) return false;
+    this.ranks[index] += 1;
+    this.skillPoints -= 1;
+    return true;
   }
 
   // ---------- Fähigkeiten ----------
 
-  // Gibt true zurück, wenn die Fähigkeit eingesetzt wurde
-  useAbility(index) {
-    const ability = this.def.abilities[index];
-    if (!ability || this.dead || this.abilityCooldowns[index] > 0) return false;
+  // tx, ty = wo die Maus gerade ist. Gibt true zurück, wenn die Fähigkeit eingesetzt wurde.
+  useAbility(index, tx, ty) {
+    const ab = this.def.abilities[index];
+    if (!ab || this.dead || this.leaping || this.abilityCooldowns[index] > 0) return false;
 
     const scene = this.scene;
-    const near = (list, radius) => list.filter((o) => Math.hypot(o.x - this.x, o.y - this.y) <= radius);
-    const groundEnemies = scene.enemies.filter((e) => e.targetable && !e.flying);
-    let used = false;
+    const near = (list, x, y, radius) => list.filter((o) => Math.hypot(o.x - x, o.y - y) <= radius);
+    const ground = scene.enemies.filter((e) => e.targetable && !e.flying);
+    const dmg = ab.damage ? this.power(index, ab.damage) * this.levelFactor : 0;
+    const dur = ab.duration ? this.power(index, ab.duration) : 0;
 
-    switch (ability.id) {
+    // Zielpunkt höchstens castRange vom Helden entfernt
+    const clampToRange = (range) => {
+      const d = Math.hypot(tx - this.x, ty - this.y);
+      if (d <= range) return { x: tx, y: ty };
+      return { x: this.x + ((tx - this.x) / d) * range, y: this.y + ((ty - this.y) / d) * range };
+    };
+
+    let used = false;
+    switch (ab.id) {
       case 'club': {
-        const hit = near(groundEnemies, ability.radius);
-        for (const e of hit) e.takeDamage(ability.damage * (this.damage / this.def.damage), 'physical');
+        const hit = near(ground, this.x, this.y, ab.radius);
+        for (const e of hit) e.takeDamage(dmg, 'physical');
         used = hit.length > 0;
-        if (used) scene.burst(this.x, this.y, ability.radius, 0xd35400);
+        if (used) scene.burst(this.x, this.y, ab.radius, 0xd35400);
         break;
       }
       case 'stomp': {
-        const hit = near(groundEnemies, ability.radius);
+        const hit = near(ground, this.x, this.y, ab.radius);
         for (const e of hit) {
-          e.takeDamage(ability.damage, 'physical');
-          e.stun(ability.duration);
+          e.takeDamage(dmg, 'physical');
+          e.stun(dur);
         }
         used = hit.length > 0;
-        if (used) scene.burst(this.x, this.y, ability.radius, 0x8d6e63);
+        if (used) scene.burst(this.x, this.y, ab.radius, 0x8d6e63);
+        break;
+      }
+      case 'boulder': {
+        const p = clampToRange(ab.castRange);
+        scene.throwBoulder(this.x, this.y, p.x, p.y, ab.radius, dmg);
+        used = true;
         break;
       }
       case 'plan': {
-        const towers = near(scene.towers.filter((t) => t.def.kind === 'ranged'), ability.radius);
-        for (const t of towers) t.applyBuff(ability.duration);
+        const towers = near(scene.towers.filter((t) => t.def.kind === 'ranged'), this.x, this.y, ab.radius);
+        for (const t of towers) t.applyBuff(dur);
         used = towers.length > 0;
-        if (used) scene.burst(this.x, this.y, ability.radius, 0xe9c25a);
+        if (used) scene.burst(this.x, this.y, ab.radius, 0xe9c25a);
         break;
       }
       case 'aegis': {
-        const soldiers = near(scene.allSoldiers().filter((s) => s !== this), ability.radius);
-        for (const s of soldiers) s.applyShield(ability.duration);
-        this.shieldTimer = ability.duration;
+        const soldiers = near(scene.allSoldiers().filter((s) => s !== this), this.x, this.y, ab.radius);
+        for (const s of soldiers) s.applyShield(dur);
+        this.shieldTimer = dur;
         this.body.setStrokeStyle(4, 0x5b9bd8);
         used = true;
-        scene.burst(this.x, this.y, ability.radius, 0x5b9bd8);
+        scene.burst(this.x, this.y, ab.radius, 0x5b9bd8);
+        break;
+      }
+      case 'spear': {
+        const d = Math.hypot(tx - this.x, ty - this.y) || 1;
+        const end = { x: this.x + ((tx - this.x) / d) * ab.length, y: this.y + ((ty - this.y) / d) * ab.length };
+        scene.spearLine(this.x, this.y, end.x, end.y, ab.width, dmg);
+        used = true;
         break;
       }
       case 'hold': {
-        // Der stärkste Gegner in der Nähe: der mit den meisten Lebenspunkten (Flieger auch)
-        const candidates = near(scene.enemies.filter((e) => e.targetable), ability.radius);
-        let strongest = null;
-        for (const e of candidates) if (!strongest || e.health > strongest.health) strongest = e;
-        if (strongest) {
-          strongest.stun(strongest.stats.boss ? ability.bossDuration : ability.duration, 'held');
-          scene.floatText(strongest.x, strongest.drawY - 40, 'Festgehalten!', '#7dcea0');
+        // Der Gegner, der am nächsten bei der Maus ist (in Reichweite des Helden)
+        let best = null;
+        let bestD = 70;
+        for (const e of scene.enemies) {
+          if (!e.targetable || this.distTo(e) > ab.castRange) continue;
+          const d = Math.hypot(e.x - tx, e.drawY - ty);
+          if (d < bestD) {
+            best = e;
+            bestD = d;
+          }
+        }
+        if (best) {
+          const ms = best.stats.boss ? this.power(index, ab.bossDuration) : dur;
+          best.stun(ms, 'held');
+          scene.floatText(best.x, best.drawY - 40, 'Festgehalten!', '#7dcea0');
           used = true;
         }
         break;
       }
       case 'confuse': {
-        const hit = near(groundEnemies.filter((e) => !e.stats.boss), ability.radius);
-        for (const e of hit) e.confuse(ability.duration);
+        const hit = near(ground.filter((e) => !e.stats.boss), this.x, this.y, ab.radius);
+        for (const e of hit) e.confuse(dur);
         used = hit.length > 0;
-        if (used) scene.burst(this.x, this.y, ability.radius, 0x9b59b6);
+        if (used) scene.burst(this.x, this.y, ab.radius, 0x9b59b6);
+        break;
+      }
+      case 'kempa': {
+        const p = clampToRange(ab.castRange);
+        this.leap(p.x, p.y, () => {
+          const hit = near(ground, this.x, this.y, ab.radius);
+          for (const e of hit) {
+            e.takeDamage(dmg, 'physical');
+            e.stun(ab.duration);
+          }
+          scene.burst(this.x, this.y, ab.radius, 0x16a085);
+        });
+        used = true;
         break;
       }
     }
@@ -258,14 +383,42 @@ export class Hero {
       scene.floatText(this.x, this.y - 40, 'Kein Ziel in der Nähe', '#ff8a7a');
       return false;
     }
-    this.abilityCooldowns[index] = ability.cooldown;
+    this.abilityCooldowns[index] = this.cooldownOf(index);
     return true;
+  }
+
+  // Sprung an eine Stelle (Kempa-Trick)
+  leap(x, y, onLand) {
+    this.releaseTarget();
+    this.forcedTarget = null;
+    this.moveTarget = null;
+    this.leaping = true;
+    const pos = { x: this.x, y: this.y, s: 1 };
+    this.scene.tweens.add({
+      targets: pos,
+      x,
+      y,
+      duration: 380,
+      onUpdate: (tween) => {
+        this.x = pos.x;
+        this.y = pos.y;
+        // Im Sprung grösser zeichnen, als wäre er in der Luft
+        const t = tween.progress;
+        this.body.setScale(1 + Math.sin(t * Math.PI) * 0.6);
+        this.draw();
+      },
+      onComplete: () => {
+        this.leaping = false;
+        this.body.setScale(1);
+        this.draw();
+        if (!this.dead) onLand();
+      },
+    });
   }
 
   // ---------- Aussehen ----------
 
   draw() {
-    this.ring.setPosition(this.x, this.y);
     this.body.setPosition(this.x, this.y);
     this.nameText.setPosition(this.x, this.y + 26);
     this.barBack.setPosition(this.x - 17, this.y - 24);
@@ -278,6 +431,5 @@ export class Hero {
     this.nameText.setVisible(visible);
     this.barBack.setVisible(visible);
     this.bar.setVisible(visible);
-    if (!visible) this.ring.setVisible(false);
   }
 }

@@ -1,10 +1,11 @@
-// Die Wellen der Karte 1.
+﻿// Die Wellen der Karte 1.
 // Jede Welle besteht aus Gruppen: welcher Gegner, wie viele,
 // und wie viele Millisekunden zwischen zwei Gegnern liegen.
 // Die Gruppen einer Welle kommen nacheinander.
+// Zwischen den Wellen ist Bauphase: Sie dauert, bis der Spieler die nächste Welle startet.
 
-// Pause zwischen zwei Wellen. Wer früher startet, bekommt pro übrige Sekunde 1 Gold.
-export const WAVE_PAUSE = 20000;
+// Gegner werden mit jeder Welle zäher: +12 % Lebenspunkte pro Welle (Welle 1 normal).
+export const WAVE_HEALTH_GROWTH = 0.12;
 
 export const WAVES_MAP1 = [
   // 1: Aufwärmen

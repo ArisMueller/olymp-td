@@ -6,7 +6,7 @@ export const MAP1 = {
   name: 'Küstendorf',
 
   // Startwerte
-  startGold: 260,
+  startGold: 220,
   startLives: 20,
 
   // Der Weg der Gegner: Sie laufen von Punkt zu Punkt.
@@ -23,8 +23,10 @@ export const MAP1 = {
   ],
   pathWidth: 56,
 
-  // Hier steht der Held am Anfang und hier kommt er nach einer Niederlage zurück
+  // Hier steht der Held am Anfang
   heroStart: { x: 560, y: 470 },
+  // Hier kommt er nach einer Niederlage zurück (beim Stadttor)
+  heroRespawn: { x: 1150, y: 500 },
 
   // Bauplätze für Türme
   buildSpots: [

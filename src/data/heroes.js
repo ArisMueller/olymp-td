@@ -1,17 +1,32 @@
-// Die Helden. Man wählt vor der Karte einen davon.
+// Die Helden. Man wählt vor der Karte einen davon und steuert ihn während der Welle
+// wie in einem MOBA: Rechtsklick zum Laufen oder Angreifen, Fähigkeiten auf Q, W, E.
 //
-// health = Lebenspunkte, damage/attackDelay = Schaden und Pause zwischen Schlägen,
+// health = Lebenspunkte, damage/attackDelay = Schaden und Pause zwischen Angriffen,
+// attackRange = Reichweite des Auto-Angriffs (Nahkampf etwa 30, Fernkampf mehr),
 // armor = so viel Anteil vom Schaden wird abgewehrt, speed = Bildpunkte pro Sekunde,
-// regen = so viele Lebenspunkte pro Sekunde erholt er sich, wenn er nicht kämpft,
-// respawn = so lange dauert es, bis er nach einer Niederlage zurückkommt.
-// Mit jeder Welle steigt er eine Stufe auf (bis Stufe 10): +8 % Leben und Schaden pro Stufe.
+// regen = so viele Lebenspunkte pro Sekunde erholt er sich, wenn er nicht kämpft.
 //
-// Fähigkeiten: cooldown = Wartezeit bis zum nächsten Einsatz, radius = Wirkungsbereich
-// um den Helden, duration = wie lange die Wirkung anhält (alles in Millisekunden bzw. Bildpunkten).
+// Fähigkeiten:
+//   target = 'self' (wirkt rund um den Helden), 'point' (an der Stelle der Maus),
+//            'line' (in Richtung der Maus), 'enemy' (der Gegner, auf den die Maus zeigt)
+//   cooldown = Wartezeit bis zum nächsten Einsatz (Millisekunden)
+//   radius / castRange / length = Grössen in Bildpunkten
+//   damage / duration = Schaden und Wirkdauer bei Rang 1 (werden mit jedem Rang stärker)
 
-export const HERO_RESPAWN = 15000;
-export const HERO_MAX_LEVEL = 10;
-export const HERO_LEVEL_BONUS = 0.08;
+// ---------- Stufen und Erfahrung ----------
+export const HERO_MAX_LEVEL = 13;
+export const HERO_LEVEL_BONUS = 0.08; // +8 % Leben und Schaden pro Stufe
+export const XP_RADIUS = 300; // besiegte Gegner in diesem Umkreis geben dem Helden Erfahrung
+export const XP_FACTOR = 0.6; // Erfahrung pro Gegner = sein Gold-Wert × diese Zahl
+export const xpToNextLevel = (level) => 60 + 40 * level;
+
+// ---------- Fähigkeiten verbessern ----------
+export const MAX_RANK = 5;
+export const RANK_POWER = 0.25; // +25 % Schaden und Dauer pro Rang
+export const RANK_COOLDOWN = 0.08; // -8 % Wartezeit pro Rang
+
+// ---------- Rückkehr nach einer Niederlage ----------
+export const respawnTime = (level) => 8000 + 1000 * level;
 
 export const HEROES = {
   herkules: {
@@ -21,15 +36,17 @@ export const HEROES = {
     health: 420,
     damage: 20,
     attackDelay: 1000,
+    attackRange: 30,
     armor: 0.3,
-    speed: 90,
+    speed: 95,
     regen: 10,
     abilities: [
       {
         id: 'club',
         name: 'Keulenwirbel',
-        key: 'E',
-        cooldown: 12000,
+        key: 'Q',
+        target: 'self',
+        cooldown: 10000,
         radius: 90,
         damage: 60,
         desc: 'Wirbelt die Keule herum und trifft alle Gegner rundherum.',
@@ -37,23 +54,36 @@ export const HEROES = {
       {
         id: 'stomp',
         name: 'Erdstampfer',
-        key: 'R',
-        cooldown: 18000,
+        key: 'W',
+        target: 'self',
+        cooldown: 16000,
         radius: 120,
         damage: 20,
-        duration: 2500,
+        duration: 2000,
         desc: 'Schlägt auf den Boden: Gegner rundherum sind kurz betäubt.',
+      },
+      {
+        id: 'boulder',
+        name: 'Felsbrocken',
+        key: 'E',
+        target: 'point',
+        cooldown: 12000,
+        castRange: 350,
+        radius: 75,
+        damage: 90,
+        desc: 'Wirft einen Felsen an die Stelle der Maus.',
       },
     ],
   },
 
   athene: {
     name: 'Athene',
-    role: 'Die Strategin: macht Türme und Hopliten stärker',
+    role: 'Die Strategin: kämpft aus der Ferne und stärkt Türme und Hopliten',
     color: 0x5dade2,
     health: 300,
-    damage: 17,
-    attackDelay: 900,
+    damage: 20,
+    attackDelay: 1000,
+    attackRange: 170,
     armor: 0.1,
     speed: 100,
     regen: 8,
@@ -61,20 +91,33 @@ export const HEROES = {
       {
         id: 'plan',
         name: 'Schlachtplan',
-        key: 'E',
+        key: 'Q',
+        target: 'self',
         cooldown: 16000,
         radius: 240,
-        duration: 10000,
-        desc: 'Türme in ihrer Nähe schiessen 10 Sekunden lang schneller und weiter.',
+        duration: 8000,
+        desc: 'Türme in ihrer Nähe schiessen eine Weile schneller und weiter.',
       },
       {
         id: 'aegis',
         name: 'Ägis-Schild',
-        key: 'R',
+        key: 'W',
+        target: 'self',
         cooldown: 15000,
         radius: 180,
-        duration: 8000,
-        desc: 'Athene und Hopliten in der Nähe nehmen 8 Sekunden lang 70 % weniger Schaden.',
+        duration: 6000,
+        desc: 'Athene und Hopliten in der Nähe nehmen eine Weile 70 % weniger Schaden.',
+      },
+      {
+        id: 'spear',
+        name: 'Speer der Weisheit',
+        key: 'E',
+        target: 'line',
+        cooldown: 9000,
+        length: 420,
+        width: 34,
+        damage: 70,
+        desc: 'Magischer Speer Richtung Maus: trifft alle Gegner in einer Linie, auch Gepanzerte.',
       },
     ],
   },
@@ -83,9 +126,10 @@ export const HEROES = {
     name: 'Yannick',
     role: 'Der Kreisläufer: packt zu und bringt Gegner durcheinander',
     color: 0x16a085,
-    health: 320,
-    damage: 17,
+    health: 340,
+    damage: 18,
     attackDelay: 950,
+    attackRange: 30,
     armor: 0.15,
     speed: 105,
     regen: 9,
@@ -93,21 +137,35 @@ export const HEROES = {
       {
         id: 'hold',
         name: 'Festhalten',
-        key: 'E',
-        cooldown: 15000,
-        radius: 130,
-        duration: 4000,
-        bossDuration: 3000,
-        desc: 'Packt den stärksten Gegner in der Nähe und hält ihn fest. Auch Bosse!',
+        key: 'Q',
+        target: 'enemy',
+        cooldown: 14000,
+        castRange: 220,
+        duration: 2500,
+        bossDuration: 1800,
+        desc: 'Packt den Gegner unter der Maus (auch Bosse!) und hält ihn fest.',
       },
       {
         id: 'confuse',
         name: 'Verwirrung',
-        key: 'R',
-        cooldown: 20000,
+        key: 'W',
+        target: 'self',
+        cooldown: 18000,
         radius: 130,
-        duration: 5000,
+        duration: 3500,
         desc: 'Gegner in der Nähe werden verwirrt und greifen sich gegenseitig an.',
+      },
+      {
+        id: 'kempa',
+        name: 'Kempa-Trick',
+        key: 'E',
+        target: 'point',
+        cooldown: 11000,
+        castRange: 300,
+        radius: 80,
+        damage: 70,
+        duration: 600,
+        desc: 'Springt zur Maus und landet mit Wucht: Schaden rundherum.',
       },
     ],
   },

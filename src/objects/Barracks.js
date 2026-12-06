@@ -48,6 +48,14 @@ export class Barracks extends Building {
     return Math.hypot(enemy.x - this.rally.x, enemy.y - this.rally.y) <= BLOCK_RANGE + 30;
   }
 
+  // Neuer Sammelplatz (in der Bauphase vom Spieler gewählt)
+  setRally(point) {
+    this.rally = { x: point.x, y: point.y };
+    this.flag.setPosition(point.x + 4, point.y - 30);
+    this.pole.setPosition(point.x, point.y - 24);
+    for (const soldier of this.soldiers) soldier.updatePost();
+  }
+
   onUpgrade() {
     for (const soldier of this.soldiers) soldier.applyLevel();
   }
@@ -61,7 +69,7 @@ export class Barracks extends Building {
 }
 
 // Findet den Punkt auf dem Weg, der am nächsten bei (x, y) liegt
-function nearestPointOnPath(path, x, y) {
+export function nearestPointOnPath(path, x, y) {
   let best = null;
   let bestDist = Infinity;
   for (let i = 0; i < path.length - 1; i++) {
