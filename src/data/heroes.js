@@ -9,7 +9,7 @@
 // Fähigkeiten:
 //   target = 'self' (wirkt rund um den Helden), 'point' (an der Stelle der Maus),
 //            'line' (in Richtung der Maus), 'enemy' (der Gegner, auf den die Maus zeigt)
-//   cooldown = Wartezeit bis zum nächsten Einsatz (Millisekunden)
+//   cooldown = Abklingzeit bis zum nächsten Einsatz (Millisekunden)
 //   radius / castRange / length = Grössen in Bildpunkten
 //   damage / duration = Schaden und Wirkdauer bei Rang 1 (werden mit jedem Rang stärker)
 
@@ -23,7 +23,7 @@ export const xpToNextLevel = (level) => 60 + 40 * level;
 // ---------- Fähigkeiten verbessern ----------
 export const MAX_RANK = 5;
 export const RANK_POWER = 0.25; // +25 % Schaden und Dauer pro Rang
-export const RANK_COOLDOWN = 0.08; // -8 % Wartezeit pro Rang
+export const RANK_COOLDOWN = 0.08; // -8 % Abklingzeit pro Rang
 
 // ---------- Rückkehr nach einer Niederlage ----------
 export const respawnTime = (level) => 8000 + 1000 * level;

@@ -1,11 +1,11 @@
 // Die Götter. Vor der Karte wählt man einen davon.
 // Seine zwei Kräfte liegen auf den Tasten D und F und lassen sich nur während einer Welle einsetzen.
-// Die Wartezeit (cooldown) läuft nur während der Wellen weiter, in der Bauphase bleibt sie stehen.
+// Die Abklingzeit (cooldown) läuft nur während der Wellen weiter, in der Bauphase bleibt sie stehen.
 //
 // target = 'point' (an der Stelle der Maus, überall auf der Karte),
 //          'path'  (an der Stelle der Maus, aber auf dem Weg),
 //          'none'  (wirkt sofort, ohne zu zielen)
-// radius = Grösse des Gebiets, duration = Wirkdauer, cooldown = Wartezeit (alles in ms bzw. Bildpunkten)
+// radius = Grösse des Gebiets, duration = Wirkdauer, cooldown = Abklingzeit (alles in ms bzw. Bildpunkten)
 
 export const GODS = {
   zeus: {

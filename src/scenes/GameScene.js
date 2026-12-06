@@ -49,7 +49,7 @@ export class GameScene extends Phaser.Scene {
     this.towers = [];
     this.projectiles = [];
     this.bubbles = []; // sichtbare Ägis-Schilde rund um Held und Hopliten
-    this.godCooldowns = [0, 0]; // Wartezeit der beiden Götterkräfte (D und F)
+    this.godCooldowns = [0, 0]; // Abklingzeit der beiden Götterkräfte (D und F)
     this.warBands = []; // Ares: Krieger auf dem Weg
     this.curseZones = []; // Hera: Gebiete mit Fluch
     this.eagles = []; // Zeus: Adler am Himmel
@@ -1019,7 +1019,7 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
-  // Läuft jedes Bild: Wartezeiten, Krieger, Fluch-Gebiete, Adler
+  // Läuft jedes Bild: Abklingzeiten, Krieger, Fluch-Gebiete, Adler
   updateGods(delta, time) {
     if (this.phase === 'wave') {
       this.godCooldowns = this.godCooldowns.map((c) => Math.max(0, c - delta));

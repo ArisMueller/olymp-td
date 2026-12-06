@@ -94,7 +94,7 @@ export function statText(stat, v) {
     case 'health':
       return `+${v} Leben`;
     case 'cooldown':
-      return `−${pct} % Wartezeit`;
+      return `−${pct} % Abklingzeit`;
     case 'regen':
       return `+${v} Leben pro Sekunde, auch im Kampf`;
     case 'xp':
