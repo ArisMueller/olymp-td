@@ -28,7 +28,7 @@ export class Soldier {
     this.cooldown = 0;
     this.shieldTimer = 0; // Athenes Ägis-Schild: weniger Schaden
 
-    this.body = scene.add.circle(this.x, this.y, 9, 0xc9a227).setStrokeStyle(2, 0x3a2a1a).setDepth(13);
+    this.body = scene.add.circle(this.x, this.y, 9, barracks.soldierColor || 0xc9a227).setStrokeStyle(2, 0x3a2a1a).setDepth(13);
     this.barBack = scene.add.rectangle(this.x - 11, this.y - 16, 22, 4, 0x000000).setOrigin(0, 0.5).setDepth(14);
     this.bar = scene.add.rectangle(this.x - 11, this.y - 16, 22, 4, 0x6fd16f).setOrigin(0, 0.5).setDepth(15);
   }

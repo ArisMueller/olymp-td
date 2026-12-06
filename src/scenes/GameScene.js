@@ -4,6 +4,8 @@ import { TOWERS, BUILD_ORDER } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { WAVES_MAP1, WAVE_HEALTH_GROWTH } from '../data/waves.js';
 import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
+import { GODS } from '../data/gods.js';
+import { WarBand } from '../objects/WarBand.js';
 import { Enemy } from '../objects/Enemy.js';
 import { Tower } from '../objects/Tower.js';
 import { Barracks, nearestPointOnPath } from '../objects/Barracks.js';
@@ -25,6 +27,8 @@ export class GameScene extends Phaser.Scene {
 
   create(data) {
     this.heroId = (data && data.heroId) || 'herkules';
+    this.godId = (data && data.godId) || 'zeus';
+    this.god = GODS[this.godId];
     this.map = MAP1;
     this.waves = WAVES_MAP1;
 
@@ -43,6 +47,10 @@ export class GameScene extends Phaser.Scene {
     this.towers = [];
     this.projectiles = [];
     this.bubbles = []; // sichtbare Ägis-Schilde rund um Held und Hopliten
+    this.godCooldowns = [0, 0]; // Wartezeit der beiden Götterkräfte (D und F)
+    this.warBands = []; // Ares: Krieger auf dem Weg
+    this.curseZones = []; // Hera: Gebiete mit Fluch
+    this.eagles = []; // Zeus: Adler am Himmel
     this.seenTypes = new Set(); // welche Gegnerarten schon aufgetaucht sind (für die Hinweise)
 
     this.input.mouse.disableContextMenu(); // Rechtsklick ist für den Helden, nicht fürs Browsermenü
@@ -55,11 +63,20 @@ export class GameScene extends Phaser.Scene {
     this.createHud();
     this.createControls();
     this.createHero();
+    this.createGodPanel();
     this.updateHud();
 
     this.input.on('pointerdown', (pointer, over) => this.onPointerDown(pointer, over));
 
-    this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
+    if (this.godId === 'hera' && this.heroId === 'herkules') {
+      // In der Sage hasste Hera den Herkules
+      this.announce('Hera: «Ausgerechnet Herkules?! … Na gut. Aber nur, weil die Unterwelt noch schlimmer ist.»');
+      this.time.delayedCall(4300, () => {
+        if (this.phase === 'build' && this.waveIndex === 0) this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
+      });
+    } else {
+      this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
+    }
     this.startAutotest();
   }
 
@@ -181,7 +198,7 @@ export class GameScene extends Phaser.Scene {
 
   // Bauen geht nur zwischen den Wellen
   canBuildNow(x, y) {
-    if (this.state !== 'playing' || this.rallyMode) return false;
+    if (this.state !== 'playing' || this.rallyMode || this.aiming) return false;
     if (this.phase !== 'build') {
       this.floatText(x, y - 40, 'Bauen geht nur zwischen den Wellen', '#ff8a7a');
       return false;
@@ -352,12 +369,12 @@ export class GameScene extends Phaser.Scene {
 
     // Knopf «Welle starten» unten rechts
     this.waveButton = this.add
-      .rectangle(1105, 680, 330, 52, 0xd8743a)
+      .rectangle(1172, 680, 196, 52, 0xd8743a)
       .setStrokeStyle(3, 0x14100d)
       .setInteractive({ useHandCursor: true })
       .setDepth(40);
     this.waveButtonText = this.add
-      .text(1105, 680, '', { fontFamily: FONT, fontSize: '20px', color: '#1c0c02' })
+      .text(1172, 680, '', { fontFamily: FONT, fontSize: '18px', color: '#1c0c02' })
       .setOrigin(0.5)
       .setDepth(41);
     this.leftClick(this.waveButton, () => this.startWave());
@@ -370,7 +387,7 @@ export class GameScene extends Phaser.Scene {
     const hint =
       this.phase === 'build'
         ? 'Bauphase: Bauplätze und Türme anklicken · dann Welle starten'
-        : 'Kampf: Rechtsklick = laufen/angreifen · Q W E = zielen, Linksklick = auslösen · Leertaste = Pause';
+        : 'Kampf: Rechtsklick = laufen/angreifen · Q W E und D F = zielen, Linksklick = auslösen · Leertaste = Pause';
     if (this.hintText.text !== hint) this.hintText.setText(hint);
 
     const canStart = this.state === 'playing' && this.phase === 'build' && this.waveIndex < this.waves.length;
@@ -385,7 +402,7 @@ export class GameScene extends Phaser.Scene {
   createControls() {
     const makeButton = (x, text, onClick) => {
       const rect = this.add
-        .rectangle(x, 680, 130, 46, 0x2b1e15, 0.95)
+        .rectangle(x, 680, 100, 46, 0x2b1e15, 0.95)
         .setStrokeStyle(2, 0xd8743a)
         .setInteractive({ useHandCursor: true })
         .setDepth(40);
@@ -396,8 +413,8 @@ export class GameScene extends Phaser.Scene {
       this.leftClick(rect, onClick);
       return label;
     };
-    this.pauseLabel = makeButton(80, '⏸ Pause', () => this.togglePause());
-    this.speedLabel = makeButton(220, 'Tempo 1×', () => this.toggleSpeed());
+    this.pauseLabel = makeButton(60, '⏸ Pause', () => this.togglePause());
+    this.speedLabel = makeButton(168, 'Tempo 1×', () => this.toggleSpeed());
 
     this.pauseOverlay = this.add
       .text(640, 360, 'Pause', {
@@ -437,29 +454,29 @@ export class GameScene extends Phaser.Scene {
     const def = HEROES[this.heroId];
     this.hero = new Hero(this, def, this.map.heroStart, this.map.heroRespawn);
 
-    this.add.rectangle(612, 680, 626, 56, 0x14100d, 0.85).setStrokeStyle(2, 0x3e2f24).setDepth(40);
+    this.add.rectangle(526, 680, 596, 56, 0x14100d, 0.85).setStrokeStyle(2, 0x3e2f24).setDepth(40);
     this.heroInfo = this.add
-      .text(310, 657, '', { fontFamily: FONT, fontSize: '16px', color: '#f4e9dc' })
+      .text(238, 657, '', { fontFamily: FONT, fontSize: '15px', color: '#f4e9dc' })
       .setDepth(41);
-    this.heroBarBack = this.add.rectangle(310, 686, 130, 8, 0x000000).setOrigin(0, 0.5).setDepth(41);
-    this.heroBar = this.add.rectangle(310, 686, 130, 8, 0x6fd16f).setOrigin(0, 0.5).setDepth(42);
-    this.xpBarBack = this.add.rectangle(310, 698, 130, 5, 0x000000).setOrigin(0, 0.5).setDepth(41);
-    this.xpBar = this.add.rectangle(310, 698, 130, 5, 0x5b9bd8).setOrigin(0, 0.5).setDepth(42);
+    this.heroBarBack = this.add.rectangle(238, 686, 130, 8, 0x000000).setOrigin(0, 0.5).setDepth(41);
+    this.heroBar = this.add.rectangle(238, 686, 130, 8, 0x6fd16f).setOrigin(0, 0.5).setDepth(42);
+    this.xpBarBack = this.add.rectangle(238, 698, 130, 5, 0x000000).setOrigin(0, 0.5).setDepth(41);
+    this.xpBar = this.add.rectangle(238, 698, 130, 5, 0x5b9bd8).setOrigin(0, 0.5).setDepth(42);
 
     this.abilityButtons = def.abilities.map((ab, i) => {
-      const x = 520 + i * 137;
+      const x = 452 + i * 133;
       const rect = this.add
-        .rectangle(x, 680, 130, 46, 0x2b1e15)
+        .rectangle(x, 680, 128, 46, 0x2b1e15)
         .setStrokeStyle(2, 0xd8743a)
         .setInteractive({ useHandCursor: true })
         .setDepth(41);
       // Dunkle Fläche, die schrumpft, während die Fähigkeit wieder lädt
-      const shade = this.add.rectangle(x - 65, 680, 130, 46, 0x000000, 0.6).setOrigin(0, 0.5).setDepth(42);
+      const shade = this.add.rectangle(x - 64, 680, 128, 46, 0x000000, 0.6).setOrigin(0, 0.5).setDepth(42);
       const label = this.add
         .text(x, 670, `${ab.key}  ${ab.name}`, { fontFamily: FONT, fontSize: '14px', color: '#f4e9dc' })
         .setOrigin(0.5)
         .setDepth(43);
-      if (label.width > 122) label.setScale(122 / label.width); // lange Namen passen in den Knopf
+      if (label.width > 120) label.setScale(120 / label.width); // lange Namen passen in den Knopf
       const sub = this.add
         .text(x, 691, '', { fontFamily: FONT, fontSize: '13px', color: '#e9c25a' })
         .setOrigin(0.5)
@@ -489,8 +506,8 @@ export class GameScene extends Phaser.Scene {
     });
     this.input.keyboard.on('keydown-ESC', () => this.stopAiming());
 
-    // Zielvorschau: zeigt beim Zielen, wo die Fähigkeit treffen würde
-    this.aiming = null; // Nummer der Fähigkeit, mit der gerade gezielt wird
+    // Zielvorschau: zeigt beim Zielen, wo die Fähigkeit oder Götterkraft treffen würde
+    this.aiming = null; // { kind: 'hero' oder 'god', index } oder null
     this.aimGraphics = this.add.graphics().setDepth(28);
     this.updateHeroPanel();
   }
@@ -513,15 +530,22 @@ export class GameScene extends Phaser.Scene {
       this.floatText(hero.x, hero.y - 40, 'Noch nicht bereit', '#ff8a7a');
       return;
     }
-    this.aiming = index;
-    this.abilityButtons.forEach((btn, i) => btn.rect.setStrokeStyle(2, i === index ? 0xe9c25a : 0xd8743a));
+    this.startAiming('hero', index);
+  }
+
+  startAiming(kind, index) {
+    this.stopAiming();
+    this.aiming = { kind, index };
+    const btn = kind === 'hero' ? this.abilityButtons[index] : this.godButtons[index];
+    btn.rect.setStrokeStyle(3, 0xffffff);
     this.drawAim();
   }
 
-  // Linksklick beim Zielen: Fähigkeit auslösen
+  // Linksklick beim Zielen: Fähigkeit oder Götterkraft auslösen
   castAimed(x, y) {
-    const index = this.aiming;
-    if (this.hero.useAbility(index, x, y)) this.stopAiming();
+    const { kind, index } = this.aiming;
+    const used = kind === 'hero' ? this.hero.useAbility(index, x, y) : this.useGodPower(index, x, y);
+    if (used) this.stopAiming();
     this.updateHeroPanel();
   }
 
@@ -530,15 +554,34 @@ export class GameScene extends Phaser.Scene {
     this.aiming = null;
     this.aimGraphics.clear();
     this.abilityButtons.forEach((btn) => btn.rect.setStrokeStyle(2, 0xd8743a));
+    this.godButtons.forEach((btn) => btn.rect.setStrokeStyle(2, this.god.color));
+  }
+
+  // Ist das Zielen noch sinnvoll? (z. B. nicht mehr, wenn der Held gefallen ist)
+  aimStillValid() {
+    const { kind, index } = this.aiming;
+    if (kind === 'god') return this.phase === 'wave' && this.godCooldowns[index] <= 0;
+    return !this.hero.dead && this.hero.abilityCooldowns[index] <= 0;
   }
 
   drawAim() {
     const g = this.aimGraphics;
     g.clear();
     if (this.aiming === null) return;
-    const hero = this.hero;
-    const ab = hero.def.abilities[this.aiming];
     const p = this.input.activePointer;
+
+    // Götterkräfte wirken überall auf der Karte
+    if (this.aiming.kind === 'god') {
+      const power = this.god.powers[this.aiming.index];
+      let { worldX: tx, worldY: ty } = p;
+      if (power.target === 'path') ({ x: tx, y: ty } = nearestPointOnPath(this.map.path, tx, ty));
+      g.fillStyle(this.god.color, 0.2).fillCircle(tx, ty, power.radius);
+      g.lineStyle(3, this.god.color, 0.95).strokeCircle(tx, ty, power.radius);
+      return;
+    }
+
+    const hero = this.hero;
+    const ab = hero.def.abilities[this.aiming.index];
     const dx = p.worldX - hero.x;
     const dy = p.worldY - hero.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -578,6 +621,248 @@ export class GameScene extends Phaser.Scene {
       btn.label.setAlpha(left > 0 || hero.dead ? 0.6 : 1);
       btn.plus.setVisible(hero.canRankUp(i));
     });
+  }
+
+  // ---------- Götter: Knöpfe D und F ----------
+
+  createGodPanel() {
+    const god = this.god;
+    this.add.rectangle(950, 680, 236, 56, 0x14100d, 0.85).setStrokeStyle(2, 0x3e2f24).setDepth(40);
+    this.godButtons = god.powers.map((power, i) => {
+      const x = 892 + i * 116;
+      const rect = this.add
+        .rectangle(x, 680, 110, 46, 0x2b1e15)
+        .setStrokeStyle(2, god.color)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(41);
+      const shade = this.add.rectangle(x - 55, 680, 110, 46, 0x000000, 0.6).setOrigin(0, 0.5).setDepth(42);
+      const label = this.add
+        .text(x, 670, `${power.key}  ${power.name}`, { fontFamily: FONT, fontSize: '14px', color: god.text })
+        .setOrigin(0.5)
+        .setDepth(43);
+      if (label.width > 102) label.setScale(102 / label.width);
+      const sub = this.add
+        .text(x, 691, '', { fontFamily: FONT, fontSize: '12px', color: '#bfae9c' })
+        .setOrigin(0.5)
+        .setDepth(43);
+      this.leftClick(rect, () => this.useGodKey(i));
+      return { rect, shade, label, sub };
+    });
+    this.input.keyboard.on('keydown-D', () => this.useGodKey(0));
+    this.input.keyboard.on('keydown-F', () => this.useGodKey(1));
+    this.updateGodPanel();
+  }
+
+  updateGodPanel() {
+    this.godButtons.forEach((btn, i) => {
+      const left = this.godCooldowns[i];
+      const power = this.god.powers[i];
+      btn.shade.setScale(left / power.cooldown, 1);
+      let sub = 'bereit';
+      if (left > 0) sub = `${Math.ceil(left / 1000)} s`;
+      else if (this.phase !== 'wave') sub = 'in der Welle';
+      if (btn.sub.text !== sub) btn.sub.setText(sub);
+      btn.label.setAlpha(left > 0 || this.phase !== 'wave' ? 0.6 : 1);
+    });
+  }
+
+  // Taste D/F oder Knopf: Kraft ohne Ziel sofort, sonst zuerst zielen
+  useGodKey(index) {
+    if (this.state !== 'playing' || this.paused) return;
+    const power = this.god.powers[index];
+    const btn = this.godButtons[index];
+    if (this.phase !== 'wave') {
+      this.floatText(btn.rect.x, 620, 'Nur während einer Welle', '#ff8a7a');
+      return;
+    }
+    if (this.godCooldowns[index] > 0) {
+      this.floatText(btn.rect.x, 620, 'Noch nicht bereit', '#ff8a7a');
+      return;
+    }
+    if (power.target === 'none') {
+      this.stopAiming();
+      this.useGodPower(index, 0, 0);
+      return;
+    }
+    this.startAiming('god', index);
+  }
+
+  // Setzt die Götterkraft ein. Gibt true zurück, wenn es geklappt hat.
+  useGodPower(index, x, y) {
+    if (this.phase !== 'wave' || this.godCooldowns[index] > 0) return false;
+    const power = this.god.powers[index];
+    const inArea = (radius) =>
+      this.enemies.filter((e) => e.targetable && Math.hypot(e.x - x, e.y - y) <= radius + e.stats.size / 2);
+
+    switch (power.id) {
+      case 'bolt': {
+        this.lightning(x, y);
+        for (const e of inArea(power.radius)) {
+          e.takeDamage(power.damage, 'magic');
+          e.stun(power.duration);
+        }
+        break;
+      }
+      case 'eagle': {
+        this.spawnEagle(power);
+        this.announce('Der Adler des Zeus kreist über dem Schlachtfeld!');
+        break;
+      }
+      case 'fear': {
+        this.burst(x, y, power.radius, 0x8b1a1a);
+        const hit = inArea(power.radius);
+        for (const e of hit) e.fear(e.stats.boss ? power.duration / 2 : power.duration);
+        this.floatText(x - 30, y - 20, 'Phobos!', '#ff7a5c');
+        this.floatText(x + 30, y + 10, 'Deimos!', '#ff7a5c');
+        break;
+      }
+      case 'warriors': {
+        const p = nearestPointOnPath(this.map.path, x, y);
+        this.warBands.push(new WarBand(this, power, p));
+        this.burst(p.x, p.y, power.radius + 20, this.god.color);
+        this.floatText(p.x, p.y - 34, 'Für Ares!', '#ff7a5c');
+        break;
+      }
+      case 'wrath': {
+        const gfx = this.add
+          .circle(x, y, power.radius, 0x6a1b9a, 0.22)
+          .setStrokeStyle(3, 0xb36ad8, 0.9)
+          .setDepth(8);
+        this.curseZones.push({ x, y, power, timer: power.duration, gfx });
+        this.burst(x, y, power.radius, 0xb36ad8);
+        break;
+      }
+      case 'cow': {
+        this.burst(x, y, power.radius, 0xffffff);
+        let moo = 0;
+        for (const e of inArea(power.radius)) {
+          if (e.stats.boss) {
+            e.slow(power.duration, 0.5);
+          } else {
+            e.turnIntoCow(power.duration);
+            if (moo < 4) this.floatText(e.x, e.drawY - 26, 'Muh!', '#ffffff');
+            moo += 1;
+          }
+        }
+        if (moo === 0) this.floatText(x, y - 20, 'Muh?', '#ffffff');
+        break;
+      }
+    }
+    this.godCooldowns[index] = power.cooldown;
+    this.updateGodPanel();
+    return true;
+  }
+
+  // Läuft jedes Bild: Wartezeiten, Krieger, Fluch-Gebiete, Adler
+  updateGods(delta, time) {
+    if (this.phase === 'wave') {
+      this.godCooldowns = this.godCooldowns.map((c) => Math.max(0, c - delta));
+    }
+
+    for (const band of this.warBands) band.update(delta, this.enemies);
+    this.warBands = this.warBands.filter((band) => {
+      if (!band.done) return true;
+      band.destroy();
+      return false;
+    });
+
+    this.curseZones = this.curseZones.filter((zone) => {
+      zone.timer -= delta;
+      if (zone.timer <= 0) {
+        zone.gfx.destroy();
+        return false;
+      }
+      for (const e of this.enemies) {
+        if (Math.hypot(e.x - zone.x, e.y - zone.y) <= zone.power.radius) {
+          e.slow(300, zone.power.slow);
+          e.curse(300, zone.power.vulnerable);
+        }
+      }
+      zone.gfx.setAlpha(zone.timer < 1500 ? 0.5 + 0.5 * Math.sin(time / 80) : 1);
+      return true;
+    });
+
+    this.eagles = this.eagles.filter((eagle) => this.updateEagle(eagle, delta));
+  }
+
+  // Zeus' Blitz: gezackte Linie vom Himmel, Wackeln, Lichtblitz
+  lightning(x, y) {
+    const g = this.add.graphics().setDepth(48);
+    const points = [];
+    let px = x + Phaser.Math.Between(-60, 60);
+    for (let py = 44; py < y; py += 40) {
+      points.push({ x: px, y: py });
+      px += Phaser.Math.Between(-25, 25) + (x - px) * 0.25;
+    }
+    points.push({ x, y });
+    for (const [width, color] of [
+      [10, 0xf2d35b],
+      [4, 0xffffff],
+    ]) {
+      g.lineStyle(width, color, 1);
+      g.beginPath();
+      g.moveTo(points[0].x, points[0].y);
+      for (const p of points) g.lineTo(p.x, p.y);
+      g.strokePath();
+    }
+    this.tweens.add({ targets: g, alpha: 0, duration: 350, onComplete: () => g.destroy() });
+    this.burst(x, y, 70, 0xf2d35b);
+    this.cameras.main.shake(180, 0.006);
+  }
+
+  spawnEagle(power) {
+    const body = this.add.text(640, 60, '🦅', { fontSize: '34px' }).setOrigin(0.5).setDepth(34);
+    this.eagles.push({ power, body, x: 640, y: 60, angle: -Math.PI / 2, timer: power.duration, cooldown: 400, prey: null });
+  }
+
+  // Gibt false zurück, wenn der Adler wieder verschwindet
+  updateEagle(eagle, delta) {
+    const { power } = eagle;
+    eagle.timer -= delta;
+    if (eagle.timer <= 0) {
+      this.tweens.add({ targets: eagle.body, alpha: 0, y: eagle.y - 60, duration: 600, onComplete: () => eagle.body.destroy() });
+      return false;
+    }
+    const moveTo = (tx, ty, speed) => {
+      const dx = tx - eagle.x;
+      const dy = ty - eagle.y;
+      const d = Math.hypot(dx, dy);
+      const step = (speed * delta) / 1000;
+      if (d <= step) {
+        eagle.x = tx;
+        eagle.y = ty;
+        return true;
+      }
+      eagle.x += (dx / d) * step;
+      eagle.y += (dy / d) * step;
+      eagle.body.setFlipX(dx < 0);
+      return false;
+    };
+
+    if (eagle.prey && !eagle.prey.targetable) eagle.prey = null;
+    if (eagle.prey) {
+      // Sturzflug auf die Beute
+      if (moveTo(eagle.prey.x, eagle.prey.drawY, 650)) {
+        eagle.prey.takeDamage(power.damage, 'physical');
+        this.burst(eagle.x, eagle.y, 26, 0xf2d35b);
+        eagle.prey = null;
+        eagle.cooldown = power.diveDelay;
+      }
+    } else {
+      // Kreisen über der Karte
+      eagle.angle += delta * 0.0012;
+      moveTo(640 + Math.cos(eagle.angle) * 380, 340 + Math.sin(eagle.angle) * 200, 420);
+      eagle.cooldown -= delta;
+      if (eagle.cooldown <= 0) {
+        // Am liebsten Flieger, sonst den Gegner, der am weitesten gekommen ist
+        const alive = this.enemies.filter((e) => e.targetable);
+        const flyers = alive.filter((e) => e.flying);
+        const pool = flyers.length ? flyers : alive;
+        eagle.prey = pool.reduce((best, e) => (!best || e.traveled > best.traveled ? e : best), null);
+      }
+    }
+    eagle.body.setPosition(eagle.x, eagle.y);
+    return true;
   }
 
   // ---------- Wellen ----------
@@ -668,9 +953,9 @@ export class GameScene extends Phaser.Scene {
   allSoldiers() {
     const result = [];
     if (this.hero && !this.hero.dead) result.push(this.hero);
-    for (const tower of this.towers) {
-      if (!tower.soldiers) continue;
-      for (const s of tower.soldiers) if (!s.dead) result.push(s);
+    for (const group of [...this.towers, ...this.warBands]) {
+      if (!group.soldiers) continue;
+      for (const s of group.soldiers) if (!s.dead) result.push(s);
     }
     return result;
   }
@@ -783,8 +1068,9 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.enemies) enemy.update(delta);
     for (const tower of this.towers) tower.update(delta, this.enemies);
     this.hero.update(delta, this.enemies);
+    this.updateGods(delta, time);
     if (this.aiming !== null) {
-      if (this.hero.dead || this.hero.abilityCooldowns[this.aiming] > 0) this.stopAiming();
+      if (!this.aimStillValid()) this.stopAiming();
       else this.drawAim();
     }
     for (const p of this.projectiles) p.update(delta);
@@ -829,6 +1115,7 @@ export class GameScene extends Phaser.Scene {
 
     this.updateHud();
     this.updateHeroPanel();
+    this.updateGodPanel();
     this.checkEnd();
   }
 
@@ -998,6 +1285,11 @@ export class GameScene extends Phaser.Scene {
             if (ab.target !== 'self' && d > (ab.castRange || ab.length || 200)) return;
             h.useAbility(i, target.x, target.drawY);
           });
+          // Götterkräfte: sobald bereit, auf den vordersten Gegner
+          const front = this.enemies.reduce((b, e) => (e.targetable && (!b || e.traveled > b.traveled) ? e : b), null);
+          this.god.powers.forEach((p, i) => {
+            if (front && this.godCooldowns[i] <= 0) this.useGodPower(i, front.x, front.y);
+          });
         } else if (!h.moveTarget && Math.hypot(anchor.x - h.x, anchor.y - h.y) > 40) {
           h.orderMove(anchor.x, anchor.y);
         }
@@ -1014,7 +1306,9 @@ export class GameScene extends Phaser.Scene {
           `[autotest] ${this.phase === 'build' ? 'Bauphase' : 'Kampf'} Welle ${this.waveIndex}/${this.waves.length}, ` +
             `Gegner ${this.enemies.length}, Gold ${this.gold}, Leben ${this.lives}, Bau-Schritt ${step}/${plan.length}` +
             (boss ? `, Boss-Leben ${Math.round(boss.health)}` : '') +
-            `, Held ${h.def.name} St.${h.level} Ränge ${h.ranks.join('/')} ` +
+            `, Held ${h.def.name} St.${h.level} Ränge ${h.ranks.join('/')}, Gott ${this.god.name} ` +
+            `[${this.godCooldowns.map((c) => Math.ceil(c / 1000)).join('/')}] Krieger ${this.warBands.length} ` +
+            `Adler ${this.eagles.length} Fluch ${this.curseZones.length} ` +
             `${h.dead ? 'gefallen' : Math.round(h.health) + ' LP'}, Zustand ${this.state}`
         );
         if (this.state !== 'playing') this.autotestDone = true;

@@ -35,6 +35,14 @@ export class Enemy {
     this.stunKind = 'stun'; // 'stun' (betäubt) oder 'held' (festgehalten)
     this.confuseTimer = 0; // verwirrt: greift andere Gegner an
 
+    // Zustände durch Götterkräfte
+    this.fearTimer = 0; // Ares: rennt den Weg zurück
+    this.slowTimer = 0; // läuft langsamer (Faktor slowFactor)
+    this.slowFactor = 1;
+    this.curseTimer = 0; // Hera: nimmt mehr Schaden (Faktor curseFactor)
+    this.curseFactor = 1;
+    this.cowTimer = 0; // Hera: ist eine Kuh
+
     this.createShapes();
   }
 
@@ -89,8 +97,24 @@ export class Enemy {
     this.draw();
   }
 
+  // Wie schnell er gerade läuft (Kühe trotten, Verlangsamte schleichen)
+  get speed() {
+    let s = this.stats.speed;
+    if (this.cowTimer > 0) s *= 0.4;
+    if (this.slowTimer > 0) s *= this.slowFactor;
+    return s;
+  }
+
   update(delta) {
     if (this.dead || this.reachedEnd) return;
+
+    // Götter-Zustände laufen ab
+    if (this.slowTimer > 0) this.slowTimer -= delta;
+    if (this.curseTimer > 0) this.curseTimer -= delta;
+    if (this.cowTimer > 0) {
+      this.cowTimer -= delta;
+      if (this.cowTimer <= 0) this.body.setFillStyle(this.stats.color);
+    }
 
     // Skelett liegt am Boden und steht gleich wieder auf
     if (this.downed) {
@@ -128,11 +152,20 @@ export class Enemy {
       return;
     }
 
+    // Voller Angst: rennt den Weg zurück
+    if (this.fearTimer > 0) {
+      this.fearTimer -= delta;
+      this.walkBack(delta);
+      this.draw();
+      return;
+    }
+
     // Wird er von einem Hopliten oder Helden aufgehalten, bleibt er stehen und kämpft
+    // (Kühe kämpfen nicht, sie stehen nur da)
     if (this.blocker && this.blocker.dead) this.blocker = null;
     if (this.blocker) {
       const dist = Math.hypot(this.blocker.x - this.x, this.blocker.y - this.y);
-      if (dist <= 34) {
+      if (dist <= 34 && this.cowTimer <= 0) {
         this.attackCooldown -= delta;
         if (this.attackCooldown <= 0) {
           this.blocker.takeDamage(this.stats.damage);
@@ -143,14 +176,14 @@ export class Enemy {
     }
 
     // Zentauren werfen im Vorbeilaufen Speere auf Hopliten
-    if (this.stats.ranged) this.updateRanged(delta);
+    if (this.stats.ranged && this.cowTimer <= 0) this.updateRanged(delta);
 
     this.walk(delta);
     this.draw();
   }
 
   walk(delta) {
-    let step = (this.stats.speed * delta) / 1000;
+    let step = (this.speed * delta) / 1000;
     while (step > 0 && this.nextPoint < this.path.length) {
       const target = this.path[this.nextPoint];
       const dx = target.x - this.x;
@@ -170,6 +203,74 @@ export class Enemy {
       }
     }
     if (this.nextPoint >= this.path.length) this.reachedEnd = true;
+  }
+
+  // Den Weg rückwärts laufen (höchstens bis zum Anfang)
+  walkBack(delta) {
+    let step = (this.speed * delta) / 1000;
+    while (step > 0 && this.nextPoint > 1) {
+      const target = this.path[this.nextPoint - 1];
+      const dx = target.x - this.x;
+      const dy = target.y - this.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= step) {
+        this.x = target.x;
+        this.y = target.y;
+        this.traveled -= dist;
+        step -= dist;
+        this.nextPoint -= 1;
+      } else {
+        this.x += (dx / dist) * step;
+        this.y += (dy / dist) * step;
+        this.traveled -= step;
+        step = 0;
+      }
+    }
+    // Ganz am Anfang angekommen: nicht weiter zurück als zum ersten Wegpunkt
+    if (this.nextPoint <= 1) {
+      const start = this.path[0];
+      const dx = start.x - this.x;
+      const dy = start.y - this.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0 && step > 0) {
+        const s = Math.min(step, dist);
+        this.x += (dx / dist) * s;
+        this.y += (dy / dist) * s;
+        this.traveled = Math.max(0, this.traveled - s);
+      }
+    }
+  }
+
+  // Ares: Angst, rennt zurück. Wer ihn aufgehalten hat, lässt ihn los.
+  fear(ms) {
+    if (!this.targetable) return;
+    this.fearTimer = Math.max(this.fearTimer, ms);
+    this.blocker = null;
+    this.draw();
+  }
+
+  slow(ms, factor) {
+    if (!this.targetable) return;
+    // Wer schon verlangsamt ist, behält die stärkere Verlangsamung
+    this.slowFactor = this.slowTimer > 0 ? Math.min(this.slowFactor, factor) : factor;
+    this.slowTimer = Math.max(this.slowTimer, ms);
+    this.draw();
+  }
+
+  curse(ms, factor) {
+    if (!this.targetable) return;
+    this.curseTimer = Math.max(this.curseTimer, ms);
+    this.curseFactor = factor;
+    this.draw();
+  }
+
+  // Hera: wird eine Kuh (weiss), läuft langsam, kämpft nicht
+  turnIntoCow(ms) {
+    if (!this.targetable) return;
+    this.cowTimer = Math.max(this.cowTimer, ms);
+    this.confuseTimer = 0;
+    this.body.setFillStyle(0xffffff);
+    this.draw();
   }
 
   updateRanged(delta) {
@@ -209,7 +310,8 @@ export class Enemy {
   takeDamage(amount, type = 'physical') {
     if (!this.targetable) return;
     const blocked = type === 'magic' ? this.stats.magicResist || 0 : this.stats.armor || 0;
-    this.health -= amount * (1 - blocked);
+    const cursed = this.curseTimer > 0 ? this.curseFactor : 1;
+    this.health -= amount * (1 - blocked) * cursed;
 
     if (this.health > 0) {
       this.draw();
@@ -244,10 +346,14 @@ export class Enemy {
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
     if (this.nameText) this.nameText.setPosition(this.x, barY - 14);
 
-    // Zeichen über dem Kopf: ✊ festgehalten, 💫 betäubt, ❓ verwirrt
+    // Zeichen über dem Kopf: ✊ festgehalten, 💫 betäubt, ❓ verwirrt, 😱 Angst, 🐄 Kuh, 💢 verflucht, 🐌 langsam
     let icon = '';
     if (this.stunTimer > 0) icon = this.stunKind === 'held' ? '✊' : '💫';
+    else if (this.cowTimer > 0) icon = '🐄';
+    else if (this.fearTimer > 0) icon = '😱';
     else if (this.confuseTimer > 0) icon = '❓';
+    else if (this.curseTimer > 0) icon = '💢';
+    else if (this.slowTimer > 0) icon = '🐌';
     if (icon && !this.statusText) {
       this.statusText = this.scene.add.text(0, 0, '', { fontSize: '18px' }).setOrigin(0.5).setDepth(35);
     }

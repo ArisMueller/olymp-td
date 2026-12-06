@@ -13,7 +13,7 @@ export class HeroSelectScene extends Phaser.Scene {
     // Testmodus: Heldenwahl überspringen (z. B. ?autotest&hero=yannick)
     const params = new URLSearchParams(window.location.search);
     if (import.meta.env.DEV && params.has('autotest')) {
-      this.scene.start('GameScene', { heroId: params.get('hero') || 'herkules' });
+      this.scene.start('GameScene', { heroId: params.get('hero') || 'herkules', godId: params.get('god') || 'zeus' });
       return;
     }
 
@@ -79,7 +79,8 @@ export class HeroSelectScene extends Phaser.Scene {
 
     card.on('pointerover', () => card.setStrokeStyle(3, 0xd8743a));
     card.on('pointerout', () => card.setStrokeStyle(3, 0x3e2f24));
-    card.on('pointerdown', () => this.scene.start('GameScene', { heroId: id }));
-    pick.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start('GameScene', { heroId: id }));
+    const next = () => this.scene.start('GodSelectScene', { heroId: id });
+    card.on('pointerdown', next);
+    pick.setInteractive({ useHandCursor: true }).on('pointerdown', next);
   }
 }
