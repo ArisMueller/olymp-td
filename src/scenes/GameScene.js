@@ -76,6 +76,13 @@ export class GameScene extends Phaser.Scene {
     if (this.state !== 'playing') return;
     const isUi = over.some((obj) => !(obj.getData && obj.getData('keepMenu')));
 
+    // Beim Zielen: Linksklick löst aus, Rechtsklick bricht ab
+    if (this.aiming !== null && !isUi) {
+      if (pointer.rightButtonDown()) this.stopAiming();
+      else this.castAimed(pointer.worldX, pointer.worldY);
+      return;
+    }
+
     // Rechtsklick: Held laufen lassen oder einen Gegner angreifen lassen
     if (pointer.rightButtonDown()) {
       if (isUi) return;
@@ -363,7 +370,7 @@ export class GameScene extends Phaser.Scene {
     const hint =
       this.phase === 'build'
         ? 'Bauphase: Bauplätze und Türme anklicken · dann Welle starten'
-        : 'Kampf: Rechtsklick = laufen/angreifen · Q W E = Fähigkeiten · Leertaste = Pause';
+        : 'Kampf: Rechtsklick = laufen/angreifen · Q W E = zielen, Linksklick = auslösen · Leertaste = Pause';
     if (this.hintText.text !== hint) this.hintText.setText(hint);
 
     const canStart = this.state === 'playing' && this.phase === 'build' && this.waveIndex < this.waves.length;
@@ -480,14 +487,77 @@ export class GameScene extends Phaser.Scene {
     ['Q', 'W', 'E'].forEach((key, i) => {
       this.input.keyboard.on(`keydown-${key}`, () => this.useHeroAbility(i));
     });
+    this.input.keyboard.on('keydown-ESC', () => this.stopAiming());
+
+    // Zielvorschau: zeigt beim Zielen, wo die Fähigkeit treffen würde
+    this.aiming = null; // Nummer der Fähigkeit, mit der gerade gezielt wird
+    this.aimGraphics = this.add.graphics().setDepth(28);
     this.updateHeroPanel();
   }
 
+  // Fähigkeiten rund um den Helden wirken sofort.
+  // Gezielte Fähigkeiten: erst zielen, dann mit Linksklick auslösen.
   useHeroAbility(index) {
     if (this.state !== 'playing' || this.paused) return;
-    const p = this.input.activePointer;
-    this.hero.useAbility(index, p.worldX, p.worldY);
+    const hero = this.hero;
+    const ab = hero.def.abilities[index];
+    if (ab.target === 'self') {
+      this.stopAiming();
+      const p = this.input.activePointer;
+      hero.useAbility(index, p.worldX, p.worldY);
+      this.updateHeroPanel();
+      return;
+    }
+    if (hero.dead) return;
+    if (hero.abilityCooldowns[index] > 0) {
+      this.floatText(hero.x, hero.y - 40, 'Noch nicht bereit', '#ff8a7a');
+      return;
+    }
+    this.aiming = index;
+    this.abilityButtons.forEach((btn, i) => btn.rect.setStrokeStyle(2, i === index ? 0xe9c25a : 0xd8743a));
+    this.drawAim();
+  }
+
+  // Linksklick beim Zielen: Fähigkeit auslösen
+  castAimed(x, y) {
+    const index = this.aiming;
+    if (this.hero.useAbility(index, x, y)) this.stopAiming();
     this.updateHeroPanel();
+  }
+
+  stopAiming() {
+    if (this.aiming === null) return;
+    this.aiming = null;
+    this.aimGraphics.clear();
+    this.abilityButtons.forEach((btn) => btn.rect.setStrokeStyle(2, 0xd8743a));
+  }
+
+  drawAim() {
+    const g = this.aimGraphics;
+    g.clear();
+    if (this.aiming === null) return;
+    const hero = this.hero;
+    const ab = hero.def.abilities[this.aiming];
+    const p = this.input.activePointer;
+    const dx = p.worldX - hero.x;
+    const dy = p.worldY - hero.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const range = ab.castRange || ab.length;
+    // Reichweite rund um den Helden
+    g.lineStyle(2, 0xffffff, 0.35).strokeCircle(hero.x, hero.y, range);
+    if (ab.target === 'line') {
+      const ex = hero.x + (dx / d) * ab.length;
+      const ey = hero.y + (dy / d) * ab.length;
+      g.lineStyle(ab.width, 0xe9c25a, 0.35).lineBetween(hero.x, hero.y, ex, ey);
+      return;
+    }
+    // Zielpunkt höchstens so weit wie die Reichweite
+    const k = Math.min(1, range / d);
+    const tx = hero.x + dx * k;
+    const ty = hero.y + dy * k;
+    const r = ab.target === 'enemy' ? 30 : ab.radius;
+    g.fillStyle(0xe9c25a, 0.18).fillCircle(tx, ty, r);
+    g.lineStyle(2, 0xe9c25a, 0.9).strokeCircle(tx, ty, r);
   }
 
   updateHeroPanel() {
@@ -713,6 +783,10 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.enemies) enemy.update(delta);
     for (const tower of this.towers) tower.update(delta, this.enemies);
     this.hero.update(delta, this.enemies);
+    if (this.aiming !== null) {
+      if (this.hero.dead || this.hero.abilityCooldowns[this.aiming] > 0) this.stopAiming();
+      else this.drawAim();
+    }
     for (const p of this.projectiles) p.update(delta);
 
     // Getroffene Geschosse wegräumen
