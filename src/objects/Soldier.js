@@ -26,6 +26,7 @@ export class Soldier {
     this.respawnTimer = 0;
     this.target = null;
     this.cooldown = 0;
+    this.shieldTimer = 0; // Athenes Ägis-Schild: weniger Schaden
 
     this.body = scene.add.circle(this.x, this.y, 9, 0xc9a227).setStrokeStyle(2, 0x3a2a1a).setDepth(13);
     this.barBack = scene.add.rectangle(this.x - 11, this.y - 16, 22, 4, 0x000000).setOrigin(0, 0.5).setDepth(14);
@@ -37,6 +38,10 @@ export class Soldier {
   }
 
   update(delta, enemies) {
+    if (this.shieldTimer > 0) {
+      this.shieldTimer -= delta;
+      if (this.shieldTimer <= 0) this.body.setStrokeStyle(2, 0x3a2a1a);
+    }
     if (this.dead) {
       this.respawnTimer -= delta;
       if (this.respawnTimer <= 0) this.revive();
@@ -80,9 +85,14 @@ export class Soldier {
     this.y += (dy / dist) * step;
   }
 
+  applyShield(ms) {
+    this.shieldTimer = Math.max(this.shieldTimer, ms);
+    this.body.setStrokeStyle(3, 0x5b9bd8);
+  }
+
   takeDamage(amount) {
     if (this.dead) return;
-    this.health -= amount;
+    this.health -= this.shieldTimer > 0 ? amount * 0.3 : amount;
     if (this.health <= 0) this.die();
     else this.draw();
   }

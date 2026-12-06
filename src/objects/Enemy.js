@@ -25,9 +25,14 @@ export class Enemy {
     this.downed = false; // liegt am Boden (Skelett vor dem Aufstehen)
     this.downTimer = 0;
 
-    this.blocker = null; // der Hoplit, der ihn gerade aufhält
+    this.blocker = null; // der Hoplit (oder Held), der ihn gerade aufhält
     this.attackCooldown = 0;
     this.rangedCooldown = 0;
+
+    // Zustände durch Heldenfähigkeiten
+    this.stunTimer = 0; // betäubt oder festgehalten: kann nichts tun
+    this.stunKind = 'stun'; // 'stun' (betäubt) oder 'held' (festgehalten)
+    this.confuseTimer = 0; // verwirrt: greift andere Gegner an
 
     this.createShapes();
   }
@@ -98,7 +103,31 @@ export class Enemy {
       return;
     }
 
-    // Wird er von einem Hopliten aufgehalten, bleibt er stehen und kämpft
+    // Betäubt oder festgehalten: steht still und tut nichts
+    if (this.stunTimer > 0) {
+      this.stunTimer -= delta;
+      this.draw();
+      return;
+    }
+
+    // Verwirrt: bleibt stehen und schlägt auf andere Gegner in der Nähe ein
+    if (this.confuseTimer > 0) {
+      this.confuseTimer -= delta;
+      this.attackCooldown -= delta;
+      if (this.attackCooldown <= 0) {
+        const victim = this.scene.enemies.find(
+          (e) => e !== this && e.targetable && !e.flying && Math.hypot(e.x - this.x, e.y - this.y) <= 70
+        );
+        if (victim) {
+          victim.takeDamage(Math.max(this.stats.damage * 2, 8), 'physical');
+          this.attackCooldown = this.stats.attackDelay;
+        }
+      }
+      this.draw();
+      return;
+    }
+
+    // Wird er von einem Hopliten oder Helden aufgehalten, bleibt er stehen und kämpft
     if (this.blocker && this.blocker.dead) this.blocker = null;
     if (this.blocker) {
       const dist = Math.hypot(this.blocker.x - this.x, this.blocker.y - this.y);
@@ -161,6 +190,20 @@ export class Enemy {
     this.rangedCooldown = delay;
   }
 
+  // kind: 'stun' (betäubt) oder 'held' (festgehalten)
+  stun(ms, kind = 'stun') {
+    if (!this.targetable) return;
+    this.stunTimer = Math.max(this.stunTimer, ms);
+    this.stunKind = kind;
+    this.draw();
+  }
+
+  confuse(ms) {
+    if (!this.targetable) return;
+    this.confuseTimer = Math.max(this.confuseTimer, ms);
+    this.draw();
+  }
+
   // type: 'physical' (Pfeile, Hopliten) oder 'magic' (Tempel)
   takeDamage(amount, type = 'physical') {
     if (!this.targetable) return;
@@ -199,6 +242,18 @@ export class Enemy {
     this.bar.setPosition(this.x - barW / 2, barY);
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
     if (this.nameText) this.nameText.setPosition(this.x, barY - 14);
+
+    // Zeichen über dem Kopf: ✊ festgehalten, 💫 betäubt, ❓ verwirrt
+    let icon = '';
+    if (this.stunTimer > 0) icon = this.stunKind === 'held' ? '✊' : '💫';
+    else if (this.confuseTimer > 0) icon = '❓';
+    if (icon && !this.statusText) {
+      this.statusText = this.scene.add.text(0, 0, '', { fontSize: '18px' }).setOrigin(0.5).setDepth(35);
+    }
+    if (this.statusText) {
+      if (this.statusText.text !== icon) this.statusText.setText(icon);
+      this.statusText.setPosition(this.x + size / 2 + 6, barY - 4);
+    }
   }
 
   destroy() {
@@ -207,5 +262,6 @@ export class Enemy {
     this.bar.destroy();
     if (this.shadow) this.shadow.destroy();
     if (this.nameText) this.nameText.destroy();
+    if (this.statusText) this.statusText.destroy();
   }
 }

@@ -23,6 +23,9 @@ export const MAP1 = {
   ],
   pathWidth: 56,
 
+  // Hier steht der Held am Anfang und hier kommt er nach einer Niederlage zurück
+  heroStart: { x: 560, y: 470 },
+
   // Bauplätze für Türme
   buildSpots: [
     { x: 420, y: 90 },

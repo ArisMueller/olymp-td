@@ -8,6 +8,8 @@ import { Tower } from '../objects/Tower.js';
 import { Barracks } from '../objects/Barracks.js';
 import { Projectile } from '../objects/Projectile.js';
 import { TowerMenu } from '../ui/TowerMenu.js';
+import { HEROES } from '../data/heroes.js';
+import { Hero } from '../objects/Hero.js';
 
 const FONT = 'Georgia, serif';
 const BLOCK_PREVIEW = 75; // Grösse des Kreises, der zeigt, wo Hopliten kämpfen
@@ -18,7 +20,8 @@ export class GameScene extends Phaser.Scene {
     super('GameScene');
   }
 
-  create() {
+  create(data) {
+    this.heroId = (data && data.heroId) || 'herkules';
     this.map = MAP1;
     this.waves = WAVES_MAP1;
 
@@ -44,12 +47,20 @@ export class GameScene extends Phaser.Scene {
     this.createBuildSpots();
     this.createHud();
     this.createControls();
+    this.createHero();
     this.updateHud();
 
-    // Klick ins Leere schliesst das Menü
+    // Klick ins Leere schliesst das Menü. Ist der Held ausgewählt, läuft er dorthin.
     this.input.on('pointerdown', (pointer, over) => {
       if (!over.some((obj) => obj.getData && obj.getData('keepMenu'))) {
         this.menu.close();
+      }
+      if (over.length === 0 && this.hero.selected && this.state === 'playing') {
+        const x = Phaser.Math.Clamp(pointer.worldX, 20, 1260);
+        const y = Phaser.Math.Clamp(pointer.worldY, 60, 640);
+        this.hero.orderMove(x, y);
+        this.hero.setSelected(false);
+        this.moveMarker(x, y);
       }
     });
 
@@ -273,6 +284,83 @@ export class GameScene extends Phaser.Scene {
     if (this.waveButtonText.text !== label) this.waveButtonText.setText(label);
   }
 
+  // ---------- Held ----------
+
+  createHero() {
+    const def = HEROES[this.heroId];
+    const start = this.map.heroStart;
+    this.hero = new Hero(this, def, start.x, start.y);
+    this.hero.body.on('pointerdown', () => {
+      if (this.state !== 'playing') return;
+      this.hero.setSelected(!this.hero.selected);
+    });
+
+    // Anzeige unten in der Mitte: Name, Stufe, Leben und die zwei Fähigkeiten
+    this.add.rectangle(612, 680, 620, 56, 0x14100d, 0.85).setStrokeStyle(2, 0x3e2f24).setDepth(40);
+    this.heroInfo = this.add
+      .text(316, 664, '', { fontFamily: FONT, fontSize: '17px', color: '#f4e9dc' })
+      .setDepth(41);
+    this.heroBarBack = this.add.rectangle(316, 694, 140, 8, 0x000000).setOrigin(0, 0.5).setDepth(41);
+    this.heroBar = this.add.rectangle(316, 694, 140, 8, 0x6fd16f).setOrigin(0, 0.5).setDepth(42);
+
+    this.abilityButtons = def.abilities.map((ab, i) => {
+      const x = 590 + i * 190;
+      const rect = this.add
+        .rectangle(x, 680, 178, 44, 0x2b1e15)
+        .setStrokeStyle(2, 0xd8743a)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(41);
+      // Dunkle Fläche, die schrumpft, während die Fähigkeit wieder lädt
+      const shade = this.add.rectangle(x - 89, 680, 178, 44, 0x000000, 0.6).setOrigin(0, 0.5).setDepth(42);
+      const label = this.add
+        .text(x, 680, '', { fontFamily: FONT, fontSize: '16px', color: '#f4e9dc' })
+        .setOrigin(0.5)
+        .setDepth(43);
+      rect.on('pointerdown', () => this.useHeroAbility(i));
+      return { rect, shade, label, ability: ab };
+    });
+
+    this.input.keyboard.on('keydown-E', () => this.useHeroAbility(0));
+    this.input.keyboard.on('keydown-R', () => this.useHeroAbility(1));
+    this.updateHeroPanel();
+  }
+
+  useHeroAbility(index) {
+    if (this.state !== 'playing' || this.paused) return;
+    this.hero.useAbility(index);
+    this.updateHeroPanel();
+  }
+
+  updateHeroPanel() {
+    const hero = this.hero;
+    const info = hero.dead
+      ? `${hero.def.name} · zurück in ${Math.ceil(hero.respawnTimer / 1000)} s`
+      : `${hero.def.name} · Stufe ${hero.level}`;
+    if (this.heroInfo.text !== info) this.heroInfo.setText(info);
+    this.heroBar.setScale(hero.dead ? 0 : Math.max(0, hero.health / hero.maxHealth), 1);
+
+    this.abilityButtons.forEach((btn, i) => {
+      const left = hero.abilityCooldowns[i];
+      const part = left / btn.ability.cooldown;
+      btn.shade.setScale(part, 1);
+      const label = left > 0 ? `${btn.ability.name} ${Math.ceil(left / 1000)} s` : `${btn.ability.key}: ${btn.ability.name}`;
+      if (btn.label.text !== label) btn.label.setText(label);
+      btn.label.setAlpha(left > 0 || hero.dead ? 0.6 : 1);
+    });
+  }
+
+  // Kleiner Kreis, der zeigt, wohin der Held läuft
+  moveMarker(x, y) {
+    const m = this.add.circle(x, y, 14).setStrokeStyle(3, 0xffffff).setDepth(14);
+    this.tweens.add({ targets: m, scale: 0.3, alpha: 0, duration: 600, onComplete: () => m.destroy() });
+  }
+
+  // Ein Ring, der sich ausbreitet: zeigt, wo eine Fähigkeit wirkt
+  burst(x, y, radius, color) {
+    const c = this.add.circle(x, y, radius, color, 0.25).setStrokeStyle(3, color).setDepth(29).setScale(0.2);
+    this.tweens.add({ targets: c, scale: 1, alpha: 0, duration: 500, onComplete: () => c.destroy() });
+  }
+
   // ---------- Pause und Tempo ----------
 
   createControls() {
@@ -346,6 +434,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.spawnTimer = 0;
+    if (this.waveIndex > 0) this.hero.levelUp(); // der Held wird mit jeder Welle stärker
     this.waveIndex += 1;
     this.updateHud();
   }
@@ -387,9 +476,10 @@ export class GameScene extends Phaser.Scene {
     this.projectiles.push(new Projectile(this, enemy.x, enemy.drawY, soldier, damage, look));
   }
 
-  // Alle Hopliten, die gerade leben (für die Speerwürfe der Zentauren)
+  // Alle Hopliten und der Held, solange sie leben (für Speerwürfe und den Ägis-Schild)
   allSoldiers() {
     const result = [];
+    if (this.hero && !this.hero.dead) result.push(this.hero);
     for (const tower of this.towers) {
       if (!tower.soldiers) continue;
       for (const s of tower.soldiers) if (!s.dead) result.push(s);
@@ -409,6 +499,8 @@ export class GameScene extends Phaser.Scene {
 
     for (const enemy of this.enemies) enemy.update(delta);
     for (const tower of this.towers) tower.update(delta, this.enemies);
+    this.hero.update(delta, this.enemies);
+    this.updateHeroPanel();
     for (const p of this.projectiles) p.update(delta);
 
     // Getroffene Geschosse wegräumen
@@ -471,7 +563,7 @@ export class GameScene extends Phaser.Scene {
 
     // Kurz warten, damit ein Klick im Spiel nicht sofort neu startet
     this.time.delayedCall(400, () => {
-      this.input.once('pointerdown', () => this.scene.restart());
+      this.input.once('pointerdown', () => this.scene.start('HeroSelectScene'));
     });
   }
 
@@ -550,6 +642,14 @@ export class GameScene extends Phaser.Scene {
       delay: 250,
       loop: true,
       callback: () => {
+        // Fähigkeiten des Helden einsetzen, sobald Gegner in der Nähe sind
+        const h = this.hero;
+        const busy = this.enemies.some((e) => e.targetable && Math.hypot(e.x - h.x, e.y - h.y) < 110);
+        if (busy && this.state === 'playing') {
+          h.abilityCooldowns.forEach((cd, i) => {
+            if (cd <= 0) this.useHeroAbility(i);
+          });
+        }
         while (step < plan.length && this.state === 'playing' && this.gold >= costOf(plan[step])) {
           const action = plan[step];
           const entry = this.spotCircles[action[1]];
@@ -564,11 +664,13 @@ export class GameScene extends Phaser.Scene {
       loop: true,
       callback: () => {
         if (this.autotestDone) return;
+        const h = this.hero;
         const boss = this.enemies.find((e) => e.stats.boss);
         console.log(
           `[autotest] Welle ${this.waveIndex}/${this.waves.length}, Gegner ${this.enemies.length}, ` +
             `Gold ${this.gold}, Leben ${this.lives}, Bau-Schritt ${step}/${plan.length}` +
             (boss ? `, Boss-Leben ${Math.round(boss.health)}` : '') +
+            `, Held ${h.def.name} St.${h.level} ${h.dead ? 'gefallen' : Math.round(h.health) + ' LP'}` +
             `, Zustand ${this.state}`
         );
         if (this.state !== 'playing') this.autotestDone = true;
