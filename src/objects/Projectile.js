@@ -3,12 +3,14 @@
 // damageType: 'physical' (wird von Rüstung gebremst) oder 'magic' (von Magie-Schutz).
 
 export class Projectile {
-  constructor(scene, x, y, target, damage, look, damageType = 'physical') {
+  // onHit (freiwillig): wird beim Treffer aufgerufen, z. B. damit ein Schwert-Effekt wirkt
+  constructor(scene, x, y, target, damage, look, damageType = 'physical', onHit = null) {
     this.x = x;
     this.y = y;
     this.target = target;
     this.damage = damage;
     this.damageType = damageType;
+    this.onHit = onHit;
     this.speed = look.speed;
     this.done = false;
 
@@ -36,6 +38,7 @@ export class Projectile {
 
     if (dist <= step) {
       t.takeDamage(this.damage, this.damageType);
+      if (this.onHit) this.onHit(t);
       this.done = true;
       return;
     }

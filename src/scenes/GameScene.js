@@ -5,7 +5,9 @@ import { ENEMIES } from '../data/enemies.js';
 import { WAVES_MAP1, WAVE_HEALTH_GROWTH } from '../data/waves.js';
 import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { GODS } from '../data/gods.js';
+import { RARITIES, GEAR, GEAR_COSTS, GEAR_SELL_REFUND, POTIONS, POTION_STACK } from '../data/items.js';
 import { WarBand } from '../objects/WarBand.js';
+import { Shop } from '../ui/Shop.js';
 import { Enemy } from '../objects/Enemy.js';
 import { Tower } from '../objects/Tower.js';
 import { Barracks, nearestPointOnPath } from '../objects/Barracks.js';
@@ -51,6 +53,7 @@ export class GameScene extends Phaser.Scene {
     this.warBands = []; // Ares: Krieger auf dem Weg
     this.curseZones = []; // Hera: Gebiete mit Fluch
     this.eagles = []; // Zeus: Adler am Himmel
+    this.fireZones = []; // Griechisches Feuer am Boden
     this.seenTypes = new Set(); // welche Gegnerarten schon aufgetaucht sind (für die Hinweise)
 
     this.input.mouse.disableContextMenu(); // Rechtsklick ist für den Helden, nicht fürs Browsermenü
@@ -64,6 +67,7 @@ export class GameScene extends Phaser.Scene {
     this.createControls();
     this.createHero();
     this.createGodPanel();
+    this.createInventory();
     this.updateHud();
 
     this.input.on('pointerdown', (pointer, over) => this.onPointerDown(pointer, over));
@@ -386,8 +390,8 @@ export class GameScene extends Phaser.Scene {
 
     const hint =
       this.phase === 'build'
-        ? 'Bauphase: Bauplätze und Türme anklicken · dann Welle starten'
-        : 'Kampf: Rechtsklick = laufen/angreifen · Q W E und D F = zielen, Linksklick = auslösen · Leertaste = Pause';
+        ? 'Bauphase: Bauplätze anklicken · H = Händler · dann Welle starten'
+        : 'Rechtsklick = laufen/angreifen · Q W E · D F · 1 2 · Linksklick = auslösen · Leertaste = Pause';
     if (this.hintText.text !== hint) this.hintText.setText(hint);
 
     const canStart = this.state === 'playing' && this.phase === 'build' && this.waveIndex < this.waves.length;
@@ -504,7 +508,10 @@ export class GameScene extends Phaser.Scene {
     ['Q', 'W', 'E'].forEach((key, i) => {
       this.input.keyboard.on(`keydown-${key}`, () => this.useHeroAbility(i));
     });
-    this.input.keyboard.on('keydown-ESC', () => this.stopAiming());
+    this.input.keyboard.on('keydown-ESC', () => {
+      this.stopAiming();
+      if (this.shop) this.shop.close();
+    });
 
     // Zielvorschau: zeigt beim Zielen, wo die Fähigkeit oder Götterkraft treffen würde
     this.aiming = null; // { kind: 'hero' oder 'god', index } oder null
@@ -536,15 +543,18 @@ export class GameScene extends Phaser.Scene {
   startAiming(kind, index) {
     this.stopAiming();
     this.aiming = { kind, index };
-    const btn = kind === 'hero' ? this.abilityButtons[index] : this.godButtons[index];
-    btn.rect.setStrokeStyle(3, 0xffffff);
+    const buttons = { hero: this.abilityButtons, god: this.godButtons, item: this.potionSlots };
+    buttons[kind][index].rect.setStrokeStyle(3, 0xffffff);
     this.drawAim();
   }
 
-  // Linksklick beim Zielen: Fähigkeit oder Götterkraft auslösen
+  // Linksklick beim Zielen: Fähigkeit, Götterkraft oder Trank auslösen
   castAimed(x, y) {
     const { kind, index } = this.aiming;
-    const used = kind === 'hero' ? this.hero.useAbility(index, x, y) : this.useGodPower(index, x, y);
+    let used = false;
+    if (kind === 'hero') used = this.hero.useAbility(index, x, y);
+    else if (kind === 'god') used = this.useGodPower(index, x, y);
+    else used = this.throwFire(index, x, y);
     if (used) this.stopAiming();
     this.updateHeroPanel();
   }
@@ -555,12 +565,17 @@ export class GameScene extends Phaser.Scene {
     this.aimGraphics.clear();
     this.abilityButtons.forEach((btn) => btn.rect.setStrokeStyle(2, 0xd8743a));
     this.godButtons.forEach((btn) => btn.rect.setStrokeStyle(2, this.god.color));
+    this.updateInventory();
   }
 
   // Ist das Zielen noch sinnvoll? (z. B. nicht mehr, wenn der Held gefallen ist)
   aimStillValid() {
     const { kind, index } = this.aiming;
     if (kind === 'god') return this.phase === 'wave' && this.godCooldowns[index] <= 0;
+    if (kind === 'item') {
+      const p = this.hero.potions[index];
+      return !this.hero.dead && this.phase === 'wave' && p && p.id === 'fire';
+    }
     return !this.hero.dead && this.hero.abilityCooldowns[index] <= 0;
   }
 
@@ -581,7 +596,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     const hero = this.hero;
-    const ab = hero.def.abilities[this.aiming.index];
+    const ab =
+      this.aiming.kind === 'item' ? POTIONS[hero.potions[this.aiming.index].id] : hero.def.abilities[this.aiming.index];
     const dx = p.worldX - hero.x;
     const dy = p.worldY - hero.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -620,6 +636,256 @@ export class GameScene extends Phaser.Scene {
       if (btn.sub.text !== sub) btn.sub.setText(sub);
       btn.label.setAlpha(left > 0 || hero.dead ? 0.6 : 1);
       btn.plus.setVisible(hero.canRankUp(i));
+    });
+  }
+
+  // ---------- Inventar und Händler ----------
+
+  createInventory() {
+    this.shop = new Shop(this);
+
+    // Leiste mit den Fächern über der Heldenleiste: 4 Ausrüstung, 2 Tränke
+    this.add.rectangle(355, 620, 254, 42, 0x14100d, 0.85).setStrokeStyle(2, 0x3e2f24).setDepth(40);
+    const makeSlot = (x, onClick) => {
+      const rect = this.add
+        .rectangle(x, 620, 34, 34, 0x2a2017)
+        .setStrokeStyle(2, 0x4a3a2c)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(41);
+      const icon = this.add.text(x, 620, '', { fontSize: '20px' }).setOrigin(0.5).setDepth(42);
+      const count = this.add
+        .text(x + 15, 634, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', stroke: '#000', strokeThickness: 3 })
+        .setOrigin(1, 1)
+        .setDepth(43);
+      this.leftClick(rect, onClick);
+      return { rect, icon, count };
+    };
+    this.gearSlots = this.hero.gear.map((_, i) => makeSlot(248 + i * 38, () => this.openShop()));
+    this.potionSlots = this.hero.potions.map((_, i) => {
+      const slot = makeSlot(414 + i * 40, () => this.usePotion(i));
+      this.add
+        .text(414 + i * 40 - 15, 605, `${i + 1}`, { fontFamily: FONT, fontSize: '11px', color: '#9fc8ff' })
+        .setDepth(43);
+      return slot;
+    });
+
+    // Knopf «Händler» (nur in der Bauphase sichtbar)
+    this.shopButton = this.add
+      .rectangle(1140, 621, 150, 36, 0x2b1e15)
+      .setStrokeStyle(2, 0xe9c25a)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(40);
+    this.shopButtonText = this.add
+      .text(1140, 621, '🛒 Händler (H)', { fontFamily: FONT, fontSize: '16px', color: '#e9c25a' })
+      .setOrigin(0.5)
+      .setDepth(41);
+    this.leftClick(this.shopButton, () => this.openShop());
+
+    this.input.keyboard.on('keydown-H', () => {
+      if (this.shop.isOpen) this.shop.close();
+      else this.openShop();
+    });
+    this.input.keyboard.on('keydown-ONE', () => this.usePotion(0));
+    this.input.keyboard.on('keydown-TWO', () => this.usePotion(1));
+    this.updateInventory();
+  }
+
+  openShop() {
+    if (this.state !== 'playing') return;
+    if (this.phase !== 'build') {
+      this.floatText(1140, 590, 'Der Händler kommt in der Bauphase', '#ff8a7a');
+      return;
+    }
+    this.menu.close();
+    this.rallyMode = null;
+    this.hideRange();
+    this.shop.open();
+  }
+
+  // Fächer neu zeichnen (nach Kauf, Verkauf oder Trank)
+  updateInventory() {
+    const hero = this.hero;
+    hero.gear.forEach((g, i) => {
+      const slot = this.gearSlots[i];
+      slot.icon.setText(g ? GEAR[g.id].icon : '');
+      slot.rect.setStrokeStyle(g && g.rarity === 3 ? 3 : 2, g ? RARITIES[g.rarity].color : 0x4a3a2c);
+    });
+    hero.potions.forEach((p, i) => {
+      const slot = this.potionSlots[i];
+      slot.icon.setText(p ? POTIONS[p.id].icon : '');
+      slot.count.setText(p && p.count > 1 ? `${p.count}` : '');
+      const aimingHere = this.aiming && this.aiming.kind === 'item' && this.aiming.index === i;
+      slot.rect.setStrokeStyle(2, aimingHere ? 0xffffff : p ? 0x5b9bd8 : 0x4a3a2c);
+    });
+    const build = this.phase === 'build' && this.state === 'playing';
+    this.shopButton.setVisible(build);
+    this.shopButtonText.setVisible(build);
+    if (this.shop.isOpen) this.shop.refresh();
+  }
+
+  // ----- Kaufen und Verkaufen (vom Händler-Fenster aufgerufen) -----
+
+  pay(cost) {
+    if (this.gold < cost) {
+      this.floatText(640, 560, 'Nicht genug Gold', '#ff8a7a');
+      return false;
+    }
+    this.gold -= cost;
+    return true;
+  }
+
+  // Nach jedem Kauf in der Bauphase ist der Held voll geheilt (z. B. nach dem Gürtel)
+  afterShopping() {
+    this.hero.health = this.hero.maxHealth;
+    this.hero.draw();
+    this.updateHud();
+    this.updateHeroPanel();
+    this.updateInventory();
+  }
+
+  buyGear(id) {
+    const hero = this.hero;
+    const free = hero.gear.indexOf(null);
+    if (free < 0 || hero.gear.some((g) => g && g.id === id)) return;
+    if (!this.pay(GEAR_COSTS[0])) return;
+    hero.gear[free] = { id, rarity: 0, spent: GEAR_COSTS[0] };
+    this.afterShopping();
+  }
+
+  upgradeGear(slot) {
+    const g = this.hero.gear[slot];
+    if (!g || g.rarity >= 3) return;
+    const cost = GEAR_COSTS[g.rarity + 1];
+    if (!this.pay(cost)) return;
+    g.rarity += 1;
+    g.spent += cost;
+    if (g.rarity === 3) this.announce(`${GEAR[g.id].name} ist jetzt legendär!`, false);
+    this.afterShopping();
+  }
+
+  gearRefund(g) {
+    return Math.floor(g.spent * GEAR_SELL_REFUND);
+  }
+
+  sellGear(slot) {
+    const g = this.hero.gear[slot];
+    if (!g) return;
+    this.gold += this.gearRefund(g);
+    this.hero.gear[slot] = null;
+    this.hero.health = Math.min(this.hero.health, this.hero.maxHealth);
+    this.afterShopping();
+  }
+
+  // Passt dieser Trank noch ins Inventar? (gleiches Fach bis 3, sonst ein leeres Fach)
+  canAddPotion(id) {
+    const ps = this.hero.potions;
+    return ps.some((p) => p && p.id === id && p.count < POTION_STACK) || ps.includes(null);
+  }
+
+  buyPotion(id) {
+    if (!this.canAddPotion(id)) return;
+    if (!this.pay(POTIONS[id].cost)) return;
+    const ps = this.hero.potions;
+    const stack = ps.find((p) => p && p.id === id && p.count < POTION_STACK);
+    if (stack) stack.count += 1;
+    else ps[ps.indexOf(null)] = { id, count: 1 };
+    this.afterShopping();
+  }
+
+  consumePotion(slot) {
+    const p = this.hero.potions[slot];
+    if (!p) return;
+    p.count -= 1;
+    if (p.count <= 0) this.hero.potions[slot] = null;
+    this.updateInventory();
+  }
+
+  // ----- Tränke einsetzen (Tasten 1 und 2) -----
+
+  usePotion(slot) {
+    if (this.state !== 'playing' || this.paused) return;
+    const hero = this.hero;
+    const p = hero.potions[slot];
+    const x = this.potionSlots[slot].rect.x;
+    if (!p) {
+      this.floatText(x, 590, 'Leeres Fach', '#ff8a7a');
+      return;
+    }
+    const def = POTIONS[p.id];
+    if (def.passive) {
+      this.floatText(x, 590, 'Wirkt von selbst, wenn der Held fällt', '#e9c25a');
+      return;
+    }
+    if (this.phase !== 'wave') {
+      this.floatText(x, 590, 'Tränke gibt es während einer Welle', '#ff8a7a');
+      return;
+    }
+    if (hero.dead) return;
+    switch (p.id) {
+      case 'nectar':
+        hero.health = Math.min(hero.maxHealth, hero.health + hero.maxHealth * def.heal);
+        hero.draw();
+        this.burst(hero.x, hero.y, 40, 0x6fd16f);
+        this.floatText(hero.x, hero.y - 40, 'Nektar!', '#6fd16f');
+        this.consumePotion(slot);
+        break;
+      case 'hermes':
+        hero.hermesTimer = def.duration;
+        this.floatText(hero.x, hero.y - 40, 'Schnell wie Hermes!', '#9fc8ff');
+        this.consumePotion(slot);
+        break;
+      case 'fire':
+        this.startAiming('item', slot);
+        break;
+    }
+  }
+
+  // Griechisches Feuer: Topf fliegt zur Stelle, dann brennt der Boden
+  throwFire(slot, tx, ty) {
+    const hero = this.hero;
+    const p = hero.potions[slot];
+    if (!p || p.id !== 'fire' || hero.dead) return false;
+    const def = POTIONS.fire;
+    const d = Math.hypot(tx - hero.x, ty - hero.y);
+    const k = Math.min(1, def.castRange / (d || 1));
+    const x = hero.x + (tx - hero.x) * k;
+    const y = hero.y + (ty - hero.y) * k;
+    this.consumePotion(slot);
+
+    const pot = this.add.circle(hero.x, hero.y, 7, 0x8d4a1f).setStrokeStyle(2, 0xffa040).setDepth(31);
+    this.tweens.add({
+      targets: pot,
+      x,
+      y,
+      duration: 380,
+      onComplete: () => {
+        pot.destroy();
+        const gfx = this.add.circle(x, y, def.radius, 0xff6a1f, 0.3).setStrokeStyle(3, 0xffa040).setDepth(8);
+        this.fireZones.push({ x, y, def, timer: def.duration, tick: 0, gfx });
+        this.burst(x, y, def.radius, 0xffa040);
+      },
+    });
+    return true;
+  }
+
+  updateFireZones(delta, time) {
+    this.fireZones = this.fireZones.filter((z) => {
+      z.timer -= delta;
+      if (z.timer <= 0) {
+        z.gfx.destroy();
+        return false;
+      }
+      z.tick -= delta;
+      if (z.tick <= 0) {
+        z.tick = 500;
+        for (const e of this.enemies) {
+          if (e.targetable && !e.flying && Math.hypot(e.x - z.x, e.y - z.y) <= z.def.radius + e.stats.size / 2) {
+            e.takeDamage(z.def.damage, 'magic');
+          }
+        }
+      }
+      z.gfx.setAlpha(0.6 + 0.4 * Math.sin(time / 70));
+      return true;
     });
   }
 
@@ -783,6 +1049,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.eagles = this.eagles.filter((eagle) => this.updateEagle(eagle, delta));
+    this.updateFireZones(delta, time);
   }
 
   // Zeus' Blitz: gezackte Linie vom Himmel, Wackeln, Lichtblitz
@@ -872,9 +1139,11 @@ export class GameScene extends Phaser.Scene {
     if (this.waveIndex >= this.waves.length) return;
 
     this.menu.close();
+    this.shop.close();
     this.rallyMode = null;
     this.hideRange();
     this.phase = 'wave';
+    this.updateInventory();
 
     // Aus den Gruppen der Welle eine Liste machen: welcher Gegner, nach welcher Wartezeit
     const wave = this.waves[this.waveIndex];
@@ -912,9 +1181,11 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.phase = 'build';
+    this.stopAiming();
     this.hero.restoreForBuildPhase();
-    this.announce(`Welle ${this.waveIndex} geschafft! Bauphase: Baue und rüste nach`);
+    this.announce(`Welle ${this.waveIndex} geschafft! Bauphase: Baue, rüste nach oder besuche den Händler`);
     this.updateHud();
+    this.updateInventory();
   }
 
   // ---------- Schiessen und Effekte ----------
@@ -926,21 +1197,21 @@ export class GameScene extends Phaser.Scene {
   }
 
   // Athenes Speerwurf (Auto-Angriff)
-  fireHeroProjectile(hero, target) {
+  fireHeroProjectile(hero, target, damage, onHit) {
     const look = { shape: 'arrow', color: 0xdfe6ee, speed: 600 };
-    this.projectiles.push(new Projectile(this, hero.x, hero.y, target, hero.damage, look));
+    this.projectiles.push(new Projectile(this, hero.x, hero.y, target, damage, look, 'physical', onHit));
   }
 
   // Athenes durchbohrender Speer (jeder dritte Wurf): fliegt durch das Ziel hindurch
   // und trifft alle Gegner auf der Linie bis ein Stück dahinter
-  firePiercingSpear(hero, target, extra) {
+  firePiercingSpear(hero, target, extra, damage) {
     const tx = target.x;
     const ty = target.drawY;
     const d = Math.hypot(tx - hero.x, ty - hero.y) || 1;
     const len = d + extra;
     const ex = hero.x + ((tx - hero.x) / d) * len;
     const ey = hero.y + ((ty - hero.y) / d) * len;
-    this.spearLine(hero.x, hero.y, ex, ey, 18, hero.damage, 'physical', 0xe9c25a);
+    this.spearLine(hero.x, hero.y, ex, ey, 18, damage, 'physical', 0xe9c25a);
   }
 
   // Zentauren werfen Speere auf Hopliten und den Helden
@@ -1096,12 +1367,14 @@ export class GameScene extends Phaser.Scene {
     const hero = this.hero;
     this.enemies = this.enemies.filter((enemy) => {
       if (enemy.dead) {
-        this.gold += enemy.stats.reward;
-        this.floatText(enemy.x, enemy.y - 20, `+${enemy.stats.reward}`, '#e9c25a');
+        const dist = hero.dead ? Infinity : Math.hypot(hero.x - enemy.x, hero.y - enemy.y);
+        // Legendärer Lorbeerkranz: mehr Gold für Gegner in der Nähe des Helden
+        const reward = Math.round(enemy.stats.reward * (dist <= XP_RADIUS && hero.hasLegendary('laurel') ? 1.25 : 1));
+        this.gold += reward;
+        this.floatText(enemy.x, enemy.y - 20, `+${reward}`, '#e9c25a');
         // Erfahrung für den Helden, wenn er in der Nähe war
-        if (!hero.dead && Math.hypot(hero.x - enemy.x, hero.y - enemy.y) <= XP_RADIUS) {
-          hero.gainXp(enemy.stats.reward * XP_FACTOR);
-        }
+        if (dist <= XP_RADIUS) hero.gainXp(enemy.stats.reward * XP_FACTOR);
+        if (dist <= 150) hero.onNearbyKill();
         enemy.destroy();
         return false;
       }
@@ -1133,6 +1406,8 @@ export class GameScene extends Phaser.Scene {
   endGame(won) {
     this.state = won ? 'won' : 'lost';
     this.menu.close();
+    this.shop.close();
+    this.stopAiming();
     this.updateHud();
     this.hideRange();
 
@@ -1240,6 +1515,9 @@ export class GameScene extends Phaser.Scene {
 
     this.speed = 4;
     this.tweens.timeScale = 4;
+    // ?autotest&gold=3000: viel Startgold, um Items bis legendär zu prüfen
+    const extraGold = Number(new URLSearchParams(window.location.search).get('gold'));
+    if (extraGold) this.gold = extraGold;
 
     this.time.addEvent({
       delay: 250,
@@ -1259,6 +1537,22 @@ export class GameScene extends Phaser.Scene {
             else this.upgrade(entry.tower);
             step += 1;
           }
+          // Ab Welle 3: auch beim Händler einkaufen (ein Nektar, dann Ausrüstung kaufen und aufwerten)
+          if (this.waveIndex >= 2) {
+            if (!h.potions.some((p) => p && p.id === 'nectar') && this.gold >= POTIONS.nectar.cost + 40) {
+              this.buyPotion('nectar');
+            }
+            // ?autotest&items=amulet,fleece: diese Teile kaufen (zum Prüfen)
+            const itemParam = new URLSearchParams(window.location.search).get('items');
+            const wish = itemParam ? itemParam.split(',') : ['sword', 'belt', 'string', 'hoplon'];
+            for (const id of wish) {
+              const slot = h.gear.findIndex((g) => g && g.id === id);
+              if (slot < 0 && this.gold >= GEAR_COSTS[0] + 60) this.buyGear(id);
+              else if (slot >= 0 && h.gear[slot].rarity < 3 && this.gold >= GEAR_COSTS[h.gear[slot].rarity + 1] + 60) {
+                this.upgradeGear(slot);
+              }
+            }
+          }
           buildWait += 1;
           if (buildWait >= 3) {
             buildWait = 0;
@@ -1269,6 +1563,8 @@ export class GameScene extends Phaser.Scene {
 
         // Kampf: den gefährlichsten Gegner in der Nähe angreifen
         if (h.dead) return;
+        const nectar = h.potions.findIndex((p) => p && p.id === 'nectar');
+        if (nectar >= 0 && h.health < h.maxHealth * 0.35) this.usePotion(nectar);
         let target = null;
         for (const e of this.enemies) {
           if (!h.canAttack(e) || Math.hypot(e.x - h.x, e.y - h.y) > 350) continue;
@@ -1309,6 +1605,7 @@ export class GameScene extends Phaser.Scene {
             `, Held ${h.def.name} St.${h.level} Ränge ${h.ranks.join('/')}, Gott ${this.god.name} ` +
             `[${this.godCooldowns.map((c) => Math.ceil(c / 1000)).join('/')}] Krieger ${this.warBands.length} ` +
             `Adler ${this.eagles.length} Fluch ${this.curseZones.length} ` +
+            `Items [${h.gear.map((g) => (g ? g.id + g.rarity : '-')).join(',')}|${h.potions.map((p) => (p ? p.id + p.count : '-')).join(',')}] ` +
             `${h.dead ? 'gefallen' : Math.round(h.health) + ' LP'}, Zustand ${this.state}`
         );
         if (this.state !== 'playing') this.autotestDone = true;

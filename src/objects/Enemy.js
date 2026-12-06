@@ -42,6 +42,8 @@ export class Enemy {
     this.curseTimer = 0; // Hera: nimmt mehr Schaden (Faktor curseFactor)
     this.curseFactor = 1;
     this.cowTimer = 0; // Hera: ist eine Kuh
+    this.burnTimer = 0; // brennt (legendäres Schwert): verliert laufend Leben
+    this.burnDps = 0;
 
     this.createShapes();
   }
@@ -114,6 +116,11 @@ export class Enemy {
     if (this.cowTimer > 0) {
       this.cowTimer -= delta;
       if (this.cowTimer <= 0) this.body.setFillStyle(this.stats.color);
+    }
+    if (this.burnTimer > 0) {
+      this.burnTimer -= delta;
+      this.takeDamage((this.burnDps * delta) / 1000, 'magic');
+      if (this.dead) return;
     }
 
     // Skelett liegt am Boden und steht gleich wieder auf
@@ -264,6 +271,13 @@ export class Enemy {
     this.draw();
   }
 
+  // Brennt eine Weile (dps = Schaden pro Sekunde)
+  burn(ms, dps) {
+    if (!this.targetable) return;
+    this.burnTimer = Math.max(this.burnTimer, ms);
+    this.burnDps = Math.max(this.burnTimer > ms ? this.burnDps : 0, dps);
+  }
+
   // Hera: wird eine Kuh (weiss), läuft langsam, kämpft nicht
   turnIntoCow(ms) {
     if (!this.targetable) return;
@@ -354,6 +368,7 @@ export class Enemy {
     else if (this.confuseTimer > 0) icon = '❓';
     else if (this.curseTimer > 0) icon = '💢';
     else if (this.slowTimer > 0) icon = '🐌';
+    else if (this.burnTimer > 0) icon = '🔥';
     if (icon && !this.statusText) {
       this.statusText = this.scene.add.text(0, 0, '', { fontSize: '18px' }).setOrigin(0.5).setDepth(35);
     }

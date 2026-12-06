@@ -7,6 +7,7 @@ import {
   RANK_COOLDOWN,
   respawnTime,
 } from '../data/heroes.js';
+import { GEAR, GEAR_SLOTS, POTION_SLOTS } from '../data/items.js';
 
 const FONT = 'Georgia, serif';
 const MELEE_ACQUIRE = 110; // so nah müssen Gegner sein, damit ein Nahkämpfer sie von selbst angreift
@@ -31,6 +32,15 @@ export class Hero {
     this.skillPoints = startLevel - 1;
     this.ranks = def.abilities.map(() => 1);
     this.abilityCooldowns = def.abilities.map(() => 0);
+
+    // Inventar: Ausrüstung { id, rarity, spent } und Tränke { id, count }
+    this.gear = new Array(GEAR_SLOTS).fill(null);
+    this.potions = new Array(POTION_SLOTS).fill(null);
+    this.hermesTimer = 0; // Trank des Hermes: schneller
+    this.sprintTimer = 0; // legendäre Flügelschuhe: kurz noch schneller
+    this.hitsTaken = 0; // für das legendäre Hoplon
+    this.beltUsed = false; // legendärer Gürtel: schon in dieser Welle gerettet?
+    this.abilitiesUsed = 0; // für das legendäre Eulenamulett
 
     this.health = this.maxHealth;
     this.dead = false;
@@ -65,12 +75,43 @@ export class Hero {
     return 1 + HERO_LEVEL_BONUS * (this.level - 1);
   }
 
+  // ---------- Ausrüstung ----------
+
+  // Summe aller Boni für einen Wert (z. B. 'damage') aus der Ausrüstung
+  bonus(stat) {
+    let sum = 0;
+    for (const g of this.gear) {
+      if (g && GEAR[g.id].stat === stat) sum += GEAR[g.id].values[g.rarity];
+    }
+    return sum;
+  }
+
+  // Trägt er dieses Teil in legendärer Seltenheit?
+  hasLegendary(id) {
+    return this.gear.some((g) => g && g.id === id && g.rarity === 3);
+  }
+
   get maxHealth() {
-    return this.def.health * this.levelFactor;
+    return this.def.health * this.levelFactor + this.bonus('health');
   }
 
   get damage() {
-    return this.def.damage * this.levelFactor;
+    return this.def.damage * this.levelFactor * (1 + this.bonus('damage'));
+  }
+
+  get armor() {
+    return Math.min(0.8, this.def.armor + this.bonus('armor'));
+  }
+
+  get speed() {
+    let s = this.def.speed * (1 + this.bonus('speed'));
+    if (this.hermesTimer > 0) s *= 1.6;
+    if (this.sprintTimer > 0) s *= 1.4;
+    return s;
+  }
+
+  get attackDelay() {
+    return this.def.attackDelay / (1 + this.bonus('attackSpeed'));
   }
 
   get xpNeeded() {
@@ -83,7 +124,8 @@ export class Hero {
   }
 
   cooldownOf(index) {
-    return this.def.abilities[index].cooldown * (1 - RANK_COOLDOWN * (this.ranks[index] - 1));
+    const rank = 1 - RANK_COOLDOWN * (this.ranks[index] - 1);
+    return this.def.abilities[index].cooldown * rank * (1 - this.bonus('cooldown'));
   }
 
   // ---------- Ablauf (läuft viele Male pro Sekunde) ----------
@@ -96,12 +138,27 @@ export class Hero {
       this.shieldTimer -= delta;
       if (this.shieldTimer <= 0) this.body.setStrokeStyle(3, 0xffffff);
     }
+    if (this.hermesTimer > 0) this.hermesTimer -= delta;
+    if (this.sprintTimer > 0) this.sprintTimer -= delta;
 
     if (this.dead) {
       this.respawnTimer -= delta;
       if (this.respawnTimer <= 0) this.revive();
       return;
     }
+
+    // Goldenes Vlies: heilt auch im Kampf (legendär: auch Hopliten in der Nähe)
+    const regen = this.bonus('regen');
+    if (regen > 0) {
+      const heal = (regen * delta) / 1000;
+      this.health = Math.min(this.maxHealth, this.health + heal);
+      if (this.hasLegendary('fleece')) {
+        for (const s of this.scene.allSoldiers()) {
+          if (s !== this && this.distTo(s) <= 150) s.health = Math.min(s.maxHealth, s.health + heal);
+        }
+      }
+    }
+
     if (this.leaping) return;
 
     // Vom Spieler geschickt: hinlaufen, nicht kämpfen
@@ -133,17 +190,35 @@ export class Hero {
         this.attackCooldown -= delta;
         if (this.attackCooldown <= 0) {
           this.attackCount += 1;
+          // Legendäre Sehne des Apollon: jeder 4. Angriff doppelt
+          const crit = this.hasLegendary('string') && this.attackCount % 4 === 0;
+          const dmg = this.damage * (crit ? 2 : 1);
+          if (crit) this.scene.floatText(this.target.x, this.target.drawY - 30, 'Doppelt!', '#ffa040');
+          const onHit = (enemy) => this.onAttackHit(enemy);
           const pierce = this.def.pierceEvery && this.attackCount % this.def.pierceEvery === 0;
-          if (pierce) this.scene.firePiercingSpear(this, this.target, this.def.pierceExtra);
-          else if (this.ranged) this.scene.fireHeroProjectile(this, this.target);
-          else this.target.takeDamage(this.damage, 'physical');
-          this.attackCooldown = this.def.attackDelay;
+          if (pierce) this.scene.firePiercingSpear(this, this.target, this.def.pierceExtra, dmg);
+          else if (this.ranged) this.scene.fireHeroProjectile(this, this.target, dmg, onHit);
+          else {
+            this.target.takeDamage(dmg, 'physical');
+            onHit(this.target);
+          }
+          this.attackCooldown = this.attackDelay;
         }
       }
     } else if (this.health < this.maxHealth) {
       this.health = Math.min(this.maxHealth, this.health + (this.def.regen * delta) / 1000);
     }
     this.draw();
+  }
+
+  // Nach jedem Treffer des normalen Angriffs (legendäres Schwert: in Brand setzen)
+  onAttackHit(enemy) {
+    if (this.hasLegendary('sword')) enemy.burn(3000, this.damage * 0.3);
+  }
+
+  // Ein Gegner ist in seiner Nähe gefallen (legendäre Flügelschuhe)
+  onNearbyKill() {
+    if (this.hasLegendary('boots')) this.sprintTimer = 2000;
   }
 
   // Nahkämpfer erreichen keine Flieger
@@ -184,7 +259,7 @@ export class Hero {
     const dist = Math.hypot(dx, dy);
     const remaining = dist - stopAt;
     if (remaining <= 0.5) return true;
-    const step = Math.min((this.def.speed * delta) / 1000, remaining);
+    const step = Math.min((this.speed * delta) / 1000, remaining);
     this.x += (dx / dist) * step;
     this.y += (dy / dist) * step;
     return step >= remaining;
@@ -212,14 +287,36 @@ export class Hero {
 
   takeDamage(amount) {
     if (this.dead) return;
-    let dmg = amount * (1 - this.def.armor);
+    // Legendäres Hoplon: jeder 4. Treffer wird abgeblockt
+    this.hitsTaken += 1;
+    if (this.hasLegendary('hoplon') && this.hitsTaken % 4 === 0) {
+      this.scene.floatText(this.x, this.y - 40, 'Geblockt!', '#ffa040');
+      return;
+    }
+    let dmg = amount * (1 - this.armor);
     if (this.shieldTimer > 0) dmg *= 0.3;
     this.health -= dmg;
+    // Legendärer Gürtel: einmal pro Welle einen tödlichen Treffer überleben
+    if (this.health <= 0 && this.hasLegendary('belt') && !this.beltUsed) {
+      this.beltUsed = true;
+      this.health = 1;
+      this.scene.floatText(this.x, this.y - 40, 'Gürtel der Hippolyta!', '#ffa040');
+    }
     if (this.health <= 0) this.die();
     else this.draw();
   }
 
   die() {
+    // Obolus für Charon: Er bringt den Helden sofort zurück (die Münze ist dann weg)
+    const coin = this.potions.findIndex((p) => p && p.id === 'obolus');
+    if (coin >= 0) {
+      this.scene.consumePotion(coin);
+      this.health = this.maxHealth * 0.5;
+      this.scene.floatText(this.x, this.y - 40, 'Charon schickt dich zurück!', '#e9c25a');
+      this.scene.burst(this.x, this.y, 60, 0xe9c25a);
+      this.draw();
+      return;
+    }
     this.dead = true;
     this.respawnTimer = respawnTime(this.level);
     this.releaseTarget();
@@ -242,6 +339,8 @@ export class Hero {
   restoreForBuildPhase() {
     if (this.dead) this.revive();
     this.health = this.maxHealth;
+    this.beltUsed = false;
+    this.hermesTimer = 0;
     this.releaseTarget();
     this.forcedTarget = null;
     this.draw();
@@ -251,7 +350,7 @@ export class Hero {
 
   gainXp(amount) {
     if (this.level >= HERO_MAX_LEVEL) return;
-    this.xp += amount;
+    this.xp += amount * (1 + this.bonus('xp'));
     while (this.level < HERO_MAX_LEVEL && this.xp >= this.xpNeeded) {
       this.xp -= this.xpNeeded;
       const ratio = this.health / this.maxHealth;
@@ -397,6 +496,12 @@ export class Hero {
       return false;
     }
     this.abilityCooldowns[index] = this.cooldownOf(index);
+    // Legendäres Eulenamulett: jede 5. Fähigkeit ist sofort wieder bereit
+    this.abilitiesUsed += 1;
+    if (this.hasLegendary('amulet') && this.abilitiesUsed % 5 === 0) {
+      this.abilityCooldowns[index] = 0;
+      scene.floatText(this.x, this.y - 54, 'Sofort wieder bereit!', '#ffa040');
+    }
     return true;
   }
 
