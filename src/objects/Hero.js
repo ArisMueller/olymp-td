@@ -121,13 +121,14 @@ export class Hero {
     if (!this.target) this.target = this.findEnemy(enemies);
 
     if (this.target) {
-      // Nahkämpfer halten ihren Gegner auf: Er bleibt stehen und kämpft mit ihm
-      if (!this.ranged && !this.target.blocker) this.target.blocker = this;
-
       const reach = this.def.attackRange + (this.target.stats.size || 20) / 2;
       if (this.distTo(this.target) > reach) {
+        // Noch unterwegs: Der Gegner läuft weiter, bis der Held bei ihm ist
+        if (this.target.blocker === this) this.target.blocker = null;
         this.moveTowards(this.target.x, this.target.y, delta, reach - 2);
       } else {
+        // Angekommen: Nahkämpfer halten ihren Gegner auf, er bleibt stehen und kämpft
+        if (!this.ranged && !this.target.blocker) this.target.blocker = this;
         this.attackCooldown -= delta;
         if (this.attackCooldown <= 0) {
           if (this.ranged) this.scene.fireHeroProjectile(this, this.target);
