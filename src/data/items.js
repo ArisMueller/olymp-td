@@ -88,9 +88,34 @@ export const GEAR = {
     special: 'Wirft Medusas Blick zurück: Sie wird selbst 3 s zu Stein.',
     legendary: 'Pfeile und Speere von Gegnern prallen ab und fliegen zum Schützen zurück.',
   },
+  lionskin: {
+    name: 'Löwenfell',
+    icon: '🦁',
+    stat: 'rangedArmor',
+    values: [0.25, 0.35, 0.45, 0.6], // so viel weniger Schaden von Pfeilen, Speeren und Federn
+    fromMap: 2,
+    legendary: 'Pfeile, Speere und Federn machen gar keinen Schaden mehr.',
+  },
+  torch: {
+    name: 'Fackel der Hekate',
+    icon: '🔥',
+    stat: 'fire',
+    values: [0.15, 0.25, 0.35, 0.5], // Zusatzschaden bei jedem Angriff (Anteil vom Schaden des Helden)
+    fromMap: 2,
+    special: 'Das Feuer geht durch Rüstung und Magie-Schutz: gut gegen Statuen und Schattengeister.',
+    legendary: 'Gegner in seiner Nähe fangen Feuer.',
+  },
+  midas: {
+    name: 'Ring des Midas',
+    icon: '💍',
+    stat: 'gold',
+    values: [0.06, 0.1, 0.14, 0.2], // mehr Gold von jedem besiegten Gegner
+    fromMap: 2,
+    legendary: 'Manchmal wird ein besiegter Gegner zu Gold: Er bringt 5-mal so viel.',
+  },
 };
 
-export const GEAR_ORDER = ['sword', 'hoplon', 'boots', 'belt', 'amulet', 'fleece', 'laurel', 'string', 'mirror'];
+export const GEAR_ORDER = ['sword', 'hoplon', 'boots', 'belt', 'amulet', 'fleece', 'laurel', 'string', 'mirror', 'lionskin', 'torch', 'midas'];
 
 // Belohnungen von Bossen: bleiben über alle Karten, eigenes Fach neben den Tränken
 export const TROPHIES = {
@@ -124,6 +149,12 @@ export function statText(stat, v) {
       return `+${pct} % Erfahrung`;
     case 'attackSpeed':
       return `+${pct} % Angriffstempo`;
+    case 'rangedArmor':
+      return `−${pct} % Schaden von Fernangriffen`;
+    case 'fire':
+      return `+${pct} % Feuerschaden`;
+    case 'gold':
+      return `+${pct} % Gold von jedem Gegner`;
     default:
       return '';
   }
@@ -165,6 +196,30 @@ export const POTIONS = {
     passive: true, // wirkt von selbst
     desc: 'Fällt der Held, kommt er sofort zurück. Wirkt von selbst.',
   },
+  // ab Karte 2 beim Händler (fromMap)
+  pomegranate: {
+    name: 'Granatapfel',
+    icon: '🍎',
+    cost: 45,
+    fromMap: 2,
+    duration: 6000,
+    heal: 0.4, // heilt in dieser Zeit zusammen 40 % der Lebenspunkte
+    revive: 0.4, // fällt er in dieser Zeit, steht er mit 40 % wieder auf
+    desc: '6 Sekunden lang heilt der Held (zusammen 40 % seiner Leben). Fällt er in dieser Zeit, steht er sofort wieder auf.',
+  },
+  caltrops: {
+    name: 'Fussangeln',
+    icon: '📍',
+    cost: 35,
+    fromMap: 2,
+    target: 'point', // wird wie eine Fähigkeit gezielt
+    castRange: 350,
+    radius: 60,
+    duration: 8000,
+    slow: 0.5, // Gegner laufen dort nur halb so schnell
+    damage: 5, // pro halbe Sekunde
+    desc: 'Eisenspitzen an die Stelle der Maus werfen: Gegner am Boden laufen dort 8 Sekunden lang halb so schnell und verlieren Leben.',
+  },
 };
 
-export const POTION_ORDER = ['nectar', 'hermes', 'fire', 'obolus'];
+export const POTION_ORDER = ['nectar', 'hermes', 'fire', 'obolus', 'pomegranate', 'caltrops'];

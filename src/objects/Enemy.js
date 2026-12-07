@@ -398,11 +398,12 @@ export class Enemy {
     this.draw();
   }
 
-  // type: 'physical' (Pfeile, Hopliten) oder 'magic' (Tempel)
+  // type: 'physical' (Pfeile, Hopliten), 'magic' (Tempel) oder 'pure' (geht durch alles)
   // src: 'hero', wenn der Held trifft (dann erscheint die Schadenszahl)
   takeDamage(amount, type = 'physical', src = null) {
     if (!this.targetable) return;
-    const blocked = type === 'magic' ? this.stats.magicResist || 0 : this.stats.armor || 0;
+    // 'pure' (Feuer der Hekate) geht durch Rüstung und Magie-Schutz
+    const blocked = type === 'pure' ? 0 : type === 'magic' ? this.stats.magicResist || 0 : this.stats.armor || 0;
     const cursed = this.curseTimer > 0 ? this.curseFactor : 1;
     const dealt = amount * (1 - blocked) * cursed;
     this.health -= dealt;

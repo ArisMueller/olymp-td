@@ -237,6 +237,76 @@ const DRAW = {
       p.ellipse(12, 8, 1.5, 1.5, '#ff8a1f'); // Sonnenscheibe
     }
   },
+
+  lionskin(p, t, m) {
+    // Fell des Nemeischen Löwen, ausgebreitet: vier Beine zu den Ecken, oben der Kopf mit Mähne
+    const fur = ['#d0a050', '#e0b45a', '#c0a070', '#f0c040'][t];
+    const dark = ['#9a6a2a', '#a8762e', '#7a5a6a', '#b07a10'][t];
+    const mane = ['#8a4a1a', '#9a5420', '#6a3a5a', '#c0561a'][t];
+    // Beine mit Tatzen
+    for (const [x0, y0, x1, y1] of [[6, 8, 2, 6], [10, 8, 14, 6], [6, 12, 2, 15], [10, 12, 14, 15]]) {
+      p.line(x0, y0, x1, y1, fur);
+      p.line(x0, y0 + 1, x1, y1 + 1, dark);
+      p.px(x1, y1, dark);
+    }
+    // Körper
+    p.ellipse(8, 10.5, 3.6, 4.5, fur);
+    p.rect(7, 8, 1, 6, dark); // Rücken
+    p.line(9, 15, 11, 15, dark); // Schwanz
+    p.px(12, 14, mane);
+    // Kopf mit Mähne
+    p.ellipse(8, 4, 4.5, 4, mane);
+    p.ellipse(8, 4.5, 2.6, 2.4, fur);
+    p.px(7, 4, INK);
+    p.px(9, 4, INK);
+    p.px(8, 6, '#5a3010');
+    p.px(6, 1, dark);
+    p.px(10, 1, dark);
+    if (m.gem) p.px(8, 10, m.gem);
+    if (t >= 2) {
+      p.px(1, 10, m.accent);
+      p.px(15, 10, m.accent);
+    }
+  },
+  torch(p, t, m) {
+    // Fackel: Holzgriff, Metallring, Flamme (legendär: Hekates blaue Zauberflamme)
+    const outer = ['#ff6a1f', '#ff8a1f', '#c060f0', '#5ac8ff'][t];
+    const inner = ['#ffd060', '#ffe080', '#f0c0ff', '#e8fbff'][t];
+    p.line(5, 15, 9, 8, WOOD);
+    p.line(6, 15, 10, 8, '#5a3a1e');
+    p.rect(8, 6, 4, 3, m.dark);
+    p.rect(8, 6, 3, 2, m.metal);
+    p.ellipse(10.5, 3.5, 3.5, 3.5, outer);
+    p.ellipse(10.5, 4, 2, 2.2, inner);
+    p.px(11, 0, outer);
+    p.px(13, 1, outer);
+    if (m.gem) p.px(9, 7, m.gem);
+    if (t >= 2) {
+      p.px(4, 4, outer); // Funken
+      p.px(14, 6, outer);
+    }
+  },
+
+  midas(p, t, m) {
+    // Ring aus Gold (wird mit jeder Seltenheit prächtiger), oben ein Stein
+    const gold = ['#c8a040', '#e0b840', '#f0c040', '#ffd860'][t];
+    for (let y = 4; y < 16; y++) {
+      for (let x = 1; x < 16; x++) {
+        const outer = ((x + 0.5 - 8) / 6.5) ** 2 + ((y + 0.5 - 10) / 5.5) ** 2;
+        const inner = ((x + 0.5 - 8) / 3.5) ** 2 + ((y + 0.5 - 10) / 2.6) ** 2;
+        if (outer > 1 || inner < 1) continue;
+        p.px(x, y, x + y < 15 ? '#fff4b0' : x + y > 20 ? '#a07010' : gold);
+      }
+    }
+    p.px(4, 9, '#fff4b0');
+    p.rect(6, 2, 4, 4, '#a07010');
+    p.rect(6, 2, 3, 3, m.gem || '#e8e0c0');
+    p.px(6, 2, '#ffffff');
+    if (t >= 2) {
+      p.px(3, 3, '#fff4b0');
+      p.px(13, 4, '#fff4b0');
+    }
+  },
 };
 
 const POTION_DRAW = {
@@ -282,6 +352,26 @@ const POTION_DRAW = {
     p.px(5, 4, '#ffffff');
     p.px(4, 5, '#f4f8fc');
   },
+  pomegranate(p) {
+    // Granatapfel, aufgebrochen: rote Kerne
+    p.ellipse(8, 9, 6, 6, '#a8202a');
+    p.ellipse(7, 8, 3, 3, '#d0404a');
+    p.rect(7, 1, 3, 3, '#7a1a20'); // Krone
+    p.px(6, 1, '#7a1a20');
+    p.px(10, 1, '#7a1a20');
+    p.ellipse(10, 11, 3, 2.5, '#f0d8b0'); // aufgebrochen
+    for (const [x, y] of [[9, 10], [11, 10], [10, 12], [12, 11]]) p.px(x, y, '#e0203a');
+    p.px(5, 6, '#ffffff');
+  },
+  caltrops(p) {
+    // Eisenspitzen (Fussangeln) auf einem Häufchen
+    for (const [x, y] of [[5, 10], [11, 11], [8, 6]]) {
+      p.line(x - 3, y + 2, x + 3, y - 2, '#7a8494');
+      p.line(x - 3, y - 2, x + 3, y + 2, '#5a6070');
+      p.line(x, y - 4, x, y + 3, '#c8d0dc');
+      p.px(x, y - 4, '#ffffff');
+    }
+  },
 };
 
 // Medusenhaupt (Belohnung für den Sieg über Medusa): grünes Gesicht mit Schlangen und leuchtenden Augen
@@ -301,6 +391,12 @@ export const trophyIconKey = (id) => `trophy-${id}`;
 
 export function createItemTextures(scene) {
   makeTexture(scene, trophyIconKey('medusaHead'), 16, 16, drawMedusaHead, { px: 2, outline: OUTLINE });
+  // eine einzelne Fussangel am Boden
+  makeTexture(scene, 'fx-caltrop', 7, 6, (p) => {
+    p.line(0, 4, 6, 2, '#7a8494');
+    p.line(1, 1, 5, 5, '#5a6070');
+    p.line(3, 0, 3, 4, '#d8dee8');
+  }, { px: 2, outline: OUTLINE });
   for (const id of GEAR_ORDER) {
     TIERS.forEach((m, t) => {
       makeTexture(

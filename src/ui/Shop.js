@@ -100,10 +100,12 @@ export class Shop {
     );
     // Manche Teile gibt es erst ab einer späteren Karte; bei mehr als 8 Teilen rücken die Zeilen zusammen
     const gearList = GEAR_ORDER.filter((id) => scene.gearAvailable(id));
-    const gap = gearList.length > 8 ? 49 : 54;
+    const n = gearList.length;
+    const gap = n > 8 ? Math.min(49, 432 / (n - 1)) : 54;
+    const compact = gap < 44; // enge Zeilen: Schrift etwas kleiner
     gearList.forEach((id, i) => {
       const item = GEAR[id];
-      const y = 175 + i * gap;
+      const y = (n > 8 ? 170 : 175) + i * gap;
       const where = scene.findOwned(id); // { list, slot } oder null
       const owned = where ? hero[where.list][where.slot] : null;
       const equipped = where && where.list === 'gear';
@@ -114,11 +116,11 @@ export class Shop {
 
       // Teile in der Truhe sind blasser: Sie wirken erst, wenn sie angelegt sind
       this.add(scene.add.image(176, y, gearIconKey(id, owned ? owned.rarity : 0))).setAlpha(owned && !equipped ? 0.45 : 1);
-      this.text(196, y - 20, item.name, 15, owned ? RARITIES[owned.rarity].text : '#f4e9dc');
+      this.text(196, y - (compact ? 17 : 20), item.name, compact ? 14 : 15, owned ? RARITIES[owned.rarity].text : '#f4e9dc');
       let line = statText(item.stat, item.values[owned ? owned.rarity : 0]);
       if (owned) line = `${RARITIES[owned.rarity].name} · ${line}${owned.rarity === 3 ? ' ★' : ''}`;
       if (owned && !equipped) line = `📦 Truhe · ${line}`;
-      this.text(196, y + 2, line, 12, '#bfae9c');
+      this.text(196, y + (compact ? 0 : 2), line, compact ? 11 : 12, '#bfae9c');
 
       if (owned) {
         const { list, slot } = where;
@@ -142,22 +144,24 @@ export class Shop {
 
     // ---------- Tränke ----------
     this.text(780, 132, 'Tränke · Tasten 1 und 2 im Kampf', 17, '#bfae9c');
-    POTION_ORDER.forEach((id, i) => {
+    const potionList = POTION_ORDER.filter((id) => scene.potionAvailable(id));
+    const pgap = potionList.length > 4 ? 44 : 54;
+    potionList.forEach((id, i) => {
       const p = POTIONS[id];
-      const y = 175 + i * 54;
-      const row = this.add(scene.add.rectangle(950, y, 350, 50, 0x2a2017).setInteractive());
+      const y = 175 + i * pgap;
+      const row = this.add(scene.add.rectangle(950, y, 350, pgap - 4, 0x2a2017).setInteractive());
       row.on('pointerover', () => this.showInfo(id));
       this.add(scene.add.image(800, y, potionIconKey(id)));
-      this.text(822, y - 20, p.name, 16, '#f4e9dc');
-      this.text(822, y + 2, p.passive ? 'wirkt von selbst' : 'zum Einsetzen', 13, '#bfae9c');
+      this.text(822, y - (pgap < 50 ? 18 : 20), p.name, pgap < 50 ? 15 : 16, '#f4e9dc');
+      this.text(822, y + (pgap < 50 ? 0 : 2), p.passive ? 'wirkt von selbst' : 'zum Einsetzen', pgap < 50 ? 12 : 13, '#bfae9c');
       const can = scene.canAddPotion(id);
       const label = can ? `Kaufen ${p.cost}` : 'Kein Platz';
       this.button(1068, y, 92, label, 0x5b9bd8, can && gold >= p.cost, () => scene.buyPotion(id));
     });
 
     // ---------- Details ----------
-    this.add(scene.add.rectangle(950, 510, 350, 200, 0x14100d).setStrokeStyle(2, 0x3e2f24));
-    this.infoText = this.text(785, 416, '', 13, '#e2d4c4', { wordWrap: { width: 330 }, lineSpacing: 1 });
+    this.add(scene.add.rectangle(950, 522, 350, 184, 0x14100d).setStrokeStyle(2, 0x3e2f24));
+    this.infoText = this.text(785, 436, '', 13, '#e2d4c4', { wordWrap: { width: 330 }, lineSpacing: 1 });
     this.showInfo(this.infoId);
   }
 
@@ -170,7 +174,7 @@ export class Shop {
     this.infoIcons = [];
     if (id && GEAR[id]) {
       RARITIES.forEach((r, i) => {
-        const icon = this.add(this.scene.add.image(968 + i * 40, 436, gearIconKey(id, i)).setScale(0.9));
+        const icon = this.add(this.scene.add.image(968 + i * 40, 456, gearIconKey(id, i)).setScale(0.9));
         this.infoIcons.push(icon);
       });
     }
@@ -181,7 +185,7 @@ export class Shop {
     }
     if (POTIONS[id]) {
       const p = POTIONS[id];
-      this.infoIcons.push(this.add(this.scene.add.image(1088, 436, potionIconKey(id))));
+      this.infoIcons.push(this.add(this.scene.add.image(1088, 456, potionIconKey(id))));
       this.infoText.setText(`${p.name}\n\n${p.desc}\n\nBis zu 3 gleiche Tränke passen in ein Fach.`);
       this.fitInfo();
       return;
@@ -201,7 +205,7 @@ export class Shop {
   fitInfo() {
     let size = 13;
     this.infoText.setFontSize(size);
-    while (this.infoText.height > 188 && size > 10) {
+    while (this.infoText.height > 170 && size > 10) {
       size--;
       this.infoText.setFontSize(size);
     }

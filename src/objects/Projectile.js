@@ -65,7 +65,7 @@ export class Projectile {
         }
         return;
       }
-      t.takeDamage(this.damage, this.damageType, this.src);
+      t.takeDamage(this.damage, this.damageType, this.from ? 'ranged' : this.src); // 'ranged': Geschoss eines Gegners
       if (this.onHit) this.onHit(t);
       this.done = true;
       // kleine Funken beim Treffer

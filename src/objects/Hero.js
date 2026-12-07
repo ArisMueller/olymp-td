@@ -7,7 +7,8 @@ import {
   RANK_COOLDOWN,
   respawnTime,
 } from '../data/heroes.js';
-import { GEAR, GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS } from '../data/items.js';
+import { GEAR, GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS, POTIONS } from '../data/items.js';
+import { particles } from '../art/effects.js';
 import { Animator } from './Animator.js';
 import { stoneKey, stoneCrumble } from '../art/stone.js';
 
@@ -48,6 +49,8 @@ export class Hero {
     this.chest = new Array(CHEST_SLOTS).fill(null);
     this.potions = new Array(POTION_SLOTS).fill(null);
     this.hermesTimer = 0; // Trank des Hermes: schneller
+    this.pomTimer = 0; // Granatapfel: heilt und rettet, solange er wirkt
+    this.torchTick = 0; // legendäre Fackel der Hekate: wann sie wieder Feuer verteilt
     this.sprintTimer = 0; // legendäre Flügelschuhe: kurz noch schneller
     this.hitsTaken = 0; // für das legendäre Hoplon
     this.beltUsed = false; // legendärer Gürtel: schon in dieser Welle gerettet?
@@ -179,6 +182,23 @@ export class Hero {
       return;
     }
 
+    // Granatapfel: heilt über einige Sekunden
+    if (this.pomTimer > 0) {
+      const def = POTIONS.pomegranate;
+      this.pomTimer -= delta;
+      this.health = Math.min(this.maxHealth, this.health + (this.maxHealth * def.heal * delta) / def.duration);
+    }
+    // Legendäre Fackel der Hekate: Gegner in der Nähe fangen Feuer
+    if (this.hasLegendary('torch') && this.scene.phase === 'wave' && this.stoneTimer <= 0) {
+      this.torchTick -= delta;
+      if (this.torchTick <= 0) {
+        this.torchTick = 1000;
+        for (const e of this.scene.enemies) {
+          if (e.targetable && this.distTo(e) <= 90) e.burn(2000, this.damage * 0.25);
+        }
+      }
+    }
+
     // Goldenes Vlies: heilt auch im Kampf (legendär: auch Hopliten in der Nähe)
     const regen = this.bonus('regen');
     if (regen > 0) {
@@ -300,6 +320,12 @@ export class Hero {
   // Nach jedem Treffer des normalen Angriffs (legendäres Schwert: in Brand setzen)
   onAttackHit(enemy) {
     if (this.hasLegendary('sword')) enemy.burn(3000, this.damage * 0.3);
+    // Fackel der Hekate: Zusatzschaden mit Feuer, das durch Rüstung und Magie-Schutz geht
+    const fire = this.bonus('fire');
+    if (fire > 0 && enemy.targetable) {
+      enemy.takeDamage(this.damage * fire, 'pure');
+      particles(this.scene, enemy.x, enemy.drawY - 14, { count: 5, speed: [20, 60], life: 350, tint: [0xff8a1f, 0xffd060], angle: [230, 310] });
+    }
   }
 
   // Ein Gegner ist in seiner Nähe gefallen (legendäre Flügelschuhe)
@@ -376,8 +402,16 @@ export class Hero {
 
   // ---------- Schaden, Niederlage, Rückkehr ----------
 
-  takeDamage(amount) {
+  // src 'ranged': Pfeil, Speer oder Feder eines Gegners (dagegen hilft das Löwenfell)
+  takeDamage(amount, type, src) {
     if (this.dead || this.stoneTimer > 0) return;
+    if (src === 'ranged') {
+      if (this.hasLegendary('lionskin')) {
+        this.scene.floatText(this.x, this.y - 40, 'Löwenfell!', '#ffa040');
+        return;
+      }
+      amount *= 1 - this.bonus('rangedArmor');
+    }
     // Legendäres Hoplon: jeder 4. Treffer wird abgeblockt
     this.hitsTaken += 1;
     if (this.hasLegendary('hoplon') && this.hitsTaken % 4 === 0) {
@@ -399,6 +433,15 @@ export class Hero {
   }
 
   die() {
+    // Granatapfel der Persephone: Solange er wirkt, steht der Held sofort wieder auf
+    if (this.pomTimer > 0) {
+      this.pomTimer = 0;
+      this.health = this.maxHealth * POTIONS.pomegranate.revive;
+      this.scene.floatText(this.x, this.y - 40, 'Persephones Granatapfel!', '#ff6a7a');
+      this.scene.burst(this.x, this.y, 60, 0xe0203a);
+      this.draw();
+      return;
+    }
     // Obolus für Charon: Er bringt den Helden sofort zurück (die Münze ist dann weg)
     const coin = this.potions.findIndex((p) => p && p.id === 'obolus');
     if (coin >= 0) {
@@ -514,6 +557,7 @@ export class Hero {
     this.health = this.maxHealth;
     this.beltUsed = false;
     this.hermesTimer = 0;
+    this.pomTimer = 0;
     this.stoneTimer = 0;
     this.poisonTimer = 0;
     this.refreshTint();

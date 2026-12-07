@@ -97,6 +97,7 @@ export class GameScene extends Phaser.Scene {
     this.curseZones = []; // Hera: Gebiete mit Fluch
     this.eagles = []; // Zeus: Adler am Himmel
     this.fireZones = []; // Griechisches Feuer am Boden
+    this.caltropZones = []; // Fussangeln am Boden
     this.seenTypes = new Set(); // welche Gegnerarten schon aufgetaucht sind (für die Hinweise)
 
     this.input.mouse.disableContextMenu(); // Rechtsklick ist für den Helden, nicht fürs Browsermenü
@@ -629,6 +630,7 @@ export class GameScene extends Phaser.Scene {
     let used = false;
     if (kind === 'hero') used = this.hero.useAbility(index, x, y);
     else if (kind === 'god') used = this.useGodPower(index, x, y);
+    else if (this.hero.potions[index] && this.hero.potions[index].id === 'caltrops') used = this.throwCaltrops(index, x, y);
     else used = this.throwFire(index, x, y);
     if (used) this.stopAiming();
     this.updateHeroPanel();
@@ -649,7 +651,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'god') return this.phase === 'wave' && this.godCooldowns[index] <= 0;
     if (kind === 'item') {
       const p = this.hero.potions[index];
-      return !this.hero.dead && this.phase === 'wave' && p && p.id === 'fire';
+      return !this.hero.dead && this.phase === 'wave' && p && (p.id === 'fire' || p.id === 'caltrops');
     }
     return !this.hero.dead && this.hero.abilityCooldowns[index] <= 0;
   }
@@ -960,7 +962,14 @@ export class GameScene extends Phaser.Scene {
         this.consumePotion(slot);
         break;
       case 'fire':
+      case 'caltrops':
         this.startAiming('item', slot);
+        break;
+      case 'pomegranate':
+        hero.pomTimer = def.duration;
+        this.burst(hero.x, hero.y, 40, 0xe0203a);
+        this.floatText(hero.x, hero.y - 40, 'Granatapfel!', '#ff6a7a');
+        this.consumePotion(slot);
         break;
     }
   }
@@ -991,6 +1000,59 @@ export class GameScene extends Phaser.Scene {
       },
     });
     return true;
+  }
+
+  // Fussangeln: ein Säckchen fliegt zur Stelle, dann liegen dort Eisenspitzen
+  throwCaltrops(slot, tx, ty) {
+    const hero = this.hero;
+    const p = hero.potions[slot];
+    if (!p || p.id !== 'caltrops' || hero.dead) return false;
+    const def = POTIONS.caltrops;
+    const d = Math.hypot(tx - hero.x, ty - hero.y);
+    const k = Math.min(1, def.castRange / (d || 1));
+    const x = hero.x + (tx - hero.x) * k;
+    const y = hero.y + (ty - hero.y) * k;
+    this.consumePotion(slot);
+    const bag = this.add.image(hero.x, hero.y - 12, 'fx-caltrop').setDepth(31);
+    arcTween(this, bag, hero.x, hero.y - 12, x, y, {
+      height: 60,
+      duration: 380,
+      spin: 360,
+      onComplete: () => {
+        bag.destroy();
+        // die Spitzen verteilen sich auf dem Boden
+        const spikes = [];
+        const count = Math.round(def.radius / 4);
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * def.radius * 0.9;
+          const s = this.add.image(x, y, 'fx-caltrop').setDepth(2).setAngle(Math.random() * 360).setScale(0.7 + Math.random() * 0.3);
+          this.tweens.add({ targets: s, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.75, duration: 200 + Math.random() * 150, ease: 'Quad.easeOut' });
+          spikes.push(s);
+        }
+        this.caltropZones.push({ x, y, def, timer: def.duration, tick: 0, spikes });
+        particles(this, x, y, { texture: 'fx-pebble', count: 8, speed: [40, 110], gravity: 300, life: 400, tint: 0x9aa4b4 });
+      },
+    });
+    return true;
+  }
+
+  updateCaltropZones(delta) {
+    this.caltropZones = this.caltropZones.filter((z) => {
+      z.timer -= delta;
+      if (z.timer <= 0) {
+        this.tweens.add({ targets: z.spikes, alpha: 0, duration: 400, onComplete: () => z.spikes.forEach((s) => s.destroy()) });
+        return false;
+      }
+      z.tick -= delta;
+      for (const e of this.enemies) {
+        if (!e.targetable || e.flying || Math.hypot(e.x - z.x, (e.y - z.y) / 0.75) > z.def.radius + e.stats.size / 2) continue;
+        e.slow(300, z.def.slow);
+        if (z.tick <= 0) e.takeDamage(z.def.damage, 'physical');
+      }
+      if (z.tick <= 0) z.tick = 500;
+      return true;
+    });
   }
 
   // Brennender Boden: Brandfleck, flackernde Flammen und aufsteigende Glut
@@ -1263,6 +1325,7 @@ export class GameScene extends Phaser.Scene {
 
     this.eagles = this.eagles.filter((eagle) => this.updateEagle(eagle, delta));
     this.updateFireZones(delta, time);
+    this.updateCaltropZones(delta);
   }
 
   // Zeus' Blitz: gezackte Linie vom Himmel, Wackeln, Lichtblitz
@@ -1541,6 +1604,10 @@ export class GameScene extends Phaser.Scene {
   // Gibt es dieses Ausrüstungsteil schon beim Händler? (manche erst ab einer späteren Karte)
   gearAvailable(id) {
     return (GEAR[id].fromMap || 1) <= this.mapNumber || this.testMedusa;
+  }
+
+  potionAvailable(id) {
+    return (POTIONS[id].fromMap || 1) <= this.mapNumber || this.testMedusa;
   }
 
   // Alle Gegner der Welle sind besiegt oder durch: zurück in die Bauphase
@@ -1940,7 +2007,15 @@ export class GameScene extends Phaser.Scene {
       if (enemy.dead) {
         const dist = hero.dead ? Infinity : Math.hypot(hero.x - enemy.x, hero.y - enemy.y);
         // Legendärer Lorbeerkranz: mehr Gold für Gegner in der Nähe des Helden
-        const reward = Math.round(enemy.stats.reward * (dist <= XP_RADIUS && hero.hasLegendary('laurel') ? 1.25 : 1));
+        let reward = enemy.stats.reward * (dist <= XP_RADIUS && hero.hasLegendary('laurel') ? 1.25 : 1);
+        // Ring des Midas: mehr Gold von jedem Gegner, legendär wird manchmal einer zu Gold
+        reward *= 1 + hero.bonus('gold');
+        if (hero.hasLegendary('midas') && !enemy.stats.boss && Math.random() < 0.08) {
+          reward *= 5;
+          this.burst(enemy.x, enemy.y - 10, 40, 0xf0c040);
+          this.floatText(enemy.x, enemy.y - 44, 'Zu Gold!', '#ffd860');
+        }
+        reward = Math.round(reward);
         this.gold += reward;
         this.floatText(enemy.x, enemy.y - 20, `+${reward}`, '#e9c25a');
         // Erfahrung für den Helden, wenn er in der Nähe war
@@ -2143,8 +2218,13 @@ export class GameScene extends Phaser.Scene {
           }
           // Ab Welle 3: auch beim Händler einkaufen (ein Nektar, dann Ausrüstung kaufen und aufwerten)
           if (this.waveIndex >= 2 && !q.has('noitems')) {
-            if (!h.potions.some((p) => p && p.id === 'nectar') && this.gold >= POTIONS.nectar.cost + 40) {
+            if (!new URLSearchParams(window.location.search).has('potions') && !h.potions.some((p) => p && p.id === 'nectar') && this.gold >= POTIONS.nectar.cost + 40) {
               this.buyPotion('nectar');
+            }
+            // ?autotest&potions=caltrops,pomegranate: diese Tränke kaufen (zum Prüfen)
+            const potionParam = new URLSearchParams(window.location.search).get('potions');
+            for (const id of potionParam ? potionParam.split(',') : []) {
+              if (!h.potions.some((p) => p && p.id === id) && this.canAddPotion(id) && this.gold >= POTIONS[id].cost) this.buyPotion(id);
             }
             // ?autotest&items=amulet,fleece: diese Teile kaufen (zum Prüfen)
             const itemParam = new URLSearchParams(window.location.search).get('items');
@@ -2169,6 +2249,14 @@ export class GameScene extends Phaser.Scene {
         if (h.dead) return;
         const nectar = h.potions.findIndex((p) => p && p.id === 'nectar');
         if (nectar >= 0 && h.health < h.maxHealth * 0.35) this.usePotion(nectar);
+        const pom = h.potions.findIndex((p) => p && p.id === 'pomegranate');
+        if (pom >= 0 && h.health < h.maxHealth * 0.5 && h.pomTimer <= 0) this.usePotion(pom);
+        const spikes = h.potions.findIndex((p) => p && p.id === 'caltrops');
+        const near = this.enemies.find((e) => e.targetable && !e.flying && Math.hypot(e.x - h.x, e.y - h.y) < 300);
+        if (spikes >= 0 && near && this.caltropZones.length === 0) {
+          this.throwCaltrops(spikes, near.x, near.y);
+          console.log('[autotest] Fussangeln geworfen');
+        }
         let target = null;
         for (const e of this.enemies) {
           if (!h.canAttack(e) || Math.hypot(e.x - h.x, e.y - h.y) > 350) continue;
