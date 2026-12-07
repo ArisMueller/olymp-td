@@ -224,4 +224,17 @@ export function createMap3Textures(scene) {
     c.fillRect(0, 0, 128, 128);
     tex.refresh();
   }
+  // weicher Nebelfleck (ganz sanfter Rand, damit nichts flackert)
+  if (!scene.textures.exists('m3-fog')) {
+    const tex = scene.textures.createCanvas('m3-fog', 128, 128);
+    const c = tex.getContext();
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      g.addColorStop(t, `rgba(255,255,255,${(Math.exp(-t * t * 4) - Math.exp(-4)) / (1 - Math.exp(-4))})`);
+    }
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+    tex.refresh();
+  }
 }

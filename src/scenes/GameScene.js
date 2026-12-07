@@ -2120,7 +2120,7 @@ export class GameScene extends Phaser.Scene {
     // (auch mit leichterer Schwierigkeit).
     this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.6).setDepth(50);
     this.add
-      .text(640, 320, 'Die Unterwelt hat das Dorf erobert.', {
+      .text(640, 320, this.mapId === 'map3' ? 'Die Unterwelt hat den Palast gestürmt.' : 'Die Unterwelt hat das Dorf erobert.', {
         fontFamily: FONT,
         fontSize: '42px',
         color: '#ff8a7a',

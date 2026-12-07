@@ -394,6 +394,7 @@ function addEntrances(scene, map) {
 // Nebel, der langsam durch die Gänge zieht
 function addFog(scene, map) {
   const seen = new Set();
+  const segs = [];
   for (const p of map.paths || [map.path]) {
     for (let i = 0; i < p.length - 1; i++) {
       const a = p[i];
@@ -404,22 +405,48 @@ function addFog(scene, map) {
       const x0 = Math.max(0, Math.min(a.x, b.x));
       const x1 = Math.min(GATE_X - 20, Math.max(a.x, b.x));
       if (x1 <= x0) continue;
-      const y0 = Math.min(a.y, b.y);
-      const rect = new Phaser.Geom.Rectangle(x0 - 30, y0 - 26, x1 - x0 + 60, Math.abs(b.y - a.y) + 52);
-      scene.add
-        .particles(0, 0, 'fx-smoke', {
-          emitZone: { type: 'random', source: rect },
-          speedX: { min: -8, max: 8 },
-          speedY: { min: -3, max: 3 },
-          lifespan: 7000,
-          scale: { start: 2.6, end: 5 },
-          alpha: { start: 0.1, end: 0 },
-          tint: 0x9aa0b8,
-          frequency: Math.max(250, 120000 / (rect.width + rect.height)),
-        })
-        .setDepth(9.5);
+      segs.push({ x0, x1, y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) });
     }
   }
+  // wenige grosse, weiche Nebelschwaden, die langsam auftauchen, treiben und wieder vergehen
+  const total = segs.reduce((n, s) => n + (s.x1 - s.x0) + (s.y1 - s.y0), 0);
+  const place = () => {
+    let r = Math.random() * total;
+    for (const s of segs) {
+      const len = s.x1 - s.x0 + (s.y1 - s.y0);
+      if (r <= len) {
+        const t = r / Math.max(1, len);
+        return { x: s.x0 + (s.x1 - s.x0) * t, y: s.y0 + (s.y1 - s.y0) * t + OFF * 0.5 };
+      }
+      r -= len;
+    }
+    return { x: 400, y: 360 };
+  };
+  const wisp = (delay) => {
+    const at = place();
+    const img = scene.add
+      .image(at.x, at.y, 'm3-fog')
+      .setTint(0x9aa0b8)
+      .setAlpha(0)
+      .setScale(1.6 + Math.random() * 0.8, 0.8 + Math.random() * 0.3)
+      .setDepth(9.5);
+    const life = 14000 + Math.random() * 8000;
+    scene.tweens.add({ targets: img, x: at.x + (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 40), duration: life, delay });
+    scene.tweens.add({
+      targets: img,
+      alpha: 0.16 + Math.random() * 0.06,
+      duration: life / 2,
+      delay,
+      yoyo: true,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        img.destroy();
+        wisp(0);
+      },
+    });
+  };
+  const n = Math.round(total / 110);
+  for (let i = 0; i < n; i++) wisp(Math.random() * 12000);
 }
 
 // Fledermäuse: ab und zu flattert ein Schwarm aus einem Mauerloch über das Labyrinth
