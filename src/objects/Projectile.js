@@ -18,6 +18,7 @@ export class Projectile {
     this.speed = look.speed;
     this.done = false;
     this.isOrb = look.shape === 'orb';
+    this.src = look.src || null; // 'hero': Schadenszahl anzeigen
 
     const key = look.key || (this.isOrb ? 'fx-orb' : 'fx-arrow');
     this.shape = scene.add.image(x, y, key).setDepth(30);
@@ -52,7 +53,7 @@ export class Projectile {
     const step = (this.speed * delta) / 1000;
 
     if (dist <= step) {
-      t.takeDamage(this.damage, this.damageType);
+      t.takeDamage(this.damage, this.damageType, this.src);
       if (this.onHit) this.onHit(t);
       this.done = true;
       // kleine Funken beim Treffer

@@ -8,10 +8,13 @@ import {
   respawnTime,
 } from '../data/heroes.js';
 import { GEAR, GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS } from '../data/items.js';
+import { Animator } from './Animator.js';
 
 const FONT = 'Georgia, serif';
 const MELEE_ACQUIRE = 110; // so nah müssen Gegner sein, damit ein Nahkämpfer sie von selbst angreift
 const LEASH = 170; // läuft ein selbst gewähltes Ziel weiter weg, lässt er es los
+const WINDUP = 200; // so lange vor dem Schlag holt er aus (Millisekunden)
+const STRIDE = 28; // so viele Bildpunkte dauert ein ganzer Schritt
 
 // Der Held: Der Spieler steuert ihn mit der Maus wie in einem MOBA.
 // - Rechtsklick auf den Boden: hinlaufen. Rechtsklick auf einen Gegner: diesen angreifen.
@@ -61,6 +64,11 @@ export class Hero {
     this.shadow = scene.add.ellipse(this.x, this.y, 22, 8, 0x000000, 0.3).setDepth(15);
     this.body = scene.add.image(this.x, this.y, `hero-${scene.heroId}`).setDepth(16);
     this.lastX = this.x;
+    this.lastY = this.y;
+    this.anim = new Animator(this.body, `hero-${scene.heroId}`); // wechselt die Bilder
+    this.walkDist = 0; // gelaufene Strecke (für die Schritte)
+    this.windingUp = false;
+    this.kickX = 0; // kurzer Rückstoss, wenn er getroffen wird
     this.nameText = scene.add
       .text(this.x, this.y + 26, def.name, {
         fontFamily: FONT,
@@ -138,6 +146,8 @@ export class Hero {
   // ---------- Ablauf (läuft viele Male pro Sekunde) ----------
 
   update(delta, enemies) {
+    this.anim.tick(delta);
+    this.windingUp = false;
     for (let i = 0; i < this.abilityCooldowns.length; i++) {
       this.abilityCooldowns[i] = Math.max(0, this.abilityCooldowns[i] - delta);
     }
@@ -202,6 +212,7 @@ export class Hero {
         // Angekommen: Nahkämpfer halten ihren Gegner auf, er bleibt stehen und kämpft
         if (!this.ranged && !this.target.blocker) this.target.blocker = this;
         this.attackCooldown -= delta;
+        this.windingUp = this.attackCooldown <= WINDUP;
         if (this.attackCooldown <= 0) {
           this.attackCount += 1;
           // Legendäre Sehne des Apollon: jeder 4. Angriff doppelt
@@ -214,7 +225,8 @@ export class Hero {
           if (pierce) this.scene.firePiercingSpear(this, this.target, this.def.pierceExtra, dmg);
           else if (this.ranged) this.scene.fireHeroProjectile(this, this.target, dmg, onHit);
           else {
-            this.target.takeDamage(dmg, 'physical');
+            this.scene.hitFx(this.target.x, this.target.drawY - 12, 'blunt', crit ? 1.6 : 1);
+            this.target.takeDamage(dmg, 'physical', 'hero');
             onHit(this.target);
           }
           this.attackCooldown = this.attackDelay;
@@ -341,6 +353,7 @@ export class Hero {
     let dmg = amount * (1 - this.armor);
     if (this.shieldTimer > 0) dmg *= 0.3;
     this.health -= dmg;
+    if (!this.clinch) this.kickX = this.body.flipX ? 2 : -2; // kleiner Ruck nach hinten (als Wand wankt er nicht)
     // Legendärer Gürtel: einmal pro Welle einen tödlichen Treffer überleben
     if (this.health <= 0 && this.hasLegendary('belt') && !this.beltUsed) {
       this.beltUsed = true;
@@ -368,8 +381,38 @@ export class Hero {
     this.releaseTarget();
     this.forcedTarget = null;
     this.moveTarget = null;
-    this.setVisible(false);
+    this.playDeath();
     this.scene.announce(`${this.def.name} ist gefallen und kommt in ${Math.ceil(this.respawnTimer / 1000)} s zurück`);
+  }
+
+  // Niederlage: sinkt auf die Knie, kippt zur Seite und verblasst (Ring und Balken verschwinden sofort)
+  playDeath() {
+    const scene = this.scene;
+    const body = this.body;
+    const back = body.flipX ? 1 : -1;
+    for (const part of [this.ring, this.nameText, this.barBack, this.bar]) part.setVisible(false);
+    scene.tweens.killTweensOf(body);
+    body.setScale(1);
+    body.setTint(0xff6a5a);
+    this.fallTween = scene.tweens.chain({
+      targets: body,
+      tweens: [
+        { scaleY: 0.85, y: body.y + 3, duration: 220, ease: 'Quad.easeOut' }, // in die Knie
+        { angle: back * 80, x: body.x + back * 6, y: body.y + 8, duration: 320, ease: 'Quad.easeIn' }, // kippt um
+        {
+          alpha: 0,
+          delay: 600,
+          duration: 500,
+          onComplete: () => {
+            body.setVisible(false);
+            this.shadow.setVisible(false);
+          },
+        },
+      ],
+    });
+    scene.time.delayedCall(540, () => {
+      if (this.dead) scene.dustPuff(this.x + back * 10, this.y + 8);
+    });
   }
 
   revive() {
@@ -377,6 +420,12 @@ export class Hero {
     this.health = this.maxHealth;
     this.x = this.respawnPoint.x;
     this.y = this.respawnPoint.y;
+    if (this.fallTween) this.fallTween.stop();
+    this.fallTween = null;
+    this.scene.tweens.killTweensOf(this.body);
+    this.body.setAngle(0).setAlpha(1).setScale(1).clearTint();
+    this.lastX = this.x;
+    this.lastY = this.y;
     this.setVisible(true);
     this.draw();
   }
@@ -447,7 +496,7 @@ export class Hero {
     switch (ab.id) {
       case 'club': {
         const hit = near(ground, this.x, this.y, ab.radius);
-        for (const e of hit) e.takeDamage(dmg, 'physical');
+        for (const e of hit) e.takeDamage(dmg, 'physical', 'hero');
         used = hit.length > 0;
         if (used) scene.clubSpin(this, ab.radius);
         break;
@@ -455,7 +504,7 @@ export class Hero {
       case 'stomp': {
         const hit = near(ground, this.x, this.y, ab.radius);
         for (const e of hit) {
-          e.takeDamage(dmg, 'physical');
+          e.takeDamage(dmg, 'physical', 'hero');
           e.stun(dur);
         }
         used = hit.length > 0;
@@ -531,7 +580,7 @@ export class Hero {
         this.leap(p.x, p.y, () => {
           const hit = near(ground, this.x, this.y, ab.radius);
           for (const e of hit) {
-            e.takeDamage(dmg, 'physical');
+            e.takeDamage(dmg, 'physical', 'hero');
             e.stun(ab.duration);
           }
           scene.kempaLand(this.x, this.y, ab.radius);
@@ -546,6 +595,7 @@ export class Hero {
       return false;
     }
     this.abilityCooldowns[index] = this.cooldownOf(index);
+    if (!this.leaping) this.anim.strike(260); // Fähigkeit: kräftige Zuschlag-Pose
     // Legendäres Eulenamulett: jede 5. Fähigkeit ist sofort wieder bereit
     this.abilitiesUsed += 1;
     if (this.hasLegendary('amulet') && this.abilitiesUsed % 5 === 0) {
@@ -562,6 +612,7 @@ export class Hero {
     this.forcedTarget = null;
     this.moveTarget = null;
     this.leaping = true;
+    this.anim.strike(150); // im Sprung (und kurz danach): Wurfarm nach vorne
     const pos = { x: this.x, y: this.y, s: 1 };
     let ghostTimer = 0;
     this.scene.tweens.add({
@@ -593,24 +644,35 @@ export class Hero {
 
   // ---------- Aussehen ----------
 
-  // Ausholen beim Angriff (kurz nach vorne kippen)
+  // Zuschlagen: Zuschlag-Bild und ein Ruck nach vorne
   swing(targetX) {
-    this.body.setFlipX(targetX < this.x);
-    this.scene.tweens.add({ targets: this.body, angle: targetX < this.x ? -14 : 14, duration: 90, yoyo: true });
+    const left = targetX < this.x;
+    this.body.setFlipX(left);
+    this.anim.strike(170);
+    this.kickX = left ? -4 : 4;
   }
 
   draw() {
-    // Blickrichtung und Wippen beim Laufen
+    // Blickrichtung, Schritte und Wippen beim Laufen
     const dx = this.x - this.lastX;
+    const dy = this.y - this.lastY;
     if (dx > 0.05) this.body.setFlipX(false);
     else if (dx < -0.05) this.body.setFlipX(true);
     else if (this.target && this.target.targetable) this.body.setFlipX(this.target.x < this.x);
-    const moving = Math.abs(dx) > 0.05;
+    const step = Math.hypot(dx, dy);
+    const moving = step > 0.05 && !this.leaping;
+    if (moving) this.walkDist += step;
     this.lastX = this.x;
+    this.lastY = this.y;
     const now = this.scene.time.now;
-    const bob = moving ? -Math.abs(Math.sin(now * 0.018)) * 3 : Math.sin(now * 0.003) * 0.8;
+    const bob = moving
+      ? -Math.abs(Math.sin((this.walkDist * Math.PI * 2) / STRIDE)) * 1.5
+      : Math.sin(now * 0.003) * 0.8;
+    this.anim.show({ moving, phase: this.walkDist / STRIDE, windup: this.windingUp });
+    this.kickX *= 0.8;
+    if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
 
-    this.body.setPosition(this.x, this.y - 8 + bob);
+    this.body.setPosition(this.x + this.kickX, this.y - 8 + bob);
     this.shadow.setPosition(this.x, this.y + 10);
     this.ring.setPosition(this.x, this.y + 10);
     this.nameText.setPosition(this.x, this.y + 26);

@@ -1,8 +1,12 @@
+import { Animator } from './Animator.js';
+
 // Ein Hoplit aus der Kaserne. Er steht am Sammelplatz, läuft zu Gegnern in der Nähe,
 // hält sie auf und kämpft mit ihnen. Fällt er, kommt nach einer Weile ein neuer.
 
 const SPEED = 110; // Bildpunkte pro Sekunde
 const REACH = 24; // so nah muss er am Gegner sein, um zuzuschlagen
+const WINDUP = 180; // so lange vor dem Stoss holt er aus (Millisekunden)
+const STRIDE = 24; // so viele Bildpunkte dauert ein ganzer Schritt
 
 // Aufstellung am Sammelplatz (drei Plätze im Dreieck)
 const POSTS = [
@@ -32,6 +36,11 @@ export class Soldier {
     this.shadow = scene.add.ellipse(this.x, this.y + 9, 16, 6, 0x000000, 0.25).setDepth(12);
     this.body = scene.add.image(this.x, this.y, barracks.soldierColor ? 'unit-ares' : 'unit-hoplite').setDepth(13);
     this.lastX = this.x;
+    this.lastY = this.y;
+    this.anim = new Animator(this.body, this.body.texture.key);
+    this.walkDist = 0;
+    this.windingUp = false;
+    this.kickX = 0;
     this.barBack = scene.add.rectangle(this.x - 11, this.y - 16, 22, 4, 0x000000).setOrigin(0, 0.5).setDepth(14);
     this.bar = scene.add.rectangle(this.x - 11, this.y - 16, 22, 4, 0x6fd16f).setOrigin(0, 0.5).setDepth(15);
   }
@@ -47,6 +56,8 @@ export class Soldier {
   }
 
   update(delta, enemies) {
+    this.anim.tick(delta);
+    this.windingUp = false;
     if (this.shieldTimer > 0) {
       this.shieldTimer -= delta;
       if (this.shieldTimer <= 0) this.body.clearTint();
@@ -72,12 +83,16 @@ export class Soldier {
         this.moveTowards(this.target.x, this.target.y, delta, REACH);
       } else {
         this.cooldown -= delta;
+        this.windingUp = this.cooldown <= WINDUP;
         if (this.cooldown <= 0) {
+          // Stoss mit dem Speer: Zuschlag-Bild, Ruck nach vorne, Funken
+          const left = this.target.x < this.x;
+          this.body.setFlipX(left);
+          this.anim.strike(160);
+          this.kickX = left ? -3 : 3;
+          this.scene.hitFx(this.target.x, this.target.drawY - 12, 'blade', 0.7);
           this.target.takeDamage(this.stats.damage, 'physical');
           this.cooldown = this.stats.attackDelay;
-          // Stoss mit dem Speer
-          this.body.setFlipX(this.target.x < this.x);
-          this.scene.tweens.add({ targets: this.body, angle: this.target.x < this.x ? -15 : 15, duration: 80, yoyo: true });
         }
       }
     } else {
@@ -105,6 +120,7 @@ export class Soldier {
   takeDamage(amount) {
     if (this.dead) return;
     this.health -= this.shieldTimer > 0 ? amount * 0.3 : amount;
+    this.kickX = this.body.flipX ? 2 : -2; // kleiner Ruck nach hinten
     if (this.health <= 0) this.die();
     else this.draw();
   }
@@ -114,7 +130,27 @@ export class Soldier {
     this.respawnTimer = this.stats.respawn;
     if (this.target && this.target.blocker === this) this.target.blocker = null;
     this.target = null;
-    this.setVisible(false);
+    // kippt nach hinten um und verblasst
+    this.barBack.setVisible(false);
+    this.bar.setVisible(false);
+    const body = this.body;
+    const back = body.flipX ? 1 : -1;
+    this.scene.tweens.killTweensOf(body);
+    this.fallTween = this.scene.tweens.chain({
+      targets: body,
+      tweens: [
+        { angle: back * 90, x: body.x + back * 6, y: body.y + 6, duration: 280, ease: 'Quad.easeIn' },
+        {
+          alpha: 0,
+          delay: 400,
+          duration: 350,
+          onComplete: () => {
+            body.setVisible(false);
+            this.shadow.setVisible(false);
+          },
+        },
+      ],
+    });
   }
 
   revive() {
@@ -122,7 +158,13 @@ export class Soldier {
     this.health = this.maxHealth;
     this.x = this.barracks.x;
     this.y = this.barracks.y;
+    this.lastX = this.x;
+    this.lastY = this.y;
     this.cooldown = 0;
+    if (this.fallTween) this.fallTween.stop();
+    this.fallTween = null;
+    this.scene.tweens.killTweensOf(this.body);
+    this.body.setAngle(0).setAlpha(1);
     this.setVisible(true);
     this.draw();
   }
@@ -138,10 +180,16 @@ export class Soldier {
     const dx = this.x - this.lastX;
     if (dx > 0.05) this.body.setFlipX(false);
     else if (dx < -0.05) this.body.setFlipX(true);
-    const moving = Math.abs(dx) > 0.05;
+    const step = Math.hypot(dx, this.y - this.lastY);
+    const moving = step > 0.05;
+    if (moving) this.walkDist += step;
     this.lastX = this.x;
-    const bob = moving ? -Math.abs(Math.sin(this.scene.time.now * 0.02)) * 2 : 0;
-    this.body.setPosition(this.x, this.y - 4 + bob);
+    this.lastY = this.y;
+    const bob = moving ? -Math.abs(Math.sin((this.walkDist * Math.PI * 2) / STRIDE)) * 1 : 0;
+    this.anim.show({ moving, phase: this.walkDist / STRIDE, windup: this.windingUp });
+    this.kickX *= 0.8;
+    if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
+    this.body.setPosition(this.x + this.kickX, this.y - 4 + bob);
     this.shadow.setPosition(this.x, this.y + 10);
     this.barBack.setPosition(this.x - 11, this.y - 22);
     this.bar.setPosition(this.x - 11, this.y - 22);
@@ -157,6 +205,8 @@ export class Soldier {
 
   destroy() {
     if (this.target && this.target.blocker === this) this.target.blocker = null;
+    if (this.fallTween) this.fallTween.stop();
+    this.scene.tweens.killTweensOf(this.body);
     this.shadow.destroy();
     this.body.destroy();
     this.barBack.destroy();

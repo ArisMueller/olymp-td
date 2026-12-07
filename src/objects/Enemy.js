@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { Animator } from './Animator.js';
+import { particles } from '../art/effects.js';
 
 // Ein Gegner läuft den Weg entlang, bis er besiegt wird oder das Stadttor erreicht.
 // Er ist eine Pixel-Figur (art/units.js) mit Lebensbalken.
@@ -6,6 +8,8 @@ import Phaser from 'phaser';
 
 const FLY_HEIGHT = 22; // so hoch über dem Weg fliegen fliegende Gegner
 const REVIVE_TIME = 1500; // so lange liegt ein Skelett am Boden, bevor es aufsteht
+const WINDUP = 180; // so lange vor dem Schlag holt er aus (Millisekunden)
+const HIT_STOP = 25; // ab so viel Schaden vom Helden friert er kurz ein (Wucht)
 
 export class Enemy {
   // healthFactor: spätere Wellen schicken zähere Gegner (z. B. 1.3 = 30 % mehr Leben)
@@ -76,6 +80,12 @@ export class Enemy {
     this.flashTimer = 0; // kurz weiss aufblitzen, wenn er getroffen wird
     this.walkPhase = Math.random() * Math.PI * 2;
     this.lastX = this.x;
+    this.anim = new Animator(this.body, this.texKey); // wechselt die Bilder (laufen, ausholen, zuschlagen)
+    this.animClock = Math.random() * 1000; // für den Flügelschlag
+    this.moving = false;
+    this.windingUp = false;
+    this.kickX = 0; // Rückstoss bei Treffern (nur fürs Aussehen)
+    this.hitStop = 0; // friert nach einem harten Treffer kurz ein
 
     const barW = size + 6;
     this.barBack = scene.add.rectangle(0, 0, barW, 5, 0x000000).setOrigin(0, 0.5).setDepth(depth + 1);
@@ -106,6 +116,10 @@ export class Enemy {
 
   update(delta) {
     if (this.dead || this.reachedEnd) return;
+    this.anim.tick(delta);
+    this.animClock += delta;
+    this.moving = false;
+    this.windingUp = false;
 
     // Götter-Zustände laufen ab
     if (this.slowTimer > 0) this.slowTimer -= delta;
@@ -113,7 +127,7 @@ export class Enemy {
     if (this.flashTimer > 0) this.flashTimer -= delta;
     if (this.cowTimer > 0) {
       this.cowTimer -= delta;
-      if (this.cowTimer <= 0) this.body.setTexture(this.texKey);
+      if (this.cowTimer <= 0) this.anim.setKey(this.texKey);
     }
     if (this.burnTimer > 0) {
       this.burnTimer -= delta;
@@ -125,11 +139,24 @@ export class Enemy {
     if (this.downed) {
       this.downTimer -= delta;
       if (this.downTimer <= 0) {
+        // Die Knochen setzen sich wieder zusammen
         this.downed = false;
         this.health = this.maxHealth / 2;
-        this.body.setAlpha(1).setAngle(0);
+        this.body.setScale(1.15, 0.6);
+        this.scene.tweens.add({ targets: this.body, scaleX: 1, scaleY: 1, duration: 220, ease: 'Back.easeOut' });
+        particles(this.scene, this.x, this.y, {
+          texture: 'fx-smoke', count: 6, speed: [20, 50], angle: [180, 360], life: 400,
+          tint: [0xd9c08a, 0xb8ae98], alpha: [0.7, 0], depth: 7,
+        });
         this.draw();
       }
+      return;
+    }
+
+    // Nach einem harten Treffer friert er einen Augenblick ein
+    if (this.hitStop > 0) {
+      this.hitStop -= delta;
+      this.draw();
       return;
     }
 
@@ -144,11 +171,13 @@ export class Enemy {
     if (this.confuseTimer > 0) {
       this.confuseTimer -= delta;
       this.attackCooldown -= delta;
+      this.windingUp = this.attackCooldown <= WINDUP;
       if (this.attackCooldown <= 0) {
         const victim = this.scene.enemies.find(
           (e) => e !== this && e.targetable && !e.flying && Math.hypot(e.x - this.x, e.y - this.y) <= 70
         );
         if (victim) {
+          this.lunge(victim.x);
           victim.takeDamage(Math.max(this.stats.damage * 2, 8), 'physical');
           this.attackCooldown = this.stats.attackDelay;
         }
@@ -161,6 +190,7 @@ export class Enemy {
     if (this.fearTimer > 0) {
       this.fearTimer -= delta;
       this.walkBack(delta);
+      this.moving = true;
       this.draw();
       return;
     }
@@ -172,9 +202,13 @@ export class Enemy {
       const dist = Math.hypot(this.blocker.x - this.x, this.blocker.y - this.y);
       if (dist <= 34 && this.cowTimer <= 0) {
         this.attackCooldown -= delta;
+        this.windingUp = this.attackCooldown <= WINDUP;
         if (this.attackCooldown <= 0) {
           const foe = this.blocker;
           this.lunge(foe.x);
+          // Funken am Schild oder an der Rüstung (Bosse und Satyrn schlagen dumpf zu)
+          const blunt = this.stats.boss || this.stats.sprite === 'satyr';
+          this.scene.hitFx((this.x + foe.x) / 2, foe.y - 14, blunt ? 'blunt' : 'blade', 0.6);
           foe.takeDamage(this.stats.damage); // danach kann blocker leer sein (falls er fällt)
           this.attackCooldown = this.stats.attackDelay;
         }
@@ -187,6 +221,7 @@ export class Enemy {
     if (this.stats.ranged && this.cowTimer <= 0) this.updateRanged(delta);
 
     this.walk(delta);
+    this.moving = true;
     this.draw();
   }
 
@@ -284,7 +319,7 @@ export class Enemy {
     if (!this.targetable) return;
     this.cowTimer = Math.max(this.cowTimer, ms);
     this.confuseTimer = 0;
-    this.body.setTexture('enemy-cow');
+    this.anim.setKey('enemy-cow');
     this.draw();
   }
 
@@ -303,6 +338,7 @@ export class Enemy {
       }
     }
     if (!closest) return;
+    this.anim.strike(220); // Wurf-Bild: der Arm zeigt nach vorne
     this.scene.fireEnemySpear(this, closest, damage);
     this.rangedCooldown = delay;
   }
@@ -322,12 +358,23 @@ export class Enemy {
   }
 
   // type: 'physical' (Pfeile, Hopliten) oder 'magic' (Tempel)
-  takeDamage(amount, type = 'physical') {
+  // src: 'hero', wenn der Held trifft (dann erscheint die Schadenszahl)
+  takeDamage(amount, type = 'physical', src = null) {
     if (!this.targetable) return;
     const blocked = type === 'magic' ? this.stats.magicResist || 0 : this.stats.armor || 0;
     const cursed = this.curseTimer > 0 ? this.curseFactor : 1;
-    this.health -= amount * (1 - blocked) * cursed;
-    if (amount >= 3) this.flashTimer = 70; // nicht bei jedem kleinen Brand-Schaden blinken
+    const dealt = amount * (1 - blocked) * cursed;
+    this.health -= dealt;
+    if (amount >= 3) {
+      this.flashTimer = 70; // nicht bei jedem kleinen Brand-Schaden blinken
+      // Rückstoss nach hinten (weg von der Blickrichtung), stärker bei mehr Schaden; Bosse wanken nur
+      const push = Math.min(this.stats.boss ? 2 : 6, 1 + dealt / 8);
+      this.kickX = (this.body.flipX ? 1 : -1) * push;
+    }
+    if (src === 'hero') {
+      this.scene.damageNumber(this.x, this.body.y - this.body.displayHeight / 2, dealt);
+      if (dealt >= HIT_STOP && !this.stats.boss) this.hitStop = 70;
+    }
 
     if (this.health > 0) {
       this.draw();
@@ -341,7 +388,9 @@ export class Enemy {
       this.downTimer = REVIVE_TIME;
       this.health = 0;
       if (this.blocker) this.blocker = null;
-      this.body.setAlpha(0.5).setAngle(90); // liegt am Boden
+      // zerfällt in einen Knochenhaufen
+      this.body.setTexture('enemy-skeleton-bones');
+      this.boneBurst();
       this.draw();
       this.scene.floatText(this.x, this.drawY - 24, 'steht wieder auf …', '#e0d8c0');
       return;
@@ -360,17 +409,29 @@ export class Enemy {
     else if (dx < -0.05) this.body.setFlipX(true);
     this.lastX = this.x;
 
-    // Einfache Bewegung: Läufer wippen beim Gehen, Flieger schweben und schlagen mit den Flügeln
-    let bob = 0;
-    if (this.flying) {
-      bob = Math.sin(now * 0.005 + this.walkPhase) * 3;
-      this.body.setScale(1, 1 + Math.sin(now * 0.02 + this.walkPhase) * 0.12);
-    } else if (!this.downed) {
-      bob = -Math.abs(Math.sin(this.traveled * 0.11 + this.walkPhase)) * 2;
+    // Bild wählen: Schritte beim Laufen (Flieger: Flügelschlag), Ausholen, Zuschlagen
+    if (!this.downed) {
+      const stride = this.stats.boss ? 60 : 26; // so viele Bildpunkte dauert ein ganzer Schritt
+      this.anim.show({
+        moving: this.flying || this.moving,
+        phase: this.flying ? this.animClock / 420 + this.walkPhase : this.traveled / stride + this.walkPhase,
+        windup: this.windingUp,
+      });
     }
+
+    // Läufer wippen leicht bei jedem Schritt, Flieger schweben auf und ab
+    let bob = 0;
+    if (this.flying) bob = Math.sin(now * 0.005 + this.walkPhase) * 3;
+    else if (this.moving) bob = -Math.abs(Math.sin(this.traveled * ((Math.PI * 2) / (this.stats.boss ? 60 : 26)))) * 1;
+
+    // Rückstoss klingt ab; beim Einfrieren nach hartem Treffer zittert er
+    this.kickX *= 0.8;
+    if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
+    const shake = this.hitStop > 0 ? (Math.random() < 0.5 ? -1.5 : 1.5) : 0;
+
     // Die Füsse stehen ungefähr auf dem Wegpunkt
-    const lift = this.downed ? 0 : this.body.displayHeight * 0.5 - size * 0.4;
-    this.body.setPosition(this.x, y - lift + bob);
+    const lift = this.body.displayHeight * 0.5 - size * 0.4;
+    this.body.setPosition(this.x + this.kickX + shake, y - lift + bob);
     this.shadow.setPosition(this.x, this.y + size * 0.4);
 
     // Farbe: weiss beim Treffer, sonst je nach Zustand leicht eingefärbt
@@ -415,27 +476,103 @@ export class Enemy {
     }
   }
 
-  // Kurzer Ruck nach vorne beim Zuschlagen
+  // Zuschlagen: Zuschlag-Bild und ein kleiner Ruck nach vorne
   lunge(targetX) {
-    this.body.setFlipX(targetX < this.x);
-    this.scene.tweens.add({ targets: this.body, angle: targetX < this.x ? -12 : 12, duration: 80, yoyo: true });
+    const left = targetX < this.x;
+    this.body.setFlipX(left);
+    this.anim.strike(160);
+    this.kickX = left ? -3 : 3;
+  }
+
+  // Knochen fliegen herum (Skelett zerfällt)
+  boneBurst() {
+    particles(this.scene, this.x, this.y - 12, {
+      texture: 'fx-pebble',
+      count: 9,
+      speed: [50, 120],
+      angle: [200, 340],
+      gravity: 320,
+      life: 520,
+      tint: [0xebe3cc, 0xa89e88],
+      scale: [1.3, 0.9],
+      rotate: [0, 360],
+    });
+  }
+
+  // Wie er fällt, wenn er besiegt ist (je nach Gegner verschieden)
+  playDeath() {
+    const scene = this.scene;
+    const body = this.body;
+    const fadeOut = (delay, duration = 300) =>
+      scene.tweens.add({ targets: body, alpha: 0, delay, duration, onComplete: () => body.destroy() });
+    const dust = (x, y, count = 8) =>
+      particles(scene, x, y, {
+        texture: 'fx-smoke', count, speed: [20, 70], angle: [160, 380], life: 500,
+        tint: [0xd9c08a, 0xb8ae98], scale: [1, 1.8], alpha: [0.7, 0], depth: 7,
+      });
+
+    // kurz weiss aufblitzen
+    body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    scene.time.delayedCall(80, () => body.active && body.clearTint());
+    const back = body.flipX ? 1 : -1; // nach hinten = weg von der Blickrichtung
+    const kind = this.cowTimer > 0 ? 'cow' : this.stats.sprite;
+
+    if (kind === 'skeleton') {
+      // zerfällt in einen Knochenhaufen
+      body.setTexture('enemy-skeleton-bones');
+      this.boneBurst();
+      fadeOut(700, 400);
+    } else if (this.flying) {
+      // Absturz: trudelt zu Boden, Federn fliegen
+      particles(scene, body.x, body.y, {
+        texture: 'fx-feather', count: 8, speed: [30, 90], gravity: 80, life: 900,
+        tint: [0x8e44ad, 0x6a2c8a], rotate: [0, 360], scale: [1.4, 1],
+      });
+      scene.tweens.add({
+        targets: body,
+        y: this.y - 6,
+        x: body.x + back * 10,
+        angle: back * 200,
+        duration: 380,
+        ease: 'Quad.easeIn',
+        onComplete: () => {
+          dust(this.x + back * 10, this.y);
+          fadeOut(250, 250);
+        },
+      });
+    } else if (kind === 'crab') {
+      // Der Riesenkrebs kippt auf den Rücken und zappelt mit den Beinen
+      body.setFlipY(true);
+      scene.cameras.main.shake(250, 0.006);
+      dust(this.x - 25, this.y, 10);
+      dust(this.x + 25, this.y, 10);
+      scene.tweens.add({ targets: body, angle: 5, duration: 90, yoyo: true, repeat: 6 });
+      fadeOut(1500, 600);
+    } else if (kind === 'cow') {
+      // Puff! Weg ist die Kuh
+      dust(this.x, this.y - 8, 12);
+      scene.tweens.add({ targets: body, alpha: 0, scale: 0.4, duration: 250, onComplete: () => body.destroy() });
+    } else {
+      // Wird zurückgeworfen und kippt nach hinten um, bleibt kurz liegen
+      scene.tweens.add({
+        targets: body,
+        x: body.x + back * 8,
+        y: body.y + 6,
+        angle: back * 90,
+        duration: 260,
+        ease: 'Quad.easeIn',
+        onComplete: () => {
+          dust(body.x, this.y + 4, 6);
+          fadeOut(350, 300);
+        },
+      });
+    }
   }
 
   destroy() {
-    // Besiegt: kippt um und verblasst. Am Tor angekommen: verschwindet einfach.
-    if (this.dead) {
-      const body = this.body;
-      this.scene.tweens.add({
-        targets: body,
-        alpha: 0,
-        angle: body.flipX ? -90 : 90,
-        y: body.y + 6,
-        duration: 260,
-        onComplete: () => body.destroy(),
-      });
-    } else {
-      this.body.destroy();
-    }
+    // Besiegt: eigene Niederlage je nach Gegner. Am Tor angekommen: verschwindet einfach.
+    if (this.dead) this.playDeath();
+    else this.body.destroy();
     this.barBack.destroy();
     this.bar.destroy();
     if (this.shadow) this.shadow.destroy();

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createUnitTextures } from '../art/units.js';
+import { createUnitTextures, FRAME_NAMES } from '../art/units.js';
 import { createBuildingTextures } from '../art/buildings.js';
 import { createEffectTextures } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey } from '../art/items.js';
@@ -35,6 +35,32 @@ export class GalleryScene extends Phaser.Scene {
         this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
         const big = ['fx-zone-wrath', 'fx-bolt-0', 'fx-scorch', 'fx-crack', 'fx-target', 'fx-bubble', 'fx-swoosh'].includes(key);
         this.add.image(520 + (i % 6) * 125, 90 + Math.floor(i / 6) * 220, key).setScale(big ? 1 : 2.5);
+      });
+      return;
+    }
+    // ?gallery=frames: jede Figur in allen Posen (stehen, Schritt 1, Schritt 2, ausholen, zuschlagen)
+    if (mode === 'frames') {
+      const keys = ['hero-herkules', 'hero-athene', 'hero-yannick', 'unit-hoplite', 'unit-ares', 'enemy-soldier',
+        'enemy-satyr', 'enemy-skeleton', 'enemy-hoplite', 'enemy-centaur', 'enemy-harpy', 'enemy-cow'];
+      keys.forEach((key, i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        FRAME_NAMES.forEach((name, f) => {
+          const k = name ? `${key}-${name}` : key;
+          if (!this.textures.exists(k)) return;
+          this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
+          this.add.image(70 + col * 640 + f * 120, 62 + row * 118, k).setScale(2.5);
+        });
+      });
+      this.add.image(70 + 5 * 120, 62 + 4 * 118, 'enemy-skeleton-bones').setScale(2.5);
+      return;
+    }
+    // ?gallery=crab: der Riesenkrebs in allen Posen
+    if (mode === 'crab') {
+      FRAME_NAMES.forEach((name, f) => {
+        const k = name ? `enemy-crab-${name}` : 'enemy-crab';
+        this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.add.image(130 + f * 250, 360, k).setScale(2.8);
       });
       return;
     }

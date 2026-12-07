@@ -1328,7 +1328,7 @@ export class GameScene extends Phaser.Scene {
 
   // Athenes Speerwurf (Auto-Angriff)
   fireHeroProjectile(hero, target, damage, onHit) {
-    const look = { shape: 'arrow', key: 'fx-hero-spear', speed: 600 };
+    const look = { shape: 'arrow', key: 'fx-hero-spear', speed: 600, src: 'hero' };
     this.projectiles.push(new Projectile(this, hero.x, hero.y - 12, target, damage, look, 'physical', onHit));
   }
 
@@ -1377,7 +1377,7 @@ export class GameScene extends Phaser.Scene {
         mark.destroy();
         shadow.destroy();
         for (const e of this.enemies) {
-          if (e.targetable && !e.flying && Math.hypot(e.x - x, e.y - y) <= radius) e.takeDamage(damage, 'physical');
+          if (e.targetable && !e.flying && Math.hypot(e.x - x, e.y - y) <= radius) e.takeDamage(damage, 'physical', 'hero');
         }
         this.impact(x, y, radius, 0x9e9e9e);
       },
@@ -1429,7 +1429,7 @@ export class GameScene extends Phaser.Scene {
             if (!hits) return;
             for (const e of this.enemies) {
               if (e.targetable && Math.hypot(e.x - x, e.drawY - y) <= radius + e.stats.size / 2) {
-                e.takeDamage(damage, 'physical');
+                e.takeDamage(damage, 'physical', 'hero');
               }
             }
             this.burst(x, y, radius * 0.6, 0xdfe6ee);
@@ -1464,7 +1464,7 @@ export class GameScene extends Phaser.Scene {
       const ey = e.drawY;
       const t = Math.max(0, Math.min(1, ((e.x - x1) * dx + (ey - y1) * dy) / len2));
       const d = Math.hypot(x1 + dx * t - e.x, y1 + dy * t - ey);
-      if (d <= width / 2 + e.stats.size / 2) e.takeDamage(damage, type);
+      if (d <= width / 2 + e.stats.size / 2) e.takeDamage(damage, type, 'hero');
     }
     // Der Speer fliegt sichtbar die Linie entlang und hinterlässt eine Lichtspur
     const magic = type === 'magic';
@@ -1611,6 +1611,47 @@ export class GameScene extends Phaser.Scene {
       alpha: [0.8, 0],
       depth: 7,
     });
+  }
+
+  // Treffer-Funken je nach Waffe: 'blade' (Speer, Schwert: helle Funken),
+  // 'blunt' (Keule, Ball: Sterne und Staub). size: kleiner oder grösser
+  hitFx(x, y, kind = 'blade', size = 1) {
+    if (kind === 'blunt') {
+      particles(this, x, y, {
+        texture: 'fx-star', count: Math.round(4 * size) + 1, speed: [40, 100], life: 380,
+        tint: [0xfff3c0, 0xe9c25a], scale: [1.1 * size, 0.2], rotate: [0, 360],
+      });
+      particles(this, x, y + 4, {
+        texture: 'fx-smoke', count: Math.round(3 * size), speed: [15, 45], life: 380,
+        tint: [0xd9c08a, 0xb8ae98], scale: [0.7, 1.4], alpha: [0.6, 0],
+      });
+    } else {
+      particles(this, x, y, {
+        count: Math.round(7 * size) + 1, speed: [70, 170], life: 220,
+        tint: [0xffffff, 0xfff3c0, 0xffd27a], scale: [1.1 * size, 0.1],
+      });
+    }
+  }
+
+  // Schadenszahl über einem Gegner (nur bei Treffern des Helden): springt auf, schwebt hoch, verblasst
+  damageNumber(x, y, amount) {
+    const n = Math.round(amount);
+    if (n < 1) return;
+    const big = n >= 40;
+    const t = this.add
+      .text(x + (Math.random() * 14 - 7), y - 4, String(n), {
+        fontFamily: FONT,
+        fontSize: big ? '20px' : '15px',
+        fontStyle: 'bold',
+        color: big ? '#ffb347' : '#fff3c0',
+        stroke: '#000000',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(44)
+      .setScale(1.6);
+    this.tweens.add({ targets: t, scale: 1, duration: 140, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, delay: 250, duration: 500, onComplete: () => t.destroy() });
   }
 
   // ---------- Spielablauf (läuft viele Male pro Sekunde) ----------
@@ -1823,8 +1864,9 @@ export class GameScene extends Phaser.Scene {
     const skillOrder = [2, 0, 1];
     let buildWait = 0;
 
-    this.speed = 4;
-    this.tweens.timeScale = 4;
+    // ?tempo=1: in normaler Geschwindigkeit zuschauen (z. B. um Animationen anzusehen)
+    this.speed = Number(new URLSearchParams(window.location.search).get('tempo')) || 4;
+    this.tweens.timeScale = this.speed;
     // ?autotest&gold=3000: viel Startgold, um Items bis legendär zu prüfen
     const extraGold = Number(new URLSearchParams(window.location.search).get('gold'));
     if (extraGold) this.gold = extraGold;

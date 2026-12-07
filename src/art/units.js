@@ -3,11 +3,62 @@ import { makeTexture, OUTLINE, lighten, darken } from './pixel.js';
 // Alle Figuren als feine Pixel-Kunst (1 Kunst-Pixel = 1 Bildschirm-Pixel).
 // Sie werden aus schattierten Formen zusammengesetzt: Licht kommt von links oben.
 // Alle Figuren schauen nach rechts (nach links werden sie im Spiel gespiegelt).
+//
+// Jede Figur gibt es in mehreren Bildern (Posen), die das Spiel abwechselnd zeigt:
+//   (ohne Zusatz) stehen, -w1 / -w2 zwei Schritte beim Laufen,
+//   -a1 ausholen, -a2 zuschlagen. Dazu ein paar Bilder für Niederlagen.
 
 const FINE = { px: 1, outline: OUTLINE };
 const INK = '#1c130d';
 
+// Menschen-Figuren sind 28 breit gezeichnet. Das Bild ist breiter (Platz für Waffen beim Zuschlagen),
+// die Figur steht in der Mitte.
+const FW = 40;
+const FX = 6;
+
+// Die Posen: step = welcher Schritt beim Laufen, act = was der Waffenarm tut
+const IDLE = { step: 0, act: 'idle' };
+const POSES = {
+  '': IDLE,
+  w1: { step: 1, act: 'idle' },
+  w2: { step: -1, act: 'idle' },
+  a1: { step: 0, act: 'windup' },
+  a2: { step: 0, act: 'strike' },
+};
+
+// Wo die vordere Hand beim Ausholen und Zuschlagen ist, je nach Waffe
+const HANDS = {
+  spear: { windup: { x: 13, y: 19 }, strike: { x: 24, y: 18 } }, // Speer: zurückziehen, zustossen
+  club: { windup: { x: 14, y: 8 }, strike: { x: 24, y: 21 } }, // Keule: hoch über die Schulter, nach vorne unten
+  throw: { windup: { x: 11, y: 9 }, strike: { x: 25, y: 13 } }, // Wurf: hinter den Kopf, nach vorne
+};
+
 // ---------- Hilfen ----------
+
+// Pinsel, der alles um dx/dy verschoben zeichnet
+function shift(p, dx, dy = 0) {
+  return {
+    ...p,
+    px: (x, y, c) => p.px(x + dx, y + dy, c),
+    rect: (x, y, w, h, c) => p.rect(x + dx, y + dy, w, h, c),
+    ellipse: (cx, cy, rx, ry, c) => p.ellipse(cx + dx, cy + dy, rx, ry, c),
+    line: (x0, y0, x1, y1, c) => p.line(x0 + dx, y0 + dy, x1 + dx, y1 + dy, c),
+  };
+}
+
+// Beim Ausholen lehnt sich die Figur ein wenig zurück, beim Zuschlagen nach vorne
+function lean(p, pose) {
+  if (pose.act === 'windup') return shift(p, -1, 0);
+  if (pose.act === 'strike') return shift(p, 1, 0);
+  return p;
+}
+
+// Wie weit die beiden Füsse beim Schritt verschoben sind (und welcher Fuss angehoben ist)
+function stepDx(pose) {
+  if (pose.step === 1) return { d1: -3, d2: 3, l1: 1, l2: 0 };
+  if (pose.step === -1) return { d1: 3, d2: -3, l1: 0, l2: 1 };
+  return { d1: 0, d2: 0, l1: 0, l2: 0 };
+}
 
 // Schattierte Ellipse: dunkler Rand unten rechts, Glanz oben links
 function blob(p, cx, cy, rx, ry, c, shine = 0.25) {
@@ -31,6 +82,48 @@ function spear(p, x = 22, wood = '#7a5230', steel = '#cfd4dc') {
   p.rect(x - 1, 2, 4, 2, steel);
   p.rect(x, 0, 2, 2, lighten(steel, 0.4));
   p.rect(x, 4, 2, 1, darken(steel, 0.3));
+}
+
+// Speer schräg oder waagrecht, Spitze bei x1/y1 (zeigt nach rechts)
+function pole(p, x0, y0, x1, y1, wood, steel) {
+  p.line(x0, y0, x1, y1, wood);
+  p.line(x0, y0 + 1, x1, y1 + 1, darken(wood, 0.3));
+  p.rect(x1, y1 - 1, 2, 3, steel);
+  p.px(x1 + 2, y1, lighten(steel, 0.4));
+  p.px(x1 + 2, y1 + 1, steel);
+}
+
+// Speer-Waffe für alle Posen: senkrecht tragen, zurückziehen, zustossen
+function spearWeapon(wood, steel, x = 22) {
+  return (p, act, h) => {
+    if (act === 'idle') spear(p, x, wood, steel);
+    else if (act === 'windup') pole(p, h.x - 9, h.y + 2, h.x + 9, h.y - 2, wood, steel);
+    else pole(p, h.x - 11, h.y, h.x + 5, h.y, wood, steel);
+  };
+}
+
+// Keule für alle Posen: idle = eigenes Bild, sonst über die Schulter geholt oder nach vorne geschlagen
+function clubWeapon(idle, { wood, head, thick = 2, r = 2.5, reach = 7 }) {
+  return (p, act, h) => {
+    if (act === 'idle') return idle(p);
+    const [ex, ey] = act === 'windup' ? [h.x - 8, h.y - 5] : [h.x + reach - 2, h.y + 6];
+    for (let t = 0; t < thick; t++) p.line(h.x + t, h.y, ex + t, ey, t === thick - 1 ? darken(wood, 0.3) : wood);
+    blob(p, ex + 0.5, ey, r, r + 1, head, 0.2);
+  };
+}
+
+// Arm von der Schulter zur Hand (für Ausholen und Zuschlagen)
+function armTo(p, hx, hy, arm, skin) {
+  for (const [ox, oy] of [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [2, 1],
+  ])
+    p.line(19 + ox, 15 + oy, hx + ox - 1, hy + oy - 1, oy ? arm : lighten(arm, 0.15));
+  p.rect(hx - 1, hy - 1, 3, 3, skin);
+  p.px(hx + 1, hy + 1, darken(skin, 0.25));
 }
 
 // Runder Schild (vor dem Körper)
@@ -66,27 +159,48 @@ function helmet(p, c, crest, { closed = false, glow = null } = {}) {
   }
 }
 
-// Ein Mensch, aus Teilen zusammengesetzt. o enthält Farben und Zusätze.
-function humanoid(p, o) {
+// Ein Bein: Hüfte bleibt, Knie und Fuss pendeln beim Laufen (lift = Fuss angehoben)
+function leg(p, x, dx, lift, c, greaves, boots) {
+  if (dx === 0 && !lift) {
+    slab(p, x, 23, 3, 8, c);
+    if (greaves) {
+      p.rect(x, 26, 3, 4, greaves);
+      p.px(x, 26, lighten(greaves, 0.4));
+    }
+    p.rect(x - 1, 31, 5, 2, boots);
+    return;
+  }
+  const k = Math.round(dx / 2);
+  slab(p, x + k, 23, 3, 4, c);
+  slab(p, x + dx, 26 - lift, 3, 5, c);
+  if (greaves) {
+    p.rect(x + dx, 26 - lift, 3, 4, greaves);
+    p.px(x + dx, 26 - lift, lighten(greaves, 0.4));
+  }
+  p.rect(x - 1 + dx, 31 - lift, 5, 2, boots);
+}
+
+// Ein Mensch, aus Teilen zusammengesetzt. o enthält Farben und Zusätze, o.pose die Pose.
+function humanoid(base, o) {
+  const pose = o.pose || IDLE;
+  const st = stepDx(pose);
+  const p = lean(base, pose); // Oberkörper lehnt sich beim Angriff
   const skin = o.skin;
   const arm = o.arm || skin;
-  // hinterer Arm
-  slab(p, 7, 15, 3, 7, darken(arm, 0.15));
-  p.rect(7, 21, 3, 2, darken(skin, 0.2));
-  if (o.behind) o.behind(p);
-  // Beine und Schuhe
+  const hand = pose.act === 'idle' ? { x: 21, y: 21 } : HANDS[o.grip || 'spear'][pose.act];
+  // hinterer Arm (schwingt beim Laufen gegen das vordere Bein)
+  const swing = pose.step;
+  slab(p, 7 + swing, 15, 3, 7, darken(arm, 0.15));
+  p.rect(7 + swing, 21, 3, 2, darken(skin, 0.2));
+  if (o.behind) o.behind(p, pose);
+  // Beine und Schuhe (stehen fest am Boden, lehnen nicht mit)
   if (o.legs !== false) {
-    slab(p, 10, 23, 3, 8, o.legs || skin);
-    slab(p, 15, 23, 3, 8, darken(o.legs || skin, 0.12));
-    if (o.greaves) {
-      p.rect(10, 26, 3, 4, o.greaves);
-      p.rect(15, 26, 3, 4, darken(o.greaves, 0.12));
-      p.px(10, 26, lighten(o.greaves, 0.4));
-    }
-    p.rect(9, 31, 5, 2, o.boots || '#5a3a1e');
-    p.rect(15, 31, 5, 2, darken(o.boots || '#5a3a1e', 0.15));
+    const c = o.legs || skin;
+    const b = o.boots || '#5a3a1e';
+    leg(base, 10, st.d1, st.l1, c, o.greaves, b);
+    leg(base, 15, st.d2, st.l2, darken(c, 0.12), o.greaves && darken(o.greaves, 0.12), darken(b, 0.15));
   }
-  if (o.lower) o.lower(p);
+  if (o.lower) o.lower(base, st);
   // Rock (Tunika oder Lederstreifen)
   if (o.skirt) {
     for (let i = 0; i < (o.longSkirt ? 11 : 6); i++) {
@@ -112,21 +226,28 @@ function humanoid(p, o) {
   p.rect(13, 7, 1, 2, eye);
   p.rect(16, 7, 1, 2, eye);
   p.px(19, 9, darken(skin, 0.25)); // Nase
-  p.rect(15, 11, 2, 1, darken(skin, 0.4)); // Mund
-  if (o.head) o.head(p);
-  if (o.overBody) o.overBody(p);
-  if (o.weapon) o.weapon(p);
+  // Mund: beim Zuschlagen offen (Kampfschrei)
+  if (pose.act === 'strike') p.rect(15, 10, 2, 2, darken(skin, 0.5));
+  else p.rect(15, 11, 2, 1, darken(skin, 0.4));
+  if (o.head) o.head(p, pose);
+  if (o.overBody) o.overBody(p, pose);
+  if (o.weapon) o.weapon(p, pose.act, hand);
   // vorderer Arm und Hand
-  slab(p, 18, 15, 3, 6, arm);
-  p.rect(19, 20, 4, 3, skin);
-  p.rect(19, 22, 4, 1, darken(skin, 0.25));
-  if (o.overHand) o.overHand(p);
+  if (pose.act === 'idle') {
+    slab(p, 18, 15, 3, 6, arm);
+    p.rect(19, 20, 4, 3, skin);
+    p.rect(19, 22, 4, 1, darken(skin, 0.25));
+  } else {
+    armTo(p, hand.x, hand.y, arm, skin);
+  }
+  if (o.overHand) o.overHand(p, pose.act, hand);
 }
 
 // ---------- Gegner ----------
 
-function drawSoldier(p) {
+function drawSoldier(p, pose) {
   humanoid(p, {
+    pose,
     skin: '#a89cb4',
     eye: '#ff4a3a',
     arm: '#5a2a6e',
@@ -149,13 +270,15 @@ function drawSoldier(p) {
       p.px(13, 10, INK);
       p.px(15, 10, INK);
     },
-    weapon: (p) => spear(p, 22, '#5a3e24', '#b8bcc4'),
+    weapon: spearWeapon('#5a3e24', '#b8bcc4'),
   });
 }
 
-function drawSatyr(p) {
+function drawSatyr(p, pose) {
   const fur = '#7a5230';
   humanoid(p, {
+    pose,
+    grip: 'club',
     skin: '#d9a066',
     torso: '#d9a066',
     chest: (p) => {
@@ -164,19 +287,20 @@ function drawSatyr(p) {
       p.px(14, 19, darken('#d9a066', 0.25));
     },
     legs: false,
-    lower: (p) => {
+    lower: (p, st) => {
       // Ziegenbeine mit Knick nach hinten und Hufen
-      for (const [x, d] of [
-        [10, 0],
-        [15, 0.12],
+      for (const [x, d, dx, lift] of [
+        [10, 0, st.d1, st.l1],
+        [15, 0.12, st.d2, st.l2],
       ]) {
         const c = darken(fur, d);
-        p.rect(x - 1, 21, 4, 5, c);
-        p.rect(x + 1, 26, 3, 3, c);
-        p.rect(x, 29, 2, 2, c);
-        p.rect(x - 1, 31, 4, 2, INK);
-        p.px(x, 31, '#4a3a30');
-        for (let y = 22; y < 28; y += 2) p.px(x + (y % 4 ? 0 : 2), y, lighten(c, 0.2));
+        const k = Math.round(dx / 2);
+        p.rect(x - 1 + k, 21, 4, 5, c);
+        p.rect(x + 1 + dx, 26 - lift, 3, 3, c);
+        p.rect(x + dx, 29 - lift, 2, 2, c);
+        p.rect(x - 1 + dx, 31 - lift, 4, 2, INK);
+        p.px(x + dx, 31 - lift, '#4a3a30');
+        for (let y = 22; y < 26; y += 2) p.px(x + k + (y % 4 ? 0 : 2), y, lighten(c, 0.2));
       }
       // Fell um die Hüfte mit zottigem Rand
       p.rect(8, 20, 12, 4, fur);
@@ -199,29 +323,45 @@ function drawSatyr(p) {
       p.rect(15, 11, 2, 1, '#8a3a2a');
     },
     // Keule in der Hand
-    weapon: (p) => {
-      p.line(21, 22, 25, 8, '#6a4426');
-      p.line(22, 22, 26, 8, '#4a2e16');
-      blob(p, 25.5, 7, 2.5, 3.5, '#8a5a2a', 0.2);
-    },
+    weapon: clubWeapon(
+      (p) => {
+        p.line(21, 22, 25, 8, '#6a4426');
+        p.line(22, 22, 26, 8, '#4a2e16');
+        blob(p, 25.5, 7, 2.5, 3.5, '#8a5a2a', 0.2);
+      },
+      { wood: '#6a4426', head: '#8a5a2a' }
+    ),
   });
 }
 
-function drawSkeleton(p) {
+// Rostiges Schwert: Griff bei x0/y0, Spitze bei x1/y1
+function rustySword(p, x0, y0, x1, y1) {
+  p.line(x0, y0, x1, y1, '#b8b0a4');
+  p.line(x0 + 1, y0, x1 + 1, y1, '#8a7a6a');
+  p.px(Math.round((x0 + x1) / 2), Math.round((y0 + y1) / 2), '#9a6a3a');
+  p.rect(x0 - 1, y0 - 1, 3, 3, '#6a4a2a'); // Parierstange
+  p.px(x0, y0, '#5a3a1e');
+}
+
+function drawSkeleton(base, pose = IDLE) {
   const bone = '#ebe3cc';
   const boneD = '#a89e88';
+  const st = stepDx(pose);
+  const p = lean(base, pose);
   // Holzschild hinten
   roundShield(p, 7, 18, 4.5, '#6a4a2a', (x, y) => {
     p.line(x - 2, y - 3, x + 1, y + 3, '#3a2a1a'); // Riss
   });
-  // Beine aus Knochen
-  for (const [x, c] of [
-    [11, bone],
-    [16, boneD],
+  // Beine aus Knochen (pendeln beim Laufen)
+  for (const [x, c, dx, lift] of [
+    [11, bone, st.d1, st.l1],
+    [16, boneD, st.d2, st.l2],
   ]) {
-    p.rect(x, 23, 2, 8, c);
-    p.rect(x - 1, 27, 4, 1, c); // Knie
-    p.rect(x - 1, 31, 4, 2, c);
+    const k = Math.round(dx / 2);
+    base.rect(x + k, 23, 2, 4, c);
+    base.rect(x + dx, 27 - lift, 2, 4, c);
+    base.rect(x - 1 + Math.round((k + dx) / 2), 27 - lift, 4, 1, c); // Knie
+    base.rect(x - 1 + dx, 31 - lift, 4, 2, c);
   }
   // Becken und zerrissener Lendenschurz
   p.rect(10, 21, 8, 2, bone);
@@ -236,10 +376,8 @@ function drawSkeleton(p) {
     p.px(10, y + 1, boneD);
     p.px(17, y + 1, boneD);
   }
-  // Arme
-  p.rect(8, 14, 2, 7, boneD);
-  p.rect(18, 14, 2, 6, bone);
-  p.rect(19, 19, 3, 3, bone);
+  // hinterer Arm
+  p.rect(8 + pose.step, 14, 2, 7, boneD);
   // Schädel
   blob(p, 14, 7, 4.8, 5, bone, 0.15);
   p.rect(14, 6, 2, 3, INK);
@@ -247,20 +385,60 @@ function drawSkeleton(p) {
   p.px(15, 7, '#ff6a3a'); // glühende Augen
   p.px(18, 7, '#ff6a3a');
   p.px(17, 9, INK);
-  p.rect(14, 11, 5, 1, boneD);
-  p.px(15, 11, INK);
-  p.px(17, 11, INK);
-  // rostiges Schwert
-  p.rect(22, 4, 2, 14, '#b8b0a4');
-  p.rect(23, 4, 1, 14, '#8a7a6a');
-  p.px(22, 8, '#9a6a3a');
-  p.px(23, 12, '#9a6a3a');
-  p.rect(20, 18, 6, 1, '#6a4a2a');
-  p.rect(22, 19, 2, 3, '#5a3a1e');
+  // Kiefer: beim Zuschlagen klappt er auf
+  if (pose.act === 'strike') {
+    p.rect(14, 12, 5, 1, boneD);
+    p.rect(15, 11, 3, 1, INK);
+  } else {
+    p.rect(14, 11, 5, 1, boneD);
+    p.px(15, 11, INK);
+    p.px(17, 11, INK);
+  }
+  // vorderer Arm mit rostigem Schwert
+  if (pose.act === 'idle') {
+    p.rect(18, 14, 2, 6, bone);
+    p.rect(19, 19, 3, 3, bone);
+    p.rect(22, 4, 2, 14, '#b8b0a4');
+    p.rect(23, 4, 1, 14, '#8a7a6a');
+    p.px(22, 8, '#9a6a3a');
+    p.px(23, 12, '#9a6a3a');
+    p.rect(20, 18, 6, 1, '#6a4a2a');
+    p.rect(22, 19, 2, 3, '#5a3a1e');
+  } else if (pose.act === 'windup') {
+    // Schwert hoch über die Schulter
+    p.line(19, 14, 15, 9, bone);
+    p.line(20, 14, 16, 9, bone);
+    rustySword(p, 15, 8, 6, 1);
+  } else {
+    // Hieb nach vorne
+    p.line(19, 15, 24, 18, bone);
+    p.line(19, 16, 24, 19, bone);
+    rustySword(p, 25, 18, 33, 22);
+  }
 }
 
-function drawEnemyHoplite(p) {
+// Knochenhaufen: ein besiegtes Skelett zerfällt
+function drawBones(p) {
+  const bone = '#ebe3cc';
+  const boneD = '#a89e88';
+  p.ellipse(7, 31, 5, 2, '#6a4a2a'); // Schild flach am Boden
+  p.ellipse(6.5, 30.5, 3, 1, '#7a5a3a');
+  p.line(9, 32, 17, 30, bone); // lange Knochen
+  p.line(11, 29, 18, 32, boneD);
+  p.px(9, 31, bone);
+  p.px(17, 29, bone);
+  for (let i = 0; i < 3; i++) p.rect(12 + i * 2, 31, 1, 2, bone); // Rippen
+  p.line(19, 33, 30, 32, '#b8b0a4'); // Schwert
+  p.rect(18, 32, 2, 2, '#6a4a2a');
+  blob(p, 22, 28.5, 3.8, 3.5, bone, 0.15); // Schädel
+  p.rect(21, 28, 2, 2, INK);
+  p.rect(24, 28, 1, 2, INK);
+  p.px(21, 28, '#ff6a3a');
+}
+
+function drawEnemyHoplite(p, pose) {
   humanoid(p, {
+    pose,
     skin: '#8a8a94',
     arm: '#4a4f5a',
     torso: '#4a4f5a',
@@ -281,24 +459,27 @@ function drawEnemyHoplite(p) {
         p.ellipse(x - 1, y - 1, 2.5, 2.5, '#8a1a24');
         p.ellipse(x - 1, y - 1, 1, 1, '#3c3a36');
       }),
-    weapon: (p) => spear(p, 22, '#4a3420', '#c9ccd2'),
+    weapon: spearWeapon('#4a3420', '#c9ccd2'),
   });
 }
 
-function drawHarpy(p) {
-  const wing = '#6a2c8a';
+// Harpyie; wing: Flügelschlag (-1 oben, 0 Mitte, 1 unten)
+function drawHarpy(p, wing = 0) {
+  const c = '#6a2c8a';
+  const wy = wing * 3;
   // Flügel (links und rechts ausgebreitet)
   for (const side of [-1, 1]) {
     const cx = 16 + side * 9;
-    p.ellipse(cx, 8, 9, 6, darken(wing, 0.25));
-    p.ellipse(cx - side, 7, 8, 5, wing);
-    p.ellipse(cx - side * 2, 6, 6, 3, lighten(wing, 0.25));
+    const ry = wing ? 5 : 6;
+    p.ellipse(cx, 8 + wy, 9, ry, darken(c, 0.25));
+    p.ellipse(cx - side, 7 + wy, 8, ry - 1, c);
+    p.ellipse(cx - side * 2, 6 + wy, 6, ry - 3, lighten(c, 0.25));
     // Federspitzen
     for (let i = 0; i < 4; i++) {
       const fx = 16 + side * (10 + i * 2);
-      p.rect(fx, 12 + (i % 2), 1, 3, darken(wing, 0.3));
+      p.rect(fx, 12 + wy + (i % 2), 1, 3, darken(c, 0.3));
     }
-    for (let i = 0; i < 3; i++) p.line(16 + side * 4, 9 + i, 16 + side * (12 + i * 2), 4 + i * 2, darken(wing, 0.15));
+    for (let i = 0; i < 3; i++) p.line(16 + side * 4, 9 + i, 16 + side * (12 + i * 2), 4 + i * 2 + wy, darken(c, 0.15));
   }
   // Körper mit Federn
   blob(p, 16, 15, 4, 5, '#8e44ad', 0.3);
@@ -318,55 +499,74 @@ function drawHarpy(p) {
   }
 }
 
-function drawCentaur(p) {
+function drawCentaur(p, pose = IDLE) {
   const horse = '#7a4a26';
-  // Schweif
-  p.line(4, 15, 1, 22, '#2a1a10');
-  p.line(5, 15, 2, 23, '#3a2414');
-  p.line(4, 16, 3, 24, '#2a1a10');
-  // Beine (hinten dunkler)
-  for (const [x, d] of [
-    [7, 0.25],
-    [11, 0],
-    [22, 0.25],
-    [26, 0],
+  const skin = '#c98a56';
+  const s = pose.step;
+  // Schweif (wippt beim Galopp)
+  p.line(4, 15, 1 + s, 22, '#2a1a10');
+  p.line(5, 15, 2 + s, 23, '#3a2414');
+  p.line(4, 16, 3 + s, 24, '#2a1a10');
+  // Beine (hinten dunkler); beim Galopp greifen Vorder- und Hinterbeine abwechselnd aus
+  for (const [x, d, dx] of [
+    [7, 0.25, -2 * s],
+    [11, 0, 2 * s],
+    [22, 0.25, 2 * s],
+    [26, 0, -2 * s],
   ]) {
     const c = darken(horse, d);
-    p.rect(x, 24, 3, 6, c);
-    p.rect(x, 26, 1, 2, lighten(c, 0.15));
-    p.rect(x, 30, 3, 1, c);
-    p.rect(x, 31, 3, 2, '#2a1a10');
+    const lift = dx < 0 ? 1 : 0;
+    p.rect(x + Math.round(dx / 2), 24, 3, 3, c);
+    p.rect(x + dx, 27 - lift, 3, 3, c);
+    p.rect(x + dx, 27 - lift, 1, 2, lighten(c, 0.15));
+    p.rect(x + dx, 30 - lift, 3, 1, c);
+    p.rect(x + dx, 31 - lift, 3, 2, '#2a1a10');
   }
   // Pferdekörper
   blob(p, 16, 20, 12, 6, horse, 0.2);
   p.rect(9, 24, 16, 1, darken(horse, 0.35));
   // Menschlicher Oberkörper vorne
-  slab(p, 23, 8, 7, 10, '#c98a56');
+  slab(p, 23, 8, 7, 10, skin);
   p.rect(23, 11, 7, 2, '#5b9bd8'); // blauer Gurt (Magie-Schutz)
   p.rect(23, 11, 7, 1, lighten('#5b9bd8', 0.3));
-  p.rect(25, 6, 3, 3, darken('#c98a56', 0.15));
-  blob(p, 26.5, 3.5, 3.8, 4, '#c98a56', 0.15);
+  p.rect(25, 6, 3, 3, darken(skin, 0.15));
+  blob(p, 26.5, 3.5, 3.8, 4, skin, 0.15);
   p.ellipse(25.5, 1.5, 4, 2, '#2a1a10'); // Haar
   p.rect(22, 1, 3, 5, '#2a1a10');
   p.px(28, 3, INK);
   p.rect(27, 6, 3, 2, '#3a2414'); // Bart
   // hinterer Arm
-  p.rect(22, 9, 2, 6, darken('#c98a56', 0.2));
-  // Speerwurf-Arm mit Speer
-  p.line(29, 9, 32, 4, '#c98a56');
-  p.line(30, 9, 33, 4, '#c98a56');
-  p.line(24, 12, 35, -1, '#6b4a2a');
-  p.rect(33, 0, 2, 2, '#c9ccd2');
+  p.rect(22, 9, 2, 6, darken(skin, 0.2));
+  if (pose.act === 'windup') {
+    // weit zurück geholt
+    p.line(28, 9, 25, 4, skin);
+    p.line(29, 9, 26, 4, skin);
+    p.line(17, 9, 31, 1, '#6b4a2a');
+    p.rect(31, 0, 2, 2, '#c9ccd2');
+  } else if (pose.act === 'strike') {
+    // geworfen: Arm zeigt nach vorne, der Speer ist weg
+    p.line(29, 9, 34, 8, skin);
+    p.line(29, 10, 34, 9, skin);
+    p.rect(34, 8, 2, 2, darken(skin, 0.2));
+  } else {
+    // Speerwurf-Arm mit Speer
+    p.line(29, 9, 32, 4, skin);
+    p.line(30, 9, 33, 4, skin);
+    p.line(24, 12, 35, -1, '#6b4a2a');
+    p.rect(33, 0, 2, 2, '#c9ccd2');
+  }
 }
 
-function drawCow(p) {
+function drawCow(p, pose = IDLE) {
   const white = '#f4f1ea';
   const spot = '#2a2420';
-  // Beine
-  for (const x of [5, 9, 18, 22]) {
-    p.rect(x, 15, 2, 5, x % 2 ? white : '#d8d4cc');
-    p.rect(x, 19, 2, 1, spot);
-  }
+  const s = pose.step;
+  // Beine (trotten abwechselnd)
+  [5, 9, 18, 22].forEach((x, i) => {
+    const dx = (i % 3 === 0 ? -1 : 1) * s;
+    p.rect(x + dx, 15, 2, 5, x % 2 ? white : '#d8d4cc');
+    p.rect(x + dx, 19, 2, 1, spot);
+  });
   // Körper mit Flecken
   blob(p, 14, 11, 10, 5.5, white, 0.15);
   p.ellipse(10, 9, 3, 2, spot);
@@ -374,36 +574,39 @@ function drawCow(p) {
   p.ellipse(7, 13, 1.5, 1.5, spot);
   p.ellipse(16, 16, 2, 1, '#e89aa0'); // Euter
   // Schwanz
-  p.line(4, 9, 2, 15, spot);
-  p.px(2, 16, spot);
-  // Kopf
-  blob(p, 25, 8, 3.5, 3.5, white, 0.1);
-  p.ellipse(27, 10, 2.5, 1.8, '#e89aa0');
-  p.px(26, 10, '#b06a70');
-  p.px(28, 10, '#b06a70');
-  p.px(25, 7, INK);
-  p.line(23, 5, 22, 3, '#e0d6c0'); // Hörner
-  p.line(27, 5, 28, 3, '#e0d6c0');
-  p.rect(21, 6, 2, 2, '#d8d4cc'); // Ohr
+  p.line(4, 9, 2 - s, 15, spot);
+  p.px(2 - s, 16, spot);
+  // Kopf (nickt beim Gehen)
+  const ny = s ? 1 : 0;
+  blob(p, 25, 8 + ny, 3.5, 3.5, white, 0.1);
+  p.ellipse(27, 10 + ny, 2.5, 1.8, '#e89aa0');
+  p.px(26, 10 + ny, '#b06a70');
+  p.px(28, 10 + ny, '#b06a70');
+  p.px(25, 7 + ny, INK);
+  p.line(23, 5 + ny, 22, 3 + ny, '#e0d6c0'); // Hörner
+  p.line(27, 5 + ny, 28, 3 + ny, '#e0d6c0');
+  p.rect(21, 6 + ny, 2, 2, '#d8d4cc'); // Ohr
 }
 
 // Der Riesenkrebs (Boss), in doppelter Auflösung
-function drawCrab(p) {
+function drawCrab(p, pose = IDLE) {
   const red = '#c0392b';
   const light = '#e8664a';
   const dark = '#7e1f17';
-  // Beine (je 3 pro Seite, mit Gelenken)
+  // Beine (je 3 pro Seite, mit Gelenken); beim Laufen trippeln sie abwechselnd
   for (let i = 0; i < 3; i++) {
     const y = 30 + i * 6;
     for (const side of [-1, 1]) {
+      const w = pose.step * (i % 2 ? 2 : -2) * side;
       const x0 = 40 + side * 18;
-      const x1 = 40 + side * 30;
-      const x2 = 40 + side * 34;
+      const x1 = 40 + side * 30 + w;
+      const x2 = 40 + side * 34 + w * 1.5;
+      const lift = w > 0 ? 2 : 0;
       for (let t = 0; t < 3; t++) {
-        p.line(x0, y + t - 1, x1, y + 6 + t - 1, t === 1 ? red : dark);
-        p.line(x1, y + 6 + t - 1, x2, y + 14, t === 1 ? red : dark);
+        p.line(x0, y + t - 1, x1, y + 6 + t - 1 - lift, t === 1 ? red : dark);
+        p.line(x1, y + 6 + t - 1 - lift, x2, y + 14 - lift, t === 1 ? red : dark);
       }
-      p.ellipse(x1, y + 6, 1.5, 1.5, light);
+      p.ellipse(x1, y + 6 - lift, 1.5, 1.5, light);
     }
   }
   // Panzer mit Muster
@@ -426,17 +629,22 @@ function drawCrab(p) {
     p.px(x - 1, y - 1, lighten(light, 0.3));
   }
   p.line(16, 38, 64, 38, dark); // Rand des Panzers
-  // Scheren
+  // Scheren: beim Ausholen hoch und weit offen, beim Zuschlagen nach unten zusammen
+  const cdy = pose.act === 'windup' ? -6 : pose.act === 'strike' ? 5 : 0;
+  const open = pose.act === 'windup' ? 2 : pose.act === 'strike' ? -1 : 0;
   for (const side of [-1, 1]) {
-    const cx = 40 + side * 30;
+    const cdx = pose.act === 'strike' ? -side * 3 : pose.act === 'windup' ? side * 2 : 0;
+    const cx = 40 + side * 30 + cdx;
+    const cy = 11 + cdy;
     // Arm
-    for (let t = -1; t <= 1; t++) p.line(40 + side * 16, 24 + t, cx, 16 + t, t ? dark : red);
-    p.ellipse(40 + side * 23, 20, 3, 2.5, red);
+    for (let t = -1; t <= 1; t++) p.line(40 + side * 16, 24 + t, cx, cy + 5 + t, t ? dark : red);
+    p.ellipse(40 + side * 23 + cdx / 2, 20 + cdy / 2, 3, 2.5, red);
     // Schere: zwei Hälften mit Zähnen
-    blob(p, cx, 11, 9, 7, red, 0.3);
-    p.line(cx - side * 1, 9, cx + side * 9, 5, dark);
-    p.line(cx - side * 1, 10, cx + side * 9, 6, '#2a0a08');
-    for (let k = 0; k < 4; k++) p.px(cx + side * (2 + k * 2), 8 - Math.floor(k / 2), '#f4e0d0');
+    blob(p, cx, cy, 9, 7, red, 0.3);
+    p.line(cx - side * 1, cy - 2, cx + side * 9, cy - 6 - open, dark);
+    p.line(cx - side * 1, cy - 1, cx + side * 9, cy - 5 + open, '#2a0a08');
+    if (open > 0) p.line(cx, cy - 1, cx + side * 8, cy - 4, '#2a0a08');
+    for (let k = 0; k < 4; k++) p.px(cx + side * (2 + k * 2), cy - 3 - Math.floor(k / 2) - (open > 0 ? 1 : 0), '#f4e0d0');
   }
   // Augen auf Stielen
   for (const x of [34, 46]) {
@@ -446,16 +654,18 @@ function drawCrab(p) {
     p.rect(x + 1, 9, 2, 2, INK);
   }
   // Mund mit Bläschen
-  p.rect(37, 24, 6, 2, '#2a0a08');
+  p.rect(37, 24, 6, pose.act === 'strike' ? 3 : 2, '#2a0a08');
   p.ellipse(44, 22, 1.5, 1.5, '#cfeaf5');
 }
 
 // ---------- Helden ----------
 
-function drawHerkules(p) {
+function drawHerkules(p, pose) {
   const pelt = '#c8902a';
   const mane = '#8a5a1a';
   humanoid(p, {
+    pose,
+    grip: 'club',
     skin: '#d9a066',
     torso: '#d9a066',
     chest: (p) => {
@@ -472,11 +682,12 @@ function drawHerkules(p) {
     pteruges: true,
     legs: '#d9a066',
     boots: '#5a3a1e',
-    behind: (p) => {
-      // Löwenfell hängt über den Rücken
-      p.rect(5, 12, 5, 14, pelt);
-      p.rect(5, 12, 1, 14, lighten(pelt, 0.2));
-      for (let y = 26; y < 28; y++) p.rect(5 + (y % 2), y, 3, 1, mane);
+    behind: (p, pose) => {
+      // Löwenfell hängt über den Rücken (weht beim Laufen ein wenig)
+      const f = pose.step ? -1 : 0;
+      p.rect(5 + f, 12, 5, 14, pelt);
+      p.rect(5 + f, 12, 1, 14, lighten(pelt, 0.2));
+      for (let y = 26; y < 28; y++) p.rect(5 + f + (y % 2), y, 3, 1, mane);
     },
     head: (p) => {
       // Löwenkopf als Haube mit Mähne
@@ -494,20 +705,25 @@ function drawHerkules(p) {
       p.rect(15, 10, 2, 1, '#8a3a2a');
     },
     // grosse Keule auf der Schulter
-    weapon: (p) => {
-      for (let t = 0; t < 3; t++) p.line(20 + t, 22, 23 + t, 4, t === 2 ? '#5a3a1e' : '#8a5a2a');
-      blob(p, 24.5, 4, 3.5, 4, '#8a5a2a', 0.25);
-      p.px(22, 2, '#5a3a1e');
-      p.px(26, 5, '#5a3a1e');
-      p.px(23, 10, '#5a3a1e');
-      p.px(25, 1, '#5a3a1e');
-    },
+    weapon: clubWeapon(
+      (p) => {
+        for (let t = 0; t < 3; t++) p.line(20 + t, 22, 23 + t, 4, t === 2 ? '#5a3a1e' : '#8a5a2a');
+        blob(p, 24.5, 4, 3.5, 4, '#8a5a2a', 0.25);
+        p.px(22, 2, '#5a3a1e');
+        p.px(26, 5, '#5a3a1e');
+        p.px(23, 10, '#5a3a1e');
+        p.px(25, 1, '#5a3a1e');
+      },
+      { wood: '#8a5a2a', head: '#8a5a2a', thick: 3, r: 3.5, reach: 6 }
+    ),
   });
 }
 
-function drawAthene(p) {
+function drawAthene(p, pose) {
   const gold = '#e9c25a';
   humanoid(p, {
+    pose,
+    grip: 'throw',
     skin: '#f0c8a0',
     eye: '#2a3a7a',
     arm: '#f0c8a0',
@@ -521,9 +737,10 @@ function drawAthene(p) {
     skirt: '#f4f1ea',
     longSkirt: true,
     legs: false,
-    lower: (p) => {
-      p.rect(9, 31, 5, 2, '#a07a4a');
-      p.rect(15, 31, 5, 2, '#8a6a3a');
+    lower: (p, st) => {
+      // Sandalen schauen unter dem langen Kleid hervor
+      p.rect(9 + st.d1, 31 - st.l1, 5, 2, '#a07a4a');
+      p.rect(15 + st.d2, 31 - st.l2, 5, 2, '#8a6a3a');
     },
     behind: (p) => {
       // langes Haar
@@ -556,13 +773,26 @@ function drawAthene(p) {
         p.px(x - 2, y - 1, INK);
         p.px(x, y - 1, INK);
       }),
-    weapon: (p) => spear(p, 22, '#8a6a3a', '#e0e4ea'),
+    // Speer: tragen, zum Wurf zurückholen, geworfen (dann fliegt er als eigenes Bild)
+    weapon: (p, act, h) => {
+      if (act === 'idle') spear(p, 22, '#8a6a3a', '#e0e4ea');
+      else if (act === 'windup') pole(p, h.x - 7, h.y + 5, h.x + 11, h.y - 3, '#8a6a3a', '#e0e4ea');
+    },
   });
 }
 
-function drawYannick(p) {
+// Handball mit Nähten
+function handball(p, cx, cy) {
+  blob(p, cx, cy, 3.5, 3.5, '#f2c230', 0.35);
+  p.line(cx - 3, cy, cx + 3, cy, '#2f6fd8');
+  p.line(cx, cy - 3, cx, cy + 3, '#2f6fd8');
+}
+
+function drawYannick(p, pose) {
   const blue = '#2f6fd8';
   humanoid(p, {
+    pose,
+    grip: 'throw',
     skin: '#e0a878',
     arm: blue,
     torso: blue,
@@ -572,18 +802,18 @@ function drawYannick(p) {
       p.rect(9, 17, 10, 1, lighten('#f4f1ea', 0.3));
     },
     legs: '#e0a878',
-    lower: (p) => {
+    lower: (p, st) => {
       // weisse Hose, blaue Socken, Hallenschuhe
       p.rect(9, 20, 10, 5, '#f4f1ea');
       p.rect(9, 24, 4, 1, '#d4cfc4');
       p.rect(15, 24, 4, 1, '#d4cfc4');
       p.rect(18, 20, 1, 5, '#d4cfc4');
-      p.rect(10, 27, 3, 4, blue);
-      p.rect(15, 27, 3, 4, darken(blue, 0.15));
-      p.rect(9, 31, 5, 2, '#f4f1ea');
-      p.rect(15, 31, 5, 2, '#d4cfc4');
-      p.rect(9, 32, 5, 1, '#e94b3a');
-      p.rect(15, 32, 5, 1, '#c03a2a');
+      p.rect(10 + st.d1, 27 - st.l1, 3, 4, blue);
+      p.rect(15 + st.d2, 27 - st.l2, 3, 4, darken(blue, 0.15));
+      p.rect(9 + st.d1, 31 - st.l1, 5, 2, '#f4f1ea');
+      p.rect(15 + st.d2, 31 - st.l2, 5, 2, '#d4cfc4');
+      p.rect(9 + st.d1, 32 - st.l1, 5, 1, '#e94b3a');
+      p.rect(15 + st.d2, 32 - st.l2, 5, 1, '#c03a2a');
     },
     head: (p) => {
       // kurze Haare, Stoppelbart
@@ -594,12 +824,16 @@ function drawYannick(p) {
       p.px(12, 3, '#5a3e24');
       p.rect(14, 10, 4, 2, darken('#e0a878', 0.18));
     },
-    // Handball mit Nähten in der Hand
-    overHand: (p) => {
-      blob(p, 23, 19, 3.5, 3.5, '#f2c230', 0.35);
-      p.line(20, 19, 26, 19, '#2f6fd8');
-      p.line(23, 16, 23, 22, '#2f6fd8');
-      p.rect(19, 21, 3, 1, '#f4f1ea'); // Tape an den Fingern
+    // Handball: in der Hand, hinter dem Kopf zum Wurf, beim Wurf schon vorne
+    overHand: (p, act, h) => {
+      if (act === 'idle') {
+        handball(p, 23, 19);
+        p.rect(19, 21, 3, 1, '#f4f1ea'); // Tape an den Fingern
+      } else if (act === 'windup') {
+        handball(p, h.x - 2, h.y - 2);
+      } else {
+        handball(p, h.x + 4, h.y - 1);
+      }
     },
   });
 }
@@ -607,8 +841,9 @@ function drawYannick(p) {
 // ---------- Hopliten der Kaserne und Krieger des Ares ----------
 
 function drawHoplite(colors) {
-  return (p) =>
+  return (p, pose) =>
     humanoid(p, {
+      pose,
       skin: '#e0a878',
       arm: colors.armor,
       torso: colors.armor,
@@ -623,9 +858,10 @@ function drawHoplite(colors) {
       legs: '#e0a878',
       greaves: colors.armor,
       boots: '#5a3a1e',
-      behind: (p) => {
-        p.rect(6, 14, 4, 12, colors.cape); // Umhang
-        p.rect(6, 14, 1, 12, lighten(colors.cape, 0.2));
+      behind: (p, pose) => {
+        const f = pose.step ? -1 : 0; // Umhang weht beim Laufen
+        p.rect(6 + f, 14, 4, 12, colors.cape);
+        p.rect(6 + f, 14, 1, 12, lighten(colors.cape, 0.2));
       },
       head: (p) => helmet(p, colors.helmet, colors.crest),
       overBody: (p) =>
@@ -633,7 +869,7 @@ function drawHoplite(colors) {
           p.ellipse(x - 1, y - 1, 2.2, 2.2, colors.emblem);
           p.ellipse(x - 1, y - 1, 0.8, 0.8, colors.shield);
         }),
-      weapon: (p) => spear(p, 22, '#7a5230', '#cfd4dc'),
+      weapon: spearWeapon('#7a5230', '#cfd4dc'),
     });
 }
 
@@ -663,22 +899,41 @@ function drawTowerArcher(p) {
   p.rect(9, 6, 2, 2, '#e0a878');
 }
 
+// Eine Menschen-Figur in allen Posen (key, key-w1, key-w2, key-a1, key-a2)
+function figure(scene, key, draw) {
+  for (const [name, pose] of Object.entries(POSES)) {
+    makeTexture(scene, name ? `${key}-${name}` : key, FW, 34, (p) => draw(shift(p, FX), pose), FINE);
+  }
+}
+
+// Eine Tier-Figur in eigener Grösse; names = welche Posen es gibt
+function creature(scene, key, w, h, draw, names) {
+  for (const name of names) makeTexture(scene, name ? `${key}-${name}` : key, w, h, (p) => draw(p, POSES[name]), FINE);
+}
+
+// Alle Bildnamen einer Figur (für die Testansicht)
+export const FRAME_NAMES = Object.keys(POSES);
+
 // Erstellt alle Figuren-Texturen (nur einmal pro Spiel)
 export function createUnitTextures(scene) {
-  makeTexture(scene, 'enemy-soldier', 28, 34, drawSoldier, FINE);
-  makeTexture(scene, 'enemy-satyr', 28, 34, drawSatyr, FINE);
-  makeTexture(scene, 'enemy-skeleton', 28, 34, drawSkeleton, FINE);
-  makeTexture(scene, 'enemy-hoplite', 28, 34, drawEnemyHoplite, FINE);
-  makeTexture(scene, 'enemy-harpy', 34, 24, drawHarpy, FINE);
-  makeTexture(scene, 'enemy-centaur', 36, 34, drawCentaur, FINE);
-  makeTexture(scene, 'enemy-cow', 30, 21, drawCow, FINE);
-  makeTexture(scene, 'enemy-crab', 80, 56, drawCrab, FINE);
+  figure(scene, 'enemy-soldier', drawSoldier);
+  figure(scene, 'enemy-satyr', drawSatyr);
+  figure(scene, 'enemy-skeleton', drawSkeleton);
+  figure(scene, 'enemy-hoplite', drawEnemyHoplite);
+  makeTexture(scene, 'enemy-skeleton-bones', FW, 34, (p) => drawBones(shift(p, FX)), FINE);
+  // Harpyie: drei Flügelstellungen
+  makeTexture(scene, 'enemy-harpy', 34, 24, (p) => drawHarpy(p, 0), FINE);
+  makeTexture(scene, 'enemy-harpy-w1', 34, 24, (p) => drawHarpy(p, -1), FINE);
+  makeTexture(scene, 'enemy-harpy-w2', 34, 24, (p) => drawHarpy(p, 1), FINE);
+  creature(scene, 'enemy-centaur', 36, 34, drawCentaur, ['', 'w1', 'w2', 'a1', 'a2']);
+  creature(scene, 'enemy-cow', 30, 21, drawCow, ['', 'w1', 'w2']);
+  creature(scene, 'enemy-crab', 80, 56, drawCrab, ['', 'w1', 'w2', 'a1', 'a2']);
 
-  makeTexture(scene, 'hero-herkules', 28, 34, drawHerkules, FINE);
-  makeTexture(scene, 'hero-athene', 28, 34, drawAthene, FINE);
-  makeTexture(scene, 'hero-yannick', 28, 34, drawYannick, FINE);
+  figure(scene, 'hero-herkules', drawHerkules);
+  figure(scene, 'hero-athene', drawAthene);
+  figure(scene, 'hero-yannick', drawYannick);
 
-  makeTexture(scene, 'unit-hoplite', 28, 34, drawHoplite(HOPLITE_COLORS), FINE);
-  makeTexture(scene, 'unit-ares', 28, 34, drawHoplite(ARES_COLORS), FINE);
+  figure(scene, 'unit-hoplite', drawHoplite(HOPLITE_COLORS));
+  figure(scene, 'unit-ares', drawHoplite(ARES_COLORS));
   makeTexture(scene, 'tower-archer-man', 13, 14, drawTowerArcher, FINE);
 }
