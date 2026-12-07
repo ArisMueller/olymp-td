@@ -3,7 +3,7 @@ import { makeTexture, hash, fbm } from './pixel.js';
 // Das Titelbild von «Yanndalf's Revenge» (640 × 360 Kunst-Pixel, 2-fach vergrössert):
 // Die Unterwelt hat sich geöffnet. Aus einem glühenden Erdspalt strömen ihre Scharen,
 // das Küstendorf brennt, der Himmel ist rot vor Rauch. Vorne auf dem Hügel stehen
-// die Helden (die echten Spielfiguren werden in der TitleScene dazugesetzt).
+// die Helden (werden in der TitleScene als schwarze Umrisse dazugesetzt).
 
 const W = 640;
 const H = 360;
@@ -492,7 +492,99 @@ function drawGlow(p) {
   }
 }
 
+// ---------- Helden-Silhouetten (schlank und heldenhaft, Blick nach rechts zu den Scharen) ----------
+// Umrisse nach den heutigen Spielfiguren: Brahm mit Umhang und erhobener Keule, Yanndalf mit Glatze
+// und dem Handball vorne in der Hand, Arisienne mit Helm, Speer und rundem H-Schild.
+
+const INK = '#ffffff'; // wird in der TitleScene schwarz bzw. glühend eingefärbt
+const OY = 10; // Platz oben für Keule, Helm und Speer
+
+// Gefülltes Vieleck (Punkte in Kunst-Pixeln)
+function poly(p, pts, c = INK) {
+  const ys = pts.map((q) => q[1]);
+  for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) {
+    const xs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[(i + 1) % pts.length];
+      const yc = y + 0.5;
+      if ((y0 <= yc && y1 > yc) || (y1 <= yc && y0 > yc)) xs.push(x0 + ((yc - y0) / (y1 - y0)) * (x1 - x0));
+    }
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      const a = Math.round(xs[i]);
+      const b = Math.round(xs[i + 1]);
+      if (b > a) p.rect(a, y + OY, b - a, 1, c);
+    }
+  }
+}
+// Dicke Linie von (x0, y0) nach (x1, y1); w0/w1 = Dicke am Anfang/Ende
+function thick(p, x0, y0, x1, y1, w0, w1 = w0) {
+  const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2) + 1;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const w = w0 + (w1 - w0) * t;
+    p.ellipse(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + OY, w / 2, w / 2, INK);
+  }
+}
+const blob = (p, x, y, rx, ry) => p.ellipse(x, y + OY, rx, ry, INK);
+
+// Brahm: gross, volles Haar, Umhang, Keule aufrecht in der Hand
+function drawBrahmSil(p) {
+  poly(p, [[8.5, 9], [11, 9], [7, 31], [2.5, 33], [4.5, 20]]); // Umhang
+  blob(p, 13, 5.8, 3, 3.3); // Kopf
+  blob(p, 12.6, 3.8, 3.7, 2.4); // volles Haar
+  blob(p, 10, 5.5, 1.4, 2.2); // Haar hinten
+  blob(p, 13.5, 1.4, 1, 1); // Haarbüschel
+  poly(p, [[7, 9.5], [19.5, 9.5], [17, 22], [9, 22]]); // breiter Oberkörper
+  poly(p, [[9, 21], [17.5, 21], [19, 27], [8, 27]]); // Tunika
+  thick(p, 11, 26, 8.5, 40, 3.4, 2.6); // hinteres Bein
+  thick(p, 15.5, 26, 18.5, 40, 3.6, 2.8); // vorderes Bein
+  p.rect(6, 40 + OY, 5, 2, INK);
+  p.rect(17, 40 + OY, 5, 2, INK);
+  thick(p, 8, 11, 6.5, 21, 3.4, 2.6); // hinterer Arm
+  thick(p, 18.5, 11, 21, 20, 3.4, 2.8); // vorderer Arm zur Keule
+  thick(p, 21.5, 22, 23.5, 4, 2, 4.4); // Keule, erhoben
+  blob(p, 23.6, 2.6, 3, 3.3); // dicker Keulenkopf
+}
+
+// Yanndalf: breit und muskulös, Glatze, Handball vorne in der Hand
+function drawYanndalfSil(p) {
+  blob(p, 13.5, 7, 3, 3.4); // Kopf (Glatze, keine Haare)
+  poly(p, [[7.5, 11], [19.5, 11], [17, 22], [10, 22]]); // breiter Oberkörper (Trikot)
+  poly(p, [[9.5, 21], [17.5, 21], [19, 27], [8.5, 27]]); // Hose
+  thick(p, 11, 26, 8.5, 40, 3.4, 2.6); // Beine
+  thick(p, 16, 26, 18.5, 40, 3.4, 2.6);
+  p.rect(6.5, 40 + OY, 4, 2, INK);
+  p.rect(17, 40 + OY, 5, 2, INK);
+  thick(p, 8.5, 12.5, 6.5, 21.5, 3.4, 2.6); // hinterer Arm (kräftig)
+  thick(p, 18, 12.5, 20, 18.5, 3.4, 2.8); // Oberarm
+  thick(p, 20, 18.5, 23, 17, 2.8, 2.4); // Unterarm nach vorne
+  blob(p, 24.6, 16.2, 3, 3); // Handball
+}
+
+// Arisienne: etwas kleiner, Helm mit kurzem Kamm, kurze Tunika, Speer vorne und runder Schild
+function drawArisienneSil(p) {
+  blob(p, 9, 20, 5.6, 6.4); // runder H-Schild am hinteren Arm
+  thick(p, 22, -1, 22, 42, 1.3); // Speer
+  poly(p, [[22, -5], [23.6, -0.5], [22, 0.5], [20.4, -0.5]]); // Speerspitze
+  blob(p, 14.5, 9.5, 2.7, 3); // Kopf
+  blob(p, 14.3, 7.4, 3.5, 2.6); // Helm
+  blob(p, 14, 4.6, 3.2, 1.1); // kurzer Helmkamm
+  p.rect(16, 10 + OY, 2, 2, INK); // Wangenschutz
+  poly(p, [[10.5, 13], [18, 13], [17, 22], [11.5, 22]]); // Oberkörper
+  poly(p, [[11, 21], [17.5, 21], [18.5, 27], [10, 27]]); // kurze Tunika
+  thick(p, 12, 26, 10, 40, 2.6, 2.2); // Beine
+  thick(p, 16, 26, 18, 40, 2.6, 2.2);
+  p.rect(8.5, 40 + OY, 4, 2, INK);
+  p.rect(16.5, 40 + OY, 4, 2, INK);
+  thick(p, 17, 14, 21, 20, 2.4, 2); // Arm zum Speer
+}
+
 export function createTitleTextures(scene) {
+  makeTexture(scene, 'title-sil-herkules', 30, 54, drawBrahmSil, { px: 1 });
+  makeTexture(scene, 'title-sil-yannick', 30, 54, drawYanndalfSil, { px: 1 });
+  makeTexture(scene, 'title-sil-athene', 30, 54, drawArisienneSil, { px: 1 });
   makeTexture(scene, 'bg-title', W, H, drawTitle);
   makeTexture(scene, 'fx-ember', 1, 1, (p) => p.px(0, 0, '#ffffff'));
   makeTexture(scene, 'fx-glow', 120, 40, drawGlow);
