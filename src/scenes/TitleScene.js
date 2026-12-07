@@ -4,6 +4,7 @@ import { createScreenTextures } from '../art/screens.js';
 import { createTitleTextures, RIFT, HOUSES, hillTop } from '../art/titleArt.js';
 import { Animator } from '../objects/Animator.js';
 import { goldTitle, goldButton, BUTTON_FONT } from '../ui/gameStyle.js';
+import { DIFFICULTIES, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from '../data/difficulty.js';
 
 const TITLE = "Yanndalf's Revenge";
 const S = 2; // ein Kunst-Pixel des Hintergrunds = 2 Bildschirm-Pixel
@@ -189,8 +190,34 @@ export class TitleScene extends Phaser.Scene {
 
     const start = () => this.scene.start('HeroSelectScene');
     goldButton(this, 1100, 650, 'Spielen', { pulse: true, onClick: start }).setDepth(11);
+    this.createDifficultyChoice();
     this.input.keyboard.once('keydown-ENTER', start);
     this.input.keyboard.once('keydown-SPACE', start);
+  }
+  // Schwierigkeit wählen: drei kleine Knöpfe über «Spielen», die gewählte Stufe leuchtet
+  createDifficultyChoice() {
+    let chosen = loadDifficulty();
+    this.add
+      .text(1100, 548, 'Schwierigkeit', { fontFamily: BUTTON_FONT, fontSize: '16px', fontStyle: '700', color: '#f8e0c8', stroke: '#1a0406', strokeThickness: 4 })
+      .setOrigin(0.5)
+      .setDepth(11);
+    const buttons = {};
+    const refresh = () => {
+      for (const id of DIFFICULTY_ORDER) buttons[id].setAlpha(id === chosen ? 1 : 0.45);
+    };
+    DIFFICULTY_ORDER.forEach((id, i) => {
+      buttons[id] = goldButton(this, 990 + i * 110, 584, DIFFICULTIES[id].name, {
+        width: 104,
+        height: 48,
+        fontSize: 17,
+        onClick: () => {
+          chosen = id;
+          saveDifficulty(id);
+          refresh();
+        },
+      }).setDepth(11);
+    });
+    refresh();
   }
   update(time, delta) {
     // Die Scharen steigen aus dem Spalt und marschieren auf die Helden zu

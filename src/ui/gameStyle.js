@@ -69,9 +69,15 @@ export function goldButton(scene, x, y, label, { width = 260, height = 84, fontS
   };
   btn.on('pointerover', () => btn.hover(true));
   btn.on('pointerout', () => btn.hover(false));
+  const textY = text.y;
   btn.press = () => {
+    // kurz eingedrückt, dann wieder oben
     plate.y = 3;
-    text.y += 4;
+    text.y = textY + 4;
+    scene.time.delayedCall(140, () => {
+      plate.y = 0;
+      text.y = textY;
+    });
   };
   if (onClick)
     btn.on('pointerdown', () => {

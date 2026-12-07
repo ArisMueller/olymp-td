@@ -1,4 +1,4 @@
-﻿// Die Wellen der Karte 1.
+// Die Wellen der Karte 1.
 // Jede Welle besteht aus Gruppen: welcher Gegner, wie viele,
 // und wie viele Millisekunden zwischen zwei Gegnern liegen.
 // Die Gruppen einer Welle kommen nacheinander.
@@ -10,20 +10,22 @@ export const WAVE_HEALTH_GROWTH = 0.12;
 export const WAVES_MAP1 = [
   // 1: Aufwärmen
   [{ type: 'soldier', count: 6, gap: 1000 }],
-  // 2: die ersten Satyrn
+  // 2: die ersten Satyrn (schnell: ein Held allein erwischt nicht alle, ab hier braucht man Türme)
   [
-    { type: 'soldier', count: 6, gap: 800 },
-    { type: 'satyr', count: 5, gap: 600 },
+    { type: 'soldier', count: 8, gap: 700 },
+    { type: 'satyr', count: 8, gap: 450 },
   ],
   // 3: Skelette
   [
-    { type: 'skeleton', count: 6, gap: 1000 },
-    { type: 'soldier', count: 6, gap: 600 },
+    { type: 'skeleton', count: 8, gap: 800 },
+    { type: 'soldier', count: 8, gap: 500 },
+    { type: 'satyr', count: 4, gap: 400 },
   ],
   // 4: Gepanzerte Hopliten
   [
-    { type: 'soldier', count: 8, gap: 600 },
-    { type: 'hoplite', count: 3, gap: 1800 },
+    { type: 'soldier', count: 10, gap: 500 },
+    { type: 'hoplite', count: 4, gap: 1400 },
+    { type: 'satyr', count: 6, gap: 400 },
   ],
   // 5: Harpyien
   [

@@ -72,7 +72,7 @@ export const HEROES = {
         cooldown: 12000,
         castRange: 350,
         radius: 75,
-        damage: 90,
+        damage: 115,
         desc: 'Wirft einen Felsen an die Stelle der Maus.',
       },
     ],
@@ -85,7 +85,7 @@ export const HEROES = {
     size: 0.9, // etwas kleiner
     color: 0x3d7fe0, // blau
     health: 300,
-    damage: 20,
+    damage: 17, // etwas weniger als die anderen: er ist schneller und trifft aus der Ferne
     attackDelay: 1000,
     attackRange: 170,
     pierceEvery: 3, // jeder dritte Speer durchbohrt das Ziel ...

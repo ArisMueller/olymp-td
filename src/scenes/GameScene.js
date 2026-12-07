@@ -5,6 +5,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { WAVES_MAP1, WAVE_HEALTH_GROWTH } from '../data/waves.js';
 import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { GODS } from '../data/gods.js';
+import { DIFFICULTIES, loadDifficulty } from '../data/difficulty.js';
 import { RARITIES, GEAR, GEAR_COSTS, GEAR_SELL_REFUND, POTIONS, POTION_STACK } from '../data/items.js';
 import { WarBand } from '../objects/WarBand.js';
 import { Shop } from '../ui/Shop.js';
@@ -38,6 +39,10 @@ export class GameScene extends Phaser.Scene {
     this.god = GODS[this.godId];
     this.map = MAP1;
     this.waves = WAVES_MAP1;
+    // Schwierigkeit: auf dem Startbildschirm gewählt; zum Testen auch ?diff=easy|normal|hard
+    const testDiff = import.meta.env.DEV && new URLSearchParams(window.location.search).get('diff');
+    this.difficultyId = DIFFICULTIES[testDiff] ? testDiff : loadDifficulty();
+    this.diff = DIFFICULTIES[this.difficultyId];
 
     this.gold = this.map.startGold;
     // Nur auf dem eigenen PC zum Testen: ?gold=1000 gibt mehr Startgold
@@ -377,7 +382,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   updateHud() {
-    const hud = `Gold: ${this.gold}     Leben: ${this.lives}     Welle: ${this.waveIndex} / ${this.waves.length}`;
+    const hud = `Gold: ${this.gold}     Leben: ${this.lives}     Welle: ${this.waveIndex} / ${this.waves.length}     ${this.diff.name}`;
     if (this.hudText.text !== hud) this.hudText.setText(hud);
 
     const hint =
@@ -1268,8 +1273,10 @@ export class GameScene extends Phaser.Scene {
     // Aus den Gruppen der Welle eine Liste machen: welcher Gegner, nach welcher Wartezeit
     const wave = this.waves[this.waveIndex];
     for (const group of wave) {
-      for (let i = 0; i < group.count; i++) {
-        this.spawnQueue.push({ type: group.type, wait: group.gap });
+      // Schwierigkeit: mehr Gegner pro Gruppe (Bosse bleiben einzeln)
+      const count = ENEMIES[group.type].boss ? group.count : Math.max(1, Math.round(group.count * this.diff.count));
+      for (let i = 0; i < count; i++) {
+        this.spawnQueue.push({ type: group.type, wait: group.gap * (this.diff.gap || 1) });
       }
     }
     this.spawnTimer = 0;
@@ -1284,8 +1291,14 @@ export class GameScene extends Phaser.Scene {
     if (this.spawnTimer > 0) return;
 
     const next = this.spawnQueue.shift();
-    const stats = ENEMIES[next.type];
-    const healthFactor = 1 + WAVE_HEALTH_GROWTH * (this.waveIndex - 1);
+    const base = ENEMIES[next.type];
+    // Schwierigkeit: mehr Schaden (Nah- und Fernkampf) und mehr Leben
+    const stats = {
+      ...base,
+      damage: base.damage * this.diff.damage,
+      ranged: base.ranged && { ...base.ranged, damage: base.ranged.damage * this.diff.damage },
+    };
+    const healthFactor = (1 + (this.diff.growth ?? WAVE_HEALTH_GROWTH) * (this.waveIndex - 1)) * this.diff.health;
     this.enemies.push(new Enemy(this, stats, this.map.path, healthFactor));
     this.spawnTimer = next.wait;
     if (!this.seenTypes.has(next.type)) {
@@ -1847,6 +1860,9 @@ export class GameScene extends Phaser.Scene {
       ['upgrade', 5],
       ['upgrade', 9],
     ];
+    // Testschalter zum Messen der Balance: ?notowers (Held allein), ?nogod, ?noitems
+    const q = new URLSearchParams(window.location.search);
+    if (q.has('notowers')) plan.length = 0;
     let step = 0;
     const costOf = (action) => {
       const entry = this.spotCircles[action[1]];
@@ -1882,7 +1898,7 @@ export class GameScene extends Phaser.Scene {
             step += 1;
           }
           // Ab Welle 3: auch beim Händler einkaufen (ein Nektar, dann Ausrüstung kaufen und aufwerten)
-          if (this.waveIndex >= 2) {
+          if (this.waveIndex >= 2 && !q.has('noitems')) {
             if (!h.potions.some((p) => p && p.id === 'nectar') && this.gold >= POTIONS.nectar.cost + 40) {
               this.buyPotion('nectar');
             }
@@ -1928,7 +1944,7 @@ export class GameScene extends Phaser.Scene {
           // Götterkräfte: sobald bereit, auf den vordersten Gegner
           const front = this.enemies.reduce((b, e) => (e.targetable && (!b || e.traveled > b.traveled) ? e : b), null);
           this.god.powers.forEach((p, i) => {
-            if (front && this.godCooldowns[i] <= 0) this.useGodPower(i, front.x, front.y);
+            if (front && this.godCooldowns[i] <= 0 && !q.has('nogod')) this.useGodPower(i, front.x, front.y);
           });
         } else if (!h.moveTarget && Math.hypot(anchor.x - h.x, anchor.y - h.y) > 40) {
           h.orderMove(anchor.x, anchor.y);
