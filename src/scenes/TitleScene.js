@@ -104,9 +104,6 @@ export class TitleScene extends Phaser.Scene {
         walk: Math.random(),
       });
     }
-    // Der Riesenkrebs kriecht gerade aus dem Spalt
-    this.crab = this.add.image((RIFT.x + 50) * S, (RIFT.y + 4) * S, 'enemy-crab').setTint(0x6a2c2c).setOrigin(0.5, 1).setScale(0.6);
-    this.crabAnim = new Animator(this.crab, 'enemy-crab');
     // Harpyien kreisen über dem Spalt
     this.harpies = [0, 1, 2, 3].map((i) => {
       const img = this.add.image(0, 0, 'enemy-harpy').setTint(0x4a1c20).setScale(0.6).setDepth(3);
@@ -202,8 +199,6 @@ export class TitleScene extends Phaser.Scene {
       f.img.setAlpha(Math.min(1, f.t * 10, (1 - f.t) * 6));
       f.anim.show({ moving: true, phase: f.walk });
     }
-    this.crab.y = (RIFT.y + 4) * S + Math.sin(time * 0.002) * 2;
-    this.crabAnim.show({ moving: true, phase: time * 0.001 });
 
     this.harpies.forEach((h) => {
       const a = time * 0.0005 + h.phase;
