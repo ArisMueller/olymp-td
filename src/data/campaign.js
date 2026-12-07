@@ -1,0 +1,73 @@
+// Der Weg durch das ganze Spiel: die Karten der Reihe nach, mit Ort auf der Landkarte (MapScene)
+// und der kurzen Geschichte, die vor der Karte erscheint.
+// ready: false = die Karte gibt es noch nicht (auf der Landkarte steht dann «bald»).
+//
+// Entscheide (Auswahl 07.12.): A2 Landkarte zwischen den Karten, S1 Sterne nach übrigen Leben,
+// G1 jede Karte mit eigenem Startgold, H1 gleicher Held fürs ganze Spiel,
+// D2 Schwierigkeit vor jeder Karte (und beim Weiterspielen) änderbar, T1 vorläufige Geschichte.
+
+export const CAMPAIGN = [
+  {
+    id: 'map1',
+    name: 'Das Küstendorf',
+    at: { x: 902, y: 352 }, // Ort auf der Landkarte (Bildschirm-Pixel)
+    won: 'Das Küstendorf ist gerettet!', // steht auf dem Siegbild
+    story: null, // Karte 1 beginnt direkt nach der Götterwahl
+  },
+  {
+    id: 'map2',
+    name: 'Der Bergpass',
+    at: { x: 574, y: 196 },
+    won: 'Der Bergpass ist frei!',
+    // VORLÄUFIG (T1): im Februar mit Insider-Witzen fertig schreiben
+    story:
+      'Das Küstendorf ist gerettet! Doch die Flüchtlinge erzählen Schreckliches: ' +
+      'Am Bergpass stehen Hirten und Ziegen plötzlich als Statuen am Wegrand, ' +
+      'und aus dem alten Tempel auf dem Felsen leuchten grüne Augen.\n\n' +
+      'Medusa ist erwacht. Ihre Steinwächter, die Schatten gefallener Krieger und ' +
+      'die Stymphalischen Vögel ziehen durch den Pass hinunter ins Bergdorf.',
+  },
+  {
+    id: 'map3',
+    name: 'Das Labyrinth',
+    at: { x: 790, y: 610 },
+    ready: false,
+  },
+  {
+    id: 'map4',
+    name: 'Der Eingang zur Unterwelt',
+    at: { x: 404, y: 600 },
+    ready: false,
+  },
+];
+
+export function campaignEntry(id) {
+  return CAMPAIGN.find((m) => m.id === id) || null;
+}
+
+// Welche Karte nach dieser kommt (null nach der letzten)
+export function nextMapId(id) {
+  const i = CAMPAIGN.findIndex((m) => m.id === id);
+  return i >= 0 && i + 1 < CAMPAIGN.length ? CAMPAIGN[i + 1].id : null;
+}
+
+// Sterne nach übrigen Leben (S1): 18 oder mehr = 3, 10 bis 17 = 2, sonst 1
+export function starsForLives(lives) {
+  if (lives >= 18) return 3;
+  if (lives >= 10) return 2;
+  return 1;
+}
+
+// Was vom Helden auf die nächste Karte mitkommt (Stufe, Fähigkeiten, Items, Trophäen)
+export function heroProgress(hero) {
+  return {
+    level: hero.level,
+    xp: hero.xp,
+    skillPoints: hero.skillPoints,
+    ranks: [...hero.ranks],
+    gear: [...hero.gear],
+    chest: [...hero.chest],
+    potions: hero.potions.map((p) => (p ? { ...p } : p)),
+    trophies: [...hero.trophies],
+  };
+}

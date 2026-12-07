@@ -1,6 +1,8 @@
 // Spielstand speichern und laden (im Browser, nur auf diesem PC).
 // Gespeichert wird nach jeder geschafften Welle, also immer zu Beginn einer Bauphase.
 // Beim Weiterspielen geht es genau dort weiter.
+// Nach einer geschafften Karte gibt es einen Stand «zwischen den Karten» (between: true):
+// Dann geht es beim Weiterspielen auf der Landkarte weiter.
 
 const KEY = 'olymp-td-save';
 const VERSION = 1; // wenn sich der Aufbau ändert, wird ein alter Spielstand nicht mehr geladen
@@ -20,6 +22,8 @@ export function saveGame(scene) {
     lives: scene.lives,
     godCooldowns: scene.godCooldowns,
     seenTypes: [...scene.seenTypes],
+    stars: scene.stars || {}, // Sterne der schon geschafften Karten
+
     towers: scene.spotCircles
       .map((entry, spot) => {
         const t = entry.tower;
@@ -43,6 +47,16 @@ export function saveGame(scene) {
     localStorage.setItem(KEY, JSON.stringify(data));
   } catch {
     // Speichern geht nicht (z. B. privates Fenster): Spiel läuft trotzdem weiter
+  }
+}
+
+// Stand zwischen zwei Karten: Held mit allem, was er mitnimmt, Sterne und welche Karte als Nächstes kommt
+// (campaign: { heroId, nextMap, stars, seenTypes, hero })
+export function saveCampaign(campaign) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ v: VERSION, savedAt: Date.now(), between: true, ...campaign }));
+  } catch {
+    // Speichern geht nicht: Spiel läuft trotzdem weiter
   }
 }
 

@@ -5,6 +5,7 @@ import { TitleScene } from './scenes/TitleScene.js';
 import { HeroSelectScene } from './scenes/HeroSelectScene.js';
 import { GodSelectScene } from './scenes/GodSelectScene.js';
 import { GameScene } from './scenes/GameScene.js';
+import { MapScene } from './scenes/MapScene.js';
 import { GalleryScene } from './scenes/GalleryScene.js'; // nur zum Testen (?gallery)
 
 // Erst die Schriften laden, dann das Spiel starten (sonst erscheint kurz eine Ersatzschrift)
@@ -27,6 +28,6 @@ function startGame() {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    scene: [TitleScene, HeroSelectScene, GodSelectScene, GameScene, GalleryScene],
+    scene: [TitleScene, HeroSelectScene, GodSelectScene, GameScene, MapScene, GalleryScene],
   });
 }

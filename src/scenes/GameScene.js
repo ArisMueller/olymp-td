@@ -7,7 +7,9 @@ import { WAVES_MAP1, WAVES_MAP2, WAVE_HEALTH_GROWTH } from '../data/waves.js';
 import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { GODS } from '../data/gods.js';
 import { DIFFICULTIES, loadDifficulty } from '../data/difficulty.js';
-import { saveGame, clearSave } from '../data/save.js';
+import { saveGame, clearSave, saveCampaign } from '../data/save.js';
+import { campaignEntry, nextMapId, starsForLives, heroProgress } from '../data/campaign.js';
+import { goldButton, makeStarTextures, makeSoftGlow, BUTTON_FONT } from '../ui/gameStyle.js';
 import { RARITIES, GEAR, GEAR_COSTS, GEAR_SELL_REFUND, POTIONS, POTION_STACK, TROPHIES } from '../data/items.js';
 import { WarBand } from '../objects/WarBand.js';
 import { Shop } from '../ui/Shop.js';
@@ -46,8 +48,10 @@ export class GameScene extends Phaser.Scene {
 
   create(data) {
     // data.resume: gespeicherter Spielstand (Weiterspielen), sonst ein neues Spiel
+    // data.campaign: die nächste Karte nach einer geschafften (Held mit Stufe und Items kommt mit)
     const resume = data && data.resume;
-    this.heroId = (resume && resume.heroId) || (data && data.heroId) || 'herkules';
+    const campaign = !resume && data && data.campaign;
+    this.heroId = (resume && resume.heroId) || (campaign && campaign.heroId) || (data && data.heroId) || 'herkules';
     this.godId = (resume && resume.godId) || (data && data.godId) || 'zeus';
     this.god = GODS[this.godId];
     // Welche Karte: aus dem Spielstand, vom Startbildschirm oder zum Testen ?map=2
@@ -63,10 +67,13 @@ export class GameScene extends Phaser.Scene {
       this.waves = this.waves.map((wave) => wave.map((g) => (g.type === 'crab' ? { ...g, type: 'medusa' } : { ...g })));
       this.waves[4].unshift({ event: 'medusaOmen', count: 1, gap: 2500 });
     }
-    // Schwierigkeit: auf dem Startbildschirm gewählt; zum Testen auch ?diff=easy|normal|hard
+    // Schwierigkeit: auf dem Startbildschirm oder der Landkarte gewählt; zum Testen auch ?diff=easy|normal|hard.
+    // Sie gilt auch beim Weiterspielen (Entscheid D2: Wird es zu schwer, muss man nicht neu anfangen).
     const testDiff = import.meta.env.DEV && new URLSearchParams(window.location.search).get('diff');
-    this.difficultyId = DIFFICULTIES[testDiff] ? testDiff : resume && DIFFICULTIES[resume.difficultyId] ? resume.difficultyId : loadDifficulty();
+    this.difficultyId = DIFFICULTIES[testDiff] ? testDiff : loadDifficulty();
     this.diff = DIFFICULTIES[this.difficultyId];
+    // Sterne der schon geschafften Karten (für die Landkarte)
+    this.stars = { ...((resume && resume.stars) || (campaign && campaign.stars) || {}) };
 
     this.gold = this.map.startGold;
     // Testlink: ?gold=1000 gibt mehr Startgold
@@ -79,7 +86,7 @@ export class GameScene extends Phaser.Scene {
     if (testStart > 1) this.waveIndex = Math.min(this.waves.length, testStart) - 1;
     // Testläufe speichern nicht (sonst wäre der echte Spielstand weg)
     const q = new URLSearchParams(window.location.search);
-    this.testRun = this.testMedusa || testStart > 1 || !!testGold || q.has('trophy') || !!testMap;
+    this.testRun = this.testMedusa || testStart > 1 || !!testGold || q.has('trophy') || q.has('landkarte') || !!testMap;
     this.spawnQueue = []; // Gegner, die in der aktuellen Welle noch kommen
     this.spawnTimer = 0;
     this.state = 'playing'; // 'playing', 'won' oder 'lost'
@@ -121,6 +128,10 @@ export class GameScene extends Phaser.Scene {
     if (resume) {
       this.restoreSave(resume);
       this.announce(`Weiter geht's: ${this.waveIndex} von ${this.waves.length} Wellen geschafft. Bauphase!`);
+    } else if (campaign) {
+      this.applyCampaign(campaign);
+      if (!this.testRun) saveGame(this); // «Weiterspielen» führt jetzt auf diese Karte
+      this.announce(`${this.map.name}: ${HEROES[this.heroId].name} ist da, mit Stufe ${this.hero.level} und allen Items. Bauphase!`);
     } else {
       if (!this.testRun) clearSave(); // ein neues Spiel ersetzt den alten Spielstand
       this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
@@ -435,6 +446,29 @@ export class GameScene extends Phaser.Scene {
     this.updateInventory();
     this.updateHud();
   }
+
+  // Neue Karte nach einer geschafften: Der Held bringt Stufe, Fähigkeiten, Items und Trophäen mit.
+  // Gold, Leben und Türme beginnen neu (Entscheid G1), die Abklingzeiten sind bereit.
+  applyCampaign(c) {
+    const h = this.hero;
+    const p = c.hero;
+    Object.assign(h, {
+      level: p.level,
+      xp: p.xp,
+      skillPoints: p.skillPoints,
+      ranks: [...p.ranks],
+      gear: [...p.gear],
+      chest: [...p.chest],
+      potions: p.potions.map((x) => (x ? { ...x } : x)),
+      trophies: [...(p.trophies || [])],
+    });
+    h.health = h.maxHealth;
+    this.seenTypes = new Set(c.seenTypes || []);
+    this.updateHeroPanel();
+    this.updateInventory();
+    this.updateHud();
+  }
+
   // ---------- Anzeige oben, Wellen-Knopf ----------
 
   createHud() {
@@ -2052,32 +2086,123 @@ export class GameScene extends Phaser.Scene {
 
   endGame(won) {
     this.state = won ? 'won' : 'lost';
-    // Sieg: Karte fertig, Spielstand weg. Niederlage: der Stand nach der letzten geschafften Welle bleibt,
-    // so kann man auf dem Startbildschirm mit «Weiterspielen» die verlorene Welle nochmals versuchen.
-    if (won && !this.testRun) clearSave();
     this.menu.close();
     this.shop.close();
     this.stopAiming();
     this.updateHud();
     this.hideRange();
+    if (won) {
+      this.showVictory();
+      return;
+    }
 
+    // Niederlage: der Stand nach der letzten geschafften Welle bleibt,
+    // so kann man auf dem Startbildschirm mit «Weiterspielen» die verlorene Welle nochmals versuchen
+    // (auch mit leichterer Schwierigkeit).
     this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.6).setDepth(50);
     this.add
-      .text(640, 320, won ? 'Sieg! Das Küstendorf ist gerettet.' : 'Die Unterwelt hat das Dorf erobert.', {
+      .text(640, 320, 'Die Unterwelt hat das Dorf erobert.', {
         fontFamily: FONT,
         fontSize: '42px',
-        color: won ? '#e9c25a' : '#ff8a7a',
+        color: '#ff8a7a',
       })
       .setOrigin(0.5)
       .setDepth(51);
     this.add
-      .text(640, 390, won ? 'Klicken, um zum Startbildschirm zu gehen' : 'Klicken: Auf dem Startbildschirm kannst du die Welle nochmals versuchen', { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc' })
+      .text(640, 390, 'Klicken: Auf dem Startbildschirm kannst du die Welle nochmals versuchen', { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc' })
+      .setOrigin(0.5)
+      .setDepth(51);
+    this.add
+      .text(640, 428, 'Zu schwer? Dort kannst du auch die Schwierigkeit ändern.', { fontFamily: FONT, fontSize: '18px', color: '#bfae9c' })
       .setOrigin(0.5)
       .setDepth(51);
 
     // Kurz warten, damit ein Klick im Spiel nicht sofort neu startet
     this.time.delayedCall(400, () => {
       this.input.once('pointerdown', () => this.scene.start('TitleScene'));
+    });
+  }
+
+  // Sieg: Sterne nach übrigen Leben (S1). Der Held nimmt Stufe, Items und Trophäen mit auf die nächste Karte;
+  // gespeichert wird ein Stand «zwischen den Karten», weiter geht es auf der Landkarte.
+  showVictory() {
+    const stars = starsForLives(this.lives);
+    this.stars[this.mapId] = Math.max(stars, this.stars[this.mapId] || 0);
+    const campaign = {
+      heroId: this.heroId,
+      lastMap: this.mapId,
+      nextMap: nextMapId(this.mapId),
+      stars: { ...this.stars },
+      seenTypes: [...this.seenTypes],
+      hero: heroProgress(this.hero),
+    };
+    if (!this.testRun) saveCampaign(campaign);
+
+    const entry = campaignEntry(this.mapId);
+    const D = 50;
+    makeStarTextures(this);
+    makeSoftGlow(this);
+    this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.65).setDepth(D);
+    // Lichtstrahlen hinter den Sternen
+    const glow = this.add.image(640, 290, 'fx-soft-glow').setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(560, 300).setAlpha(0).setDepth(D);
+    this.tweens.add({ targets: glow, alpha: 0.55, duration: 900 });
+    const title = this.add
+      .text(640, 170, `Sieg! ${entry ? entry.won : ''}`, {
+        fontFamily: BUTTON_FONT,
+        fontSize: '46px',
+        fontStyle: '700',
+        color: '#ffd860',
+        stroke: '#3a0a06',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setDepth(D + 1)
+      .setScale(0.6)
+      .setAlpha(0);
+    this.tweens.add({ targets: title, scale: 1, alpha: 1, duration: 500, ease: 'Back.easeOut' });
+
+    // Drei Sterne, die geschafften springen nacheinander hinein
+    for (let i = 0; i < 3; i++) {
+      const x = 640 + (i - 1) * 110;
+      const y = i === 1 ? 278 : 296;
+      this.add.image(x, y, 'ui-star-empty').setScale(1.4).setDepth(D + 1);
+      if (i >= stars) continue;
+      const star = this.add.image(x, y, 'ui-star').setScale(0).setDepth(D + 2);
+      this.tweens.add({
+        targets: star,
+        scale: 1.4,
+        delay: 600 + i * 380,
+        duration: 420,
+        ease: 'Back.easeOut',
+        onStart: () =>
+          particles(this, x, y, {
+            texture: 'fx-spark', count: 12, speed: [60, 160], life: 500, tint: [0xffd860, 0xffffff], scale: [1.2, 0.1], depth: D + 3,
+          }),
+      });
+    }
+
+    const info = [
+      `${this.lives} von ${this.map.startLives} Leben übrig`,
+      `${HEROES[this.heroId].name} (Stufe ${this.hero.level}) nimmt alle Items mit auf die nächste Karte.`,
+    ];
+    this.add
+      .text(640, 410, info.join('\n'), { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc', align: 'center', lineSpacing: 8 })
+      .setOrigin(0.5)
+      .setDepth(D + 1);
+    if (this.testRun) {
+      this.add
+        .text(640, 470, '(Testlauf: wird nicht gespeichert)', { fontFamily: FONT, fontSize: '16px', color: '#bfae9c' })
+        .setOrigin(0.5)
+        .setDepth(D + 1);
+    }
+
+    // Kurz warten, damit ein Klick im Spiel nicht sofort weiterführt
+    this.time.delayedCall(900, () => {
+      goldButton(this, 640, 560, 'Zur Landkarte', {
+        width: 320,
+        pulse: true,
+        onClick: () => this.scene.start('MapScene', { campaign, arrived: true }),
+      }).setDepth(D + 2);
     });
   }
 

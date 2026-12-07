@@ -8,6 +8,25 @@ import { DIFFICULTIES, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from '
 import { loadGame } from '../data/save.js';
 import { HEROES } from '../data/heroes.js';
 import { WAVES_MAP1, WAVES_MAP2 } from '../data/waves.js';
+import { campaignEntry } from '../data/campaign.js';
+import { GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS } from '../data/items.js';
+
+// Nur zum Testen (?landkarte): ein Held nach Karte 1 (oder nach Karte 2) mit ein paar Items
+function testCampaign(heroId, end) {
+  const gear = new Array(GEAR_SLOTS).fill(null);
+  gear[0] = { id: 'sword', rarity: 2, spent: 300 };
+  gear[1] = { id: 'belt', rarity: 1, spent: 150 };
+  const potions = new Array(POTION_SLOTS).fill(null);
+  potions[0] = { id: 'nectar', count: 2 };
+  return {
+    heroId,
+    lastMap: end ? 'map2' : 'map1',
+    nextMap: end ? 'map3' : 'map2',
+    stars: end ? { map1: 2, map2: 3 } : { map1: 2 },
+    seenTypes: ['soldier', 'satyr'],
+    hero: { level: end ? 9 : 5, xp: 0, skillPoints: 1, ranks: [2, 1, 1], gear, chest: new Array(CHEST_SLOTS).fill(null), potions, trophies: end ? ['medusaHead'] : [] },
+  };
+}
 
 const TITLE = "Yanndalf's Revenge";
 const S = 2; // ein Kunst-Pixel des Hintergrunds = 2 Bildschirm-Pixel
@@ -20,6 +39,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create() {
+    this.refreshContinue = null;
     // Testmodi (nur auf dem eigenen PC): direkt ins Spiel oder in die Bildergalerie
     const params = new URLSearchParams(window.location.search);
     if (import.meta.env.DEV && (params.has('autotest') || params.has('fxdemo'))) {
@@ -28,6 +48,12 @@ export class TitleScene extends Phaser.Scene {
     }
     if (import.meta.env.DEV && params.has('gallery')) {
       this.scene.start('GalleryScene');
+      return;
+    }
+    // ?landkarte: Landkarte nach Karte 1 (Held wandert zum Bergpass); ?landkarte=ende: nach Karte 2 (Fortsetzung folgt)
+    if (import.meta.env.DEV && params.has('landkarte')) {
+      const end = params.get('landkarte') === 'ende';
+      this.scene.start('MapScene', { campaign: testCampaign(params.get('hero') || 'yannick', end), arrived: true });
       return;
     }
 
@@ -193,26 +219,36 @@ export class TitleScene extends Phaser.Scene {
 
     const start = () => this.scene.start('HeroSelectScene');
     const save = loadGame();
-    // Gibt es einen Spielstand, kommt «Weiterspielen» dazu (Enter/Leertaste spielen dann weiter)
-    const go = save ? () => this.scene.start('GameScene', { resume: save }) : start;
+    // Gibt es einen Spielstand, kommt «Weiterspielen» dazu (Enter/Leertaste spielen dann weiter).
+    // Zwischen zwei Karten geht es auf der Landkarte weiter, sonst mitten in der Karte.
+    const resume = () =>
+      save.between ? this.scene.start('MapScene', { campaign: save }) : this.scene.start('GameScene', { resume: save });
+    const go = save ? resume : start;
     if (save) this.createContinue(save, go);
     goldButton(this, 1100, 650, save ? 'Neues Spiel' : 'Spielen', { pulse: !save, onClick: start }).setDepth(11);
     this.createDifficultyChoice();
     this.input.keyboard.once('keydown-ENTER', go);
     this.input.keyboard.once('keydown-SPACE', go);
   }
-  // Knopf «Weiterspielen» mit einer Zeile, wo man steht (Held, Welle, Schwierigkeit)
+  // Knopf «Weiterspielen» mit einer Zeile, wo man steht (Held, Karte, Welle, Schwierigkeit).
+  // Die Schwierigkeit ist die gerade gewählte: Sie gilt auch beim Weiterspielen (Entscheid D2).
   createContinue(save, go) {
     goldButton(this, 1100, 420, 'Weiterspielen', { width: 290, pulse: true, onClick: go }).setDepth(11);
     const hero = HEROES[save.heroId] ? HEROES[save.heroId].name : '';
-    const diff = DIFFICULTIES[save.difficultyId] ? DIFFICULTIES[save.difficultyId].name : '';
-    const waves = save.map === 'map2' ? WAVES_MAP2 : WAVES_MAP1;
-    const mapName = save.map === 'map2' ? 'Bergpass · ' : '';
-    const info = `${mapName}${hero} · Welle ${save.waveIndex + 1}/${waves.length} · ${diff}`;
-    this.add
-      .text(1100, 478, info, { fontFamily: BUTTON_FONT, fontSize: '16px', fontStyle: '700', color: '#f8e0c8', stroke: '#1a0406', strokeThickness: 4 })
+    const where = () => {
+      if (save.between) {
+        const next = campaignEntry(save.nextMap);
+        return `${hero} · Stufe ${save.hero.level} · Landkarte${next && next.ready !== false ? ` → ${next.name}` : ''}`;
+      }
+      const waves = save.map === 'map2' ? WAVES_MAP2 : WAVES_MAP1;
+      const mapName = save.map === 'map2' ? 'Bergpass · ' : '';
+      return `${mapName}${hero} · Welle ${save.waveIndex + 1}/${waves.length} · ${DIFFICULTIES[loadDifficulty()].name}`;
+    };
+    const info = this.add
+      .text(1100, 478, where(), { fontFamily: BUTTON_FONT, fontSize: '16px', fontStyle: '700', color: '#f8e0c8', stroke: '#1a0406', strokeThickness: 4 })
       .setOrigin(0.5)
       .setDepth(11);
+    this.refreshContinue = () => info.setText(where());
   }
 
   // Schwierigkeit wählen: drei kleine Knöpfe über «Spielen», die gewählte Stufe leuchtet
@@ -235,6 +271,7 @@ export class TitleScene extends Phaser.Scene {
           chosen = id;
           saveDifficulty(id);
           refresh();
+          if (this.refreshContinue) this.refreshContinue();
         },
       }).setDepth(11);
     });

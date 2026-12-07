@@ -126,8 +126,55 @@ function makeGoldButton(scene, W, H) {
   return key;
 }
 
-// Weiches oranges Glühen hinter dem Knopf
-function makeButtonGlow(scene) {
+// Sterne für die Bewertung einer Karte: 'ui-star' (gold) und 'ui-star-empty' (dunkel), 64 × 64
+export function makeStarTextures(scene) {
+  const draw = (key, full) => {
+    if (scene.textures.exists(key)) return;
+    const tex = scene.textures.createCanvas(key, 64, 64);
+    const c = tex.getContext();
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 13 : 29;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      c.lineTo(32 + Math.cos(a) * r, 34 + Math.sin(a) * r);
+    }
+    c.closePath();
+    if (full) {
+      const g = c.createLinearGradient(0, 6, 0, 60);
+      g.addColorStop(0, '#fff6c8');
+      g.addColorStop(0.45, '#ffd860');
+      g.addColorStop(1, '#c8701a');
+      c.fillStyle = g;
+    } else {
+      c.fillStyle = '#3a2c22';
+    }
+    c.fill();
+    c.lineWidth = 4;
+    c.lineJoin = 'round';
+    c.strokeStyle = full ? '#4a1e08' : '#1c130d';
+    c.stroke();
+    tex.refresh();
+  };
+  draw('ui-star', true);
+  draw('ui-star-empty', false);
+}
+
+// Rundes, weiches goldenes Leuchten ('fx-soft-glow', 128 × 128), z. B. hinter den Sternen
+export function makeSoftGlow(scene) {
+  if (scene.textures.exists('fx-soft-glow')) return;
+  const tex = scene.textures.createCanvas('fx-soft-glow', 128, 128);
+  const c = tex.getContext();
+  const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255, 200, 90, 1)');
+  g.addColorStop(0.5, 'rgba(255, 150, 40, 0.45)');
+  g.addColorStop(1, 'rgba(255, 120, 20, 0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128);
+  tex.refresh();
+}
+
+// Weiches oranges Glühen hinter dem Knopf ('fx-btn-glow')
+export function makeButtonGlow(scene) {
   if (scene.textures.exists('fx-btn-glow')) return;
   const tex = scene.textures.createCanvas('fx-btn-glow', 128, 64);
   const c = tex.getContext();
