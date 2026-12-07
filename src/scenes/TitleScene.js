@@ -185,8 +185,8 @@ export class TitleScene extends Phaser.Scene {
       [0, -2, 0xd8582a],
       [-2, 0, 0x7a2412],
     ];
-    // Die echten Spielfiguren (art/units.js), vom Feuer im Rücken angeleuchtet: etwas abgedunkelt,
-    // damit sie zur Nacht passen, aber man erkennt sie an Farben und Waffen
+    // Die echten Spielfiguren (art/units.js) als dunkle Schattenrisse mit glühendem Saum:
+    // man erkennt sie an ihren Umrissen und Waffen (Keule, Schild, Speer)
     this.heroes = [
       ['herkules', 228],
       ['yannick', 256],
@@ -200,7 +200,7 @@ export class TitleScene extends Phaser.Scene {
       const parts = RIMS.map(([dx, dy, color]) =>
         this.add.image(x + dx, y + dy, key).setTint(color).setTintMode(Phaser.TintModes.FILL).setDepth(5)
       );
-      parts.push(this.add.image(x, y, key).setTint(0xb08878).setDepth(6));
+      parts.push(this.add.image(x, y, key).setTint(0x1a090b).setTintMode(Phaser.TintModes.FILL).setDepth(6));
       for (const img of parts) img.setOrigin(0.5, 1).setScale(scale);
       return { parts, baseY: y, phase: i * 1.7 };
     });
