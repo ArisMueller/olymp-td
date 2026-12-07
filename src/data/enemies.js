@@ -16,6 +16,10 @@
 // livesCost   = so viele Leben kostet es, wenn er das Stadttor erreicht (normal 1)
 // boss        = grosser Gegner mit eigenem Lebensbalken oben
 // intro       = Hinweis, der beim ersten Auftauchen erscheint
+// swarm       = Schwarm-Vogel: jeder fliegt etwas anders hoch, damit der Schwarm nicht wie eine Linie aussieht
+// hover       = schwebt (Geist): wippt sanft auf und ab statt Schritte zu machen
+// blunt       = schlägt dumpf zu (Funken wie bei einer Keule)
+// featherTint = Farbe der Federn, wenn ein Flieger abstürzt
 
 export const ENEMIES = {
   soldier: {
@@ -114,6 +118,58 @@ export const ENEMIES = {
     livesCost: 10,
     boss: true,
     intro: 'BOSS: der Riesenkrebs! Dicker Panzer, nur Magie hilft richtig',
+  },
+
+  // ---------- Neue Gegner vom Bergpass (Karte 2) ----------
+
+  // Lebende Statue: von Medusas Zauber erweckt. Langsam, sehr zäh, Pfeile prallen fast ab.
+  golem: {
+    sprite: 'golem', // Bild in art/foes2.js
+    name: 'Steinwächter',
+    health: 240,
+    speed: 32,
+    reward: 26,
+    damage: 14,
+    attackDelay: 1500,
+    size: 30,
+    color: 0x9a8a72,
+    armor: 0.8,
+    blunt: true,
+    intro: 'Steinwächter: langsam und sehr zäh, Pfeile prallen fast ab. Tempel helfen!',
+  },
+
+  // Stymphalischer Vogel: kommt im Schwarm, wirft Bronzefedern auf Hopliten und Helden
+  crane: {
+    sprite: 'crane', // Bild in art/foes2.js
+    name: 'Stymphalischer Vogel',
+    health: 16,
+    speed: 100,
+    reward: 4,
+    damage: 0,
+    attackDelay: 1000,
+    size: 16,
+    color: 0xd09850,
+    flying: true,
+    swarm: true,
+    featherTint: [0xd09850, 0xffe0a0],
+    ranged: { damage: 3, range: 120, delay: 2000, key: 'fx-bronze-feather' },
+    intro: 'Stymphalische Vögel: ein ganzer Schwarm! Sie werfen Bronzefedern auf deine Hopliten',
+  },
+
+  // Schattengeist eines gefallenen Kriegers: Magie wirkt kaum, Pfeile und Hopliten schon
+  shade: {
+    sprite: 'shade', // Bild in art/foes2.js
+    name: 'Schatten-Hoplit',
+    health: 90,
+    speed: 62,
+    reward: 13,
+    damage: 7,
+    attackDelay: 1000,
+    size: 22,
+    color: 0x583c80,
+    magicResist: 0.75,
+    hover: true,
+    intro: 'Schattengeister: Magie wirkt kaum, aber Pfeile und Hopliten treffen sie',
   },
 
   // Medusa, Boss vom Bergpass (Karte 2). Ihre Fähigkeiten stehen in objects/Medusa.js.

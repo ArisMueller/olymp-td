@@ -66,63 +66,67 @@ export const WAVES_MAP1 = [
 ];
 
 // Die Wellen der Karte 2 (Bergpass), 10 Wellen.
-// VORLÄUFIG: Die neuen Gegner (lebende Statuen, Stymphalische Vögel, Schattengeister) kommen noch dazu.
+// Neue Gegner: Schatten-Hopliten (Welle 2), Stymphalische Vögel (Welle 3), Steinwächter (Welle 4).
 // In Welle 5 zeigt sich Medusa kurz als Vorbote, in Welle 10 kommt sie selbst.
 export const WAVES_MAP2 = [
-  // 1
+  // 1: Aufwärmen
   [
     { type: 'soldier', count: 10, gap: 700 },
     { type: 'satyr', count: 8, gap: 450 },
   ],
-  // 2
+  // 2: die ersten Schattengeister (Magie wirkt kaum)
   [
-    { type: 'skeleton', count: 10, gap: 700 },
-    { type: 'hoplite', count: 4, gap: 1400 },
+    { type: 'soldier', count: 8, gap: 600 },
+    { type: 'shade', count: 6, gap: 1100 },
   ],
-  // 3
+  // 3: ein Schwarm Stymphalischer Vögel
   [
-    { type: 'harpy', count: 8, gap: 800 },
-    { type: 'satyr', count: 10, gap: 400 },
+    { type: 'satyr', count: 8, gap: 450 },
+    { type: 'crane', count: 10, gap: 260 },
+    { type: 'skeleton', count: 6, gap: 700 },
   ],
-  // 4
+  // 4: Steinwächter (Pfeile prallen ab, Tempel helfen)
   [
-    { type: 'soldier', count: 12, gap: 500 },
-    { type: 'centaur', count: 5, gap: 1300 },
+    { type: 'soldier', count: 10, gap: 500 },
+    { type: 'golem', count: 3, gap: 2200 },
+    { type: 'shade', count: 6, gap: 900 },
   ],
   // 5: Medusa beobachtet euch
   [
     { event: 'medusaOmen', count: 1, gap: 2500 },
-    { type: 'hoplite', count: 6, gap: 1100 },
-    { type: 'harpy', count: 6, gap: 800 },
+    { type: 'hoplite', count: 4, gap: 1200 },
+    { type: 'crane', count: 12, gap: 240 },
     { type: 'skeleton', count: 10, gap: 500 },
   ],
-  // 6
+  // 6: Stein und Schatten zusammen (Pfeile und Magie werden beide gebraucht)
   [
-    { type: 'centaur', count: 6, gap: 1000 },
-    { type: 'harpy', count: 8, gap: 700 },
+    { type: 'golem', count: 4, gap: 1800 },
+    { type: 'shade', count: 10, gap: 700 },
   ],
-  // 7
+  // 7: zwei Schwärme und Zentauren
   [
-    { type: 'hoplite', count: 8, gap: 900 },
-    { type: 'satyr', count: 14, gap: 350 },
+    { type: 'crane', count: 12, gap: 240 },
+    { type: 'centaur', count: 6, gap: 1000 },
+    { type: 'crane', count: 12, gap: 240 },
   ],
   // 8
   [
-    { type: 'skeleton', count: 14, gap: 450 },
+    { type: 'shade', count: 12, gap: 600 },
+    { type: 'golem', count: 5, gap: 1500 },
+    { type: 'satyr', count: 12, gap: 350 },
+  ],
+  // 9: die grosse Armee
+  [
+    { type: 'golem', count: 6, gap: 1300 },
+    { type: 'crane', count: 14, gap: 220 },
+    { type: 'shade', count: 12, gap: 550 },
     { type: 'centaur', count: 6, gap: 900 },
-    { type: 'harpy', count: 8, gap: 600 },
   ],
-  // 9
+  // 10: Medusa mit ihren Statuen
   [
-    { type: 'hoplite', count: 8, gap: 900 },
-    { type: 'centaur', count: 8, gap: 800 },
-    { type: 'harpy', count: 10, gap: 550 },
-  ],
-  // 10: Medusa
-  [
-    { type: 'soldier', count: 12, gap: 500 },
+    { type: 'shade', count: 10, gap: 600 },
     { type: 'medusa', count: 1, gap: 3000 },
-    { type: 'skeleton', count: 10, gap: 600 },
-    { type: 'hoplite', count: 6, gap: 1100 },
+    { type: 'golem', count: 4, gap: 1500 },
+    { type: 'crane', count: 12, gap: 240 },
   ],
 ];

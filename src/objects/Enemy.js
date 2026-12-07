@@ -29,6 +29,7 @@ export class Enemy {
     this.dead = false;
     this.reachedEnd = false;
     this.flying = !!stats.flying;
+    this.flyLift = stats.swarm ? Math.random() * 14 - 4 : 0; // Schwarm: jeder Vogel fliegt etwas anders hoch
     this.revivesLeft = stats.revives || 0;
     this.downed = false; // liegt am Boden (Skelett vor dem Aufstehen)
     this.downTimer = 0;
@@ -63,7 +64,7 @@ export class Enemy {
 
   // Wo er gezeichnet wird (Flieger etwas höher als ihr Schatten)
   get drawY() {
-    return this.flying ? this.y - FLY_HEIGHT : this.y;
+    return this.flying ? this.y - FLY_HEIGHT - this.flyLift : this.y;
   }
 
   createShapes() {
@@ -73,7 +74,7 @@ export class Enemy {
 
     // Schatten am Boden (bei Fliegern weiter unten, damit man sieht, dass sie fliegen)
     this.shadow = scene.add
-      .ellipse(this.x, this.y, size * 1.1, size * 0.4, 0x000000, this.flying ? 0.3 : 0.25)
+      .ellipse(this.x, this.y, size * 1.1, size * 0.4, 0x000000, this.flying ? 0.3 : this.stats.hover ? 0.14 : 0.25)
       .setDepth(9);
 
     // Pixel-Figur (schaut nach rechts, nach links wird sie gespiegelt)
@@ -219,7 +220,7 @@ export class Enemy {
           const foe = this.blocker;
           this.lunge(foe.x);
           // Funken am Schild oder an der Rüstung (Bosse und Satyrn schlagen dumpf zu)
-          const blunt = this.stats.boss || this.stats.sprite === 'satyr';
+          const blunt = this.stats.boss || this.stats.blunt || this.stats.sprite === 'satyr';
           this.scene.hitFx((this.x + foe.x) / 2, foe.y - 14, blunt ? 'blunt' : 'blade', 0.6);
           foe.takeDamage(this.stats.damage); // danach kann blocker leer sein (falls er fällt)
           if (this.onMeleeHit) this.onMeleeHit(foe);
@@ -456,18 +457,21 @@ export class Enemy {
       const k = stoneKey(this.scene, this.anim.key);
       if (this.body.texture.key !== k) this.body.setTexture(k);
     } else if (!this.downed) {
-      const stride = this.stats.boss ? 60 : 26; // so viele Bildpunkte dauert ein ganzer Schritt
+      const stride = this.stats.boss ? 60 : this.stats.sprite === 'golem' ? 34 : 26; // so viele Bildpunkte dauert ein ganzer Schritt
+      // Flieger schlagen immer mit den Flügeln, Geister wehen immer (auch im Stehen)
+      const always = this.flying || this.stats.hover;
       this.anim.show({
-        moving: this.flying || this.moving,
-        phase: this.flying ? this.animClock / 420 + this.walkPhase : this.traveled / stride + this.walkPhase,
+        moving: always || this.moving,
+        phase: always ? this.animClock / (this.flying ? 420 : 700) + this.walkPhase : this.traveled / stride + this.walkPhase,
         windup: this.windingUp,
       });
     }
 
-    // Läufer wippen leicht bei jedem Schritt, Flieger schweben auf und ab
+    // Läufer wippen leicht bei jedem Schritt, Flieger schweben auf und ab, Geister sanft
     let bob = 0;
     if (this.stoneTimer > 0) bob = 0;
     else if (this.flying) bob = Math.sin(now * 0.005 + this.walkPhase) * 3;
+    else if (this.stats.hover) bob = Math.sin(now * 0.003 + this.walkPhase) * 2 - 3;
     else if (this.moving) bob = -Math.abs(Math.sin(this.traveled * ((Math.PI * 2) / (this.stats.boss ? 60 : 26)))) * 1;
 
     // Rückstoss klingt ab; beim Einfrieren nach hartem Treffer zittert er
@@ -479,6 +483,8 @@ export class Enemy {
     const lift = this.body.displayHeight * 0.5 - size * 0.4;
     this.body.setPosition(this.x + this.kickX + shake, y - lift + bob);
     this.shadow.setPosition(this.x, this.y + size * 0.4);
+    // Geister flackern leicht (werden etwas blasser und wieder kräftiger)
+    if (this.stats.hover) this.body.setAlpha(this.stoneTimer > 0 ? 1 : 0.85 + Math.sin(now * 0.004 + this.walkPhase * 3) * 0.15);
 
     // Farbe: weiss beim Treffer, sonst je nach Zustand leicht eingefärbt
     let tint = 'none';
@@ -574,7 +580,7 @@ export class Enemy {
       // Absturz: trudelt zu Boden, Federn fliegen
       particles(scene, body.x, body.y, {
         texture: 'fx-feather', count: 8, speed: [30, 90], gravity: 80, life: 900,
-        tint: [0x8e44ad, 0x6a2c8a], rotate: [0, 360], scale: [1.4, 1],
+        tint: this.stats.featherTint || [0x8e44ad, 0x6a2c8a], rotate: [0, 360], scale: [1.4, 1],
       });
       scene.tweens.add({
         targets: body,
@@ -608,6 +614,26 @@ export class Enemy {
       });
       scene.tweens.add({ targets: body, scaleY: 0.2, y: body.y + 20, delay: 700, duration: 500, ease: 'Quad.easeIn' });
       fadeOut(900, 400);
+    } else if (kind === 'golem') {
+      // Der Steinwächter zerfällt in Brocken, das grüne Leuchten erlischt
+      stoneCrumble(scene, this.x, this.y - 26, 10);
+      stoneCrumble(scene, this.x, this.y - 10, 8);
+      dust(this.x, this.y, 10);
+      particles(scene, this.x, this.y - 22, {
+        texture: 'fx-spark', count: 8, speed: [20, 60], angle: [200, 340], life: 500, tint: [0x9dff5a, 0x4e9a3e], scale: [0.9, 0.1],
+      });
+      scene.tweens.add({ targets: body, scaleY: 0.3, y: body.y + 14, duration: 420, ease: 'Quad.easeIn' });
+      fadeOut(250, 300);
+    } else if (kind === 'shade') {
+      // Der Schattengeist löst sich auf und steigt als Rauch nach oben
+      particles(scene, body.x, body.y, {
+        texture: 'fx-smoke', count: 10, speed: [10, 40], angle: [240, 300], life: 800,
+        tint: [0x583c80, 0x341e4e], scale: [1, 2], alpha: [0.6, 0], depth: 11,
+      });
+      particles(scene, body.x, body.y - 10, {
+        texture: 'fx-spark', count: 5, speed: [10, 30], angle: [250, 290], life: 600, tint: [0x7af0ff, 0xffffff], scale: [0.7, 0.1],
+      });
+      scene.tweens.add({ targets: body, y: body.y - 18, alpha: 0, scaleX: 0.5, duration: 650, ease: 'Quad.easeOut', onComplete: () => body.destroy() });
     } else if (kind === 'cow') {
       // Puff! Weg ist die Kuh
       dust(this.x, this.y - 8, 12);

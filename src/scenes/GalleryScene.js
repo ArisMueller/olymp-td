@@ -7,6 +7,7 @@ import { GEAR_ORDER, POTION_ORDER } from '../data/items.js';
 import { stoneKey } from '../art/stone.js';
 import { createMap2Background, spotGround } from '../art/map2Background.js';
 import { MAP2 } from '../data/map2.js';
+import { FOES2_KEYS } from '../art/foes2.js';
 
 // Nur zum Testen auf dem eigenen PC (?gallery): zeigt alle Pixel-Bilder gross nebeneinander.
 export class GalleryScene extends Phaser.Scene {
@@ -19,6 +20,23 @@ export class GalleryScene extends Phaser.Scene {
     createBuildingTextures(this);
     this.add.rectangle(640, 360, 1280, 720, 0x6a9a3e);
     const mode = new URLSearchParams(window.location.search).get('gallery');
+    // ?gallery=foes2: die neuen Gegner von Karte 2 in allen Posen (gross), rechts in Spielgrösse neben einem Hopliten
+    if (mode === 'foes2') {
+      this.add.rectangle(640, 360, 1280, 720, 0x9a8a70); // Felsboden vom Bergpass
+      FOES2_KEYS.forEach((key, row) => {
+        const y = 120 + row * 230;
+        FRAME_NAMES.forEach((name, f) => {
+          const k = name ? `${key}-${name}` : key;
+          if (!this.textures.exists(k)) return;
+          this.textures.get(k).setFilter(1);
+          this.add.image(90 + f * 185, y, k).setScale(3.4);
+        });
+        this.add.image(1080, y + 60, 'unit-hoplite-1').setScale(0.88).setOrigin(0.5, 1);
+        this.add.image(1140, y + 60, key).setOrigin(0.5, 1);
+        this.add.image(1200, y + 60, stoneKey(this, key)).setOrigin(0.5, 1);
+      });
+      return;
+    }
     // ?gallery=map2: nur die Landschaft von Karte 2, ohne Leisten und ohne Bauplätze (Bild für das Bauplatz-Werkzeug)
     if (mode === 'map2') {
       createEffectTextures(this);
