@@ -792,13 +792,14 @@ function handball(p, cx, cy) {
 }
 
 function drawYannick(p, pose) {
-  const blue = '#2f6fd8';
+  const shirt = '#c8302a'; // rotes Trikot
+  const socks = '#a8261e';
   humanoid(p, {
     pose,
     grip: 'throw',
     skin: '#e0a878',
-    arm: blue,
-    torso: blue,
+    arm: shirt,
+    torso: shirt,
     chest: (p) => {
       p.rect(12, 14, 4, 1, '#f4f1ea'); // Kragen
       p.rect(9, 17, 10, 2, '#f4f1ea'); // weisser Streifen
@@ -806,13 +807,13 @@ function drawYannick(p, pose) {
     },
     legs: '#e0a878',
     lower: (p, st) => {
-      // weisse Hose, blaue Socken, Hallenschuhe
+      // weisse Hose, rote Socken, Hallenschuhe
       p.rect(9, 20, 10, 5, '#f4f1ea');
       p.rect(9, 24, 4, 1, '#d4cfc4');
       p.rect(15, 24, 4, 1, '#d4cfc4');
       p.rect(18, 20, 1, 5, '#d4cfc4');
-      p.rect(10 + st.d1, 27 - st.l1, 3, 4, blue);
-      p.rect(15 + st.d2, 27 - st.l2, 3, 4, darken(blue, 0.15));
+      p.rect(10 + st.d1, 27 - st.l1, 3, 4, socks);
+      p.rect(15 + st.d2, 27 - st.l2, 3, 4, darken(socks, 0.15));
       p.rect(9 + st.d1, 31 - st.l1, 5, 2, '#f4f1ea');
       p.rect(15 + st.d2, 31 - st.l2, 5, 2, '#d4cfc4');
       p.rect(9 + st.d1, 32 - st.l1, 5, 1, '#e94b3a');
@@ -836,6 +837,185 @@ function drawYannick(p, pose) {
         handball(p, h.x - 2, h.y - 2);
       } else {
         handball(p, h.x + 4, h.y - 1);
+      }
+    },
+  });
+}
+
+// ---------- Götter (für den Auswahlbildschirm) ----------
+
+// Blitz (Zickzack) mit Spitze unten, Mitte bei x/y
+function lightningBolt(p, x, y) {
+  const pts = [
+    [x + 1, y - 7],
+    [x - 1, y - 2],
+    [x + 2, y - 1],
+    [x - 1, y + 6],
+  ];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[i + 1];
+    p.line(ax - 1, ay, bx - 1, by, '#f2d35b');
+    p.line(ax, ay, bx, by, '#fff6c0');
+    p.line(ax + 1, ay, bx + 1, by, '#f2d35b');
+  }
+  p.px(x - 1, y + 7, '#ffffff');
+}
+
+// Zeus: weisses Haar und langer Bart, weisses Gewand, purpurner Umhang, Blitz in der Hand
+function drawZeus(p, pose) {
+  const white = '#ecebf2';
+  const gold = '#e9c25a';
+  humanoid(p, {
+    pose,
+    grip: 'throw',
+    skin: '#e8b890',
+    arm: '#e8b890',
+    torso: '#f4f1ea',
+    chest: (p) => {
+      p.line(9, 14, 17, 21, gold); // goldene Schärpe
+      p.line(10, 14, 18, 21, gold);
+    },
+    belt: gold,
+    skirt: '#f4f1ea',
+    longSkirt: true,
+    legs: false,
+    lower: (p, st) => {
+      p.rect(9 + st.d1, 31 - st.l1, 5, 2, '#a07a4a');
+      p.rect(15 + st.d2, 31 - st.l2, 5, 2, '#8a6a3a');
+    },
+    behind: (p, pose) => {
+      const f = pose.step ? -1 : 0;
+      p.rect(5 + f, 13, 5, 17, '#5a3a9a'); // purpurner Umhang
+      p.rect(5 + f, 13, 1, 17, lighten('#5a3a9a', 0.25));
+      p.rect(4 + f, 29, 6, 1, gold);
+    },
+    head: (p) => {
+      // weisses Haar, Lorbeerkranz, langer weisser Bart bis auf die Brust
+      p.ellipse(13.5, 4.5, 5.2, 3, white);
+      p.rect(9, 4, 3, 8, white);
+      p.rect(9, 4, 1, 8, '#ffffff');
+      for (let x = 9; x <= 18; x += 2) p.px(x, 3, '#6aa84f');
+      p.rect(9, 4, 10, 1, '#4a8a3a');
+      p.rect(12, 10, 7, 4, white);
+      p.rect(13, 14, 5, 3, white);
+      p.rect(14, 17, 3, 1, white);
+      p.px(13, 12, '#c8c8d4');
+      p.px(16, 15, '#c8c8d4');
+      p.rect(15, 11, 2, 1, '#9a5a4a');
+      p.rect(13, 6, 2, 1, white); // buschige Augenbrauen
+      p.rect(16, 6, 2, 1, white);
+    },
+    // Blitz: erhoben, zum Wurf zurückgeholt, geschleudert
+    overHand: (p, act, h) => {
+      if (act === 'idle') lightningBolt(p, 22, 14);
+      else if (act === 'windup') lightningBolt(p, h.x - 1, h.y - 5);
+      else lightningBolt(p, h.x + 4, h.y - 3);
+    },
+  });
+}
+
+// Glänzendes Schwert: Griff bei x0/y0, Spitze bei x1/y1
+function sword(p, x0, y0, x1, y1) {
+  p.line(x0, y0, x1, y1, '#e0e4ea');
+  p.line(x0 + 1, y0, x1 + 1, y1, '#9aa0a8');
+  p.rect(x0 - 1, y0 - 1, 3, 3, '#e9c25a');
+}
+
+// Ares: geschlossener dunkler Helm mit glühenden Augen, roter Busch und Umhang, Schwert und Schild
+function drawAres(p, pose) {
+  const armor = '#4a2a24';
+  humanoid(p, {
+    pose,
+    grip: 'club',
+    skin: '#c98a56',
+    arm: '#c98a56',
+    torso: armor,
+    chest: (p) => {
+      p.rect(10, 15, 8, 2, '#8a1a1a');
+      p.rect(11, 15, 2, 1, '#c0392b');
+      p.rect(13, 17, 2, 3, '#b08a3a');
+    },
+    belt: '#b08a3a',
+    skirt: '#6a1a14',
+    pteruges: true,
+    legs: '#c98a56',
+    greaves: '#8a6a3a',
+    boots: '#2a1a10',
+    behind: (p, pose) => {
+      const f = pose.step ? -1 : 0;
+      p.rect(5 + f, 13, 5, 16, '#a8261e'); // langer roter Umhang
+      p.rect(5 + f, 13, 1, 16, lighten('#a8261e', 0.2));
+    },
+    head: (p) => helmet(p, '#3a3a44', '#c0392b', { closed: true, glow: '#ffb020' }),
+    overBody: (p) =>
+      roundShield(p, 9, 20, 7, '#8a1a1a', (x, y) => {
+        p.line(x - 3, y + 2, x + 1, y - 4, '#e9c25a'); // goldener Speer als Zeichen
+        p.px(x + 1, y - 4, '#fff3c0');
+      }),
+    weapon: (p, act, h) => {
+      if (act === 'idle') sword(p, 22, 19, 23, 6);
+      else if (act === 'windup') sword(p, h.x, h.y, h.x - 8, h.y - 6);
+      else sword(p, h.x + 1, h.y, h.x + 8, h.y + 6);
+    },
+  });
+}
+
+// Hera: Krone, langes Haar mit Schleier, blaugrünes Gewand, Zepter mit Pfauenfeder
+function drawHera(p, pose) {
+  const gown = '#2a8a84';
+  const gold = '#e9c25a';
+  const peacock = (x, y) => {
+    p.ellipse(x, y, 2.5, 3, '#1f6a8a');
+    p.ellipse(x, y, 1.5, 2, '#3fb8af');
+    p.px(x, y, '#1c130d');
+    p.px(x - 1, y - 3, gold);
+  };
+  humanoid(p, {
+    pose,
+    grip: 'throw',
+    skin: '#f0c8a0',
+    arm: '#f0c8a0',
+    eye: '#2a5a7a',
+    torso: gown,
+    chest: (p) => {
+      p.rect(11, 14, 6, 1, gold); // goldener Ausschnitt
+      p.px(14, 16, '#e05a8a'); // Edelstein
+    },
+    belt: gold,
+    skirt: gown,
+    longSkirt: true,
+    legs: false,
+    lower: (p, st) => {
+      p.rect(9 + st.d1, 31 - st.l1, 5, 2, gold);
+      p.rect(15 + st.d2, 31 - st.l2, 5, 2, darken(gold, 0.2));
+    },
+    behind: (p) => {
+      // langes dunkles Haar und ein weisser Schleier
+      p.rect(8, 7, 4, 12, '#3a2210');
+      p.rect(6, 9, 3, 16, '#f4f1ea');
+      p.rect(6, 9, 1, 16, '#ffffff');
+    },
+    head: (p) => {
+      p.ellipse(13.5, 5, 5, 2.5, '#3a2210');
+      p.rect(9, 5, 3, 6, '#3a2210');
+      // hohe goldene Krone mit Edelsteinen
+      p.rect(10, 0, 8, 4, gold);
+      p.rect(10, 0, 8, 1, lighten(gold, 0.4));
+      p.rect(10, 3, 8, 1, darken(gold, 0.25));
+      p.px(12, 2, '#e05a8a');
+      p.px(15, 2, '#3fb8af');
+      p.rect(15, 10, 2, 1, '#c0505a'); // Lippen
+    },
+    // Zepter mit Pfauenfeder
+    weapon: (p, act, h) => {
+      if (act === 'idle') {
+        p.rect(22, 6, 1, 28, gold);
+        p.rect(23, 6, 1, 28, darken(gold, 0.3));
+        peacock(22.5, 3);
+      } else {
+        p.line(h.x, h.y + 6, h.x + (act === 'strike' ? 4 : -2), h.y - 9, gold);
+        peacock(h.x + (act === 'strike' ? 4.5 : -1.5), h.y - 11);
       }
     },
   });
@@ -978,6 +1158,10 @@ export function createUnitTextures(scene) {
   figure(scene, 'hero-herkules', drawHerkules);
   figure(scene, 'hero-athene', drawAthene);
   figure(scene, 'hero-yannick', drawYannick);
+
+  figure(scene, 'god-zeus', drawZeus);
+  figure(scene, 'god-ares', drawAres);
+  figure(scene, 'god-hera', drawHera);
 
   figure(scene, 'unit-hoplite-0', drawHoplite(RECRUIT_COLORS));
   figure(scene, 'unit-hoplite-1', drawHoplite(HOPLITE_COLORS));

@@ -128,8 +128,8 @@ export const HEROES = {
   },
 
   yannick: {
-    name: 'Yannick',
-    role: 'Der Kreisläufer: klammert wie eine Wand und bringt Gegner durcheinander',
+    name: 'Yanndalf', // Yannick, der Held des Spiels «Yanndalf's Revenge»
+    role: 'Der Kreisläufer: klammert und bringt Gegner durcheinander',
     color: 0x16a085,
     health: 340,
     damage: 18,
@@ -140,7 +140,7 @@ export const HEROES = {
     regen: 9,
     abilities: [
       {
-        // Klammern wie am Kreis: Yannick wird zur Wand. Alle Gegner am Boden, die ihn erreichen,
+        // Klammern wie am Kreis: Yanndalf wird zur Wand. Alle Gegner am Boden, die ihn erreichen,
         // bleiben an ihm hängen und bekommen leichten Schaden. Er selbst kann sich so lange nicht bewegen.
         id: 'clinch',
         name: 'Klammern',

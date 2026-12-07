@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { TitleScene } from './scenes/TitleScene.js';
 import { HeroSelectScene } from './scenes/HeroSelectScene.js';
 import { GodSelectScene } from './scenes/GodSelectScene.js';
 import { GameScene } from './scenes/GameScene.js';
@@ -6,7 +7,7 @@ import { GalleryScene } from './scenes/GalleryScene.js'; // nur zum Testen (?gal
 
 // Grundeinstellungen des Spiels.
 // Das Spielfeld ist immer 1280 x 720 gross und wird an das Browserfenster angepasst.
-// Die erste Szene in der Liste startet zuerst (Heldenwahl), dann Götterwahl, danach die Karte.
+// Die erste Szene in der Liste startet zuerst (Startbildschirm), dann Helden- und Götterwahl, danach die Karte.
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
@@ -17,5 +18,5 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [HeroSelectScene, GodSelectScene, GameScene, GalleryScene],
+  scene: [TitleScene, HeroSelectScene, GodSelectScene, GameScene, GalleryScene],
 });

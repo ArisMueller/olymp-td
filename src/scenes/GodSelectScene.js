@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import { GODS, GOD_ORDER } from '../data/gods.js';
 import { HEROES } from '../data/heroes.js';
+import { selectCard, selectHeader } from '../ui/SelectCard.js';
 
 const FONT = 'Georgia, serif';
 
-// Nach der Heldenwahl: Man wählt einen der drei Götter.
+// Nach der Heldenwahl: Man wählt einen der drei Götter (im Tempel, auf Marmortafeln).
 export class GodSelectScene extends Phaser.Scene {
   constructor() {
     super('GodSelectScene');
@@ -12,71 +13,37 @@ export class GodSelectScene extends Phaser.Scene {
 
   create(data) {
     this.heroId = data.heroId;
+    this.add.image(0, 0, 'bg-temple').setOrigin(0, 0);
+    selectHeader(
+      this,
+      'Welcher Gott steht dir bei?',
+      `${HEROES[this.heroId].name} kämpft. Die Kräfte des Gottes setzt du während der Welle mit D und F ein.`
+    );
 
-    this.add.rectangle(640, 360, 1280, 720, 0x14100d);
-    this.add
-      .text(640, 52, 'Welcher Gott steht dir bei?', { fontFamily: FONT, fontSize: '42px', color: '#d8743a' })
-      .setOrigin(0.5);
-    this.add
-      .text(640, 98, `${HEROES[this.heroId].name} kämpft. Die Kräfte des Gottes setzt du während der Welle mit D und F ein.`, {
-        fontFamily: FONT,
-        fontSize: '19px',
-        color: '#bfae9c',
-      })
-      .setOrigin(0.5);
-
-    GOD_ORDER.forEach((id, i) => this.createCard(id, 230 + i * 410, 400));
+    this.cards = GOD_ORDER.map((id, i) => {
+      const god = GODS[id];
+      return selectCard(this, 340 + i * 300, {
+        figure: `god-${id}`,
+        name: god.name,
+        nameColor: god.text,
+        subtitle: god.title,
+        entries: god.powers.map((p) => ({ title: `${p.key}  ${p.name}`, desc: p.desc })),
+        onPick: () => this.scene.start('GameScene', { heroId: this.heroId, godId: id }),
+      });
+    });
 
     const back = this.add
-      .text(640, 690, '← zurück zur Heldenwahl', { fontFamily: FONT, fontSize: '18px', color: '#bfae9c' })
+      .text(640, 708, '← zurück zur Heldenwahl', {
+        fontFamily: FONT,
+        fontSize: '17px',
+        color: '#3a2a1e',
+      })
       .setOrigin(0.5)
       .setInteractive({ useHandCursor: true });
     back.on('pointerdown', () => this.scene.start('HeroSelectScene'));
   }
 
-  createCard(id, x, y) {
-    const god = GODS[id];
-    const w = 370;
-    const h = 500;
-    const start = () => this.scene.start('GameScene', { heroId: this.heroId, godId: id });
-
-    const card = this.add.rectangle(x, y, w, h, 0x1f1813).setStrokeStyle(3, 0x3e2f24);
-    card.setInteractive({ useHandCursor: true });
-
-    this.add.star(x, y - 200, 6, 14, 30, god.color).setStrokeStyle(3, 0xffffff);
-    this.add.text(x, y - 150, god.name, { fontFamily: FONT, fontSize: '30px', color: god.text }).setOrigin(0.5);
-    this.add
-      .text(x, y - 120, god.title, { fontFamily: FONT, fontSize: '17px', color: '#bfae9c' })
-      .setOrigin(0.5);
-
-    god.powers.forEach((p, i) => {
-      const top = y - 85 + i * 115;
-      this.add.text(x - w / 2 + 24, top, `${p.key}  ${p.name}`, {
-        fontFamily: FONT,
-        fontSize: '20px',
-        color: '#e9c25a',
-      });
-      this.add.text(x - w / 2 + 24, top + 28, p.desc, {
-        fontFamily: FONT,
-        fontSize: '16px',
-        color: '#e2d4c4',
-        wordWrap: { width: w - 48 },
-      });
-    });
-
-    const pick = this.add
-      .text(x, y + h / 2 - 32, 'Wählen', {
-        fontFamily: FONT,
-        fontSize: '22px',
-        color: '#1c0c02',
-        backgroundColor: '#d8743a',
-        padding: { x: 28, y: 8 },
-      })
-      .setOrigin(0.5);
-
-    card.on('pointerover', () => card.setStrokeStyle(3, god.color));
-    card.on('pointerout', () => card.setStrokeStyle(3, 0x3e2f24));
-    card.on('pointerdown', start);
-    pick.setInteractive({ useHandCursor: true }).on('pointerdown', start);
+  update(time, delta) {
+    for (const card of this.cards) card(time, delta);
   }
 }
