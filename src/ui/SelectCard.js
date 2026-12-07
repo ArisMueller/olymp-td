@@ -1,22 +1,14 @@
 import { Animator } from '../objects/Animator.js';
 import { sharpen } from '../art/units.js';
+import { goldTitle, goldButton, TITLE_FONT, BUTTON_FONT } from './gameStyle.js';
 
-const FONT = 'Georgia, serif';
+const FONT = 'Georgia, serif'; // gut lesbare Schrift für die Beschreibungen
 
-// Kopfzeile eines Wahlbildschirms (weisse Schrift mit dunklem Rand, gut lesbar vor dem Himmel)
+// Kopfzeile eines Wahlbildschirms: goldener Titel im Spiel-Stil, darunter gut lesbarer Untertitel
 export function selectHeader(scene, title, subtitle) {
+  goldTitle(scene, 640, 64, title, { size: 40, glow: false, edgeDepth: 4 });
   scene.add
-    .text(640, 68, title, {
-      fontFamily: FONT,
-      fontSize: '40px',
-      fontStyle: 'bold',
-      color: '#fff4dc',
-      stroke: '#2a1a10',
-      strokeThickness: 6,
-    })
-    .setOrigin(0.5);
-  scene.add
-    .text(640, 106, subtitle, { fontFamily: FONT, fontSize: '18px', color: '#ffffff', stroke: '#2a1a10', strokeThickness: 4 })
+    .text(640, 106, subtitle, { fontFamily: BUTTON_FONT, fontSize: '16px', fontStyle: '700', color: '#ffffff', stroke: '#2a1a10', strokeThickness: 4 })
     .setOrigin(0.5);
 }
 
@@ -38,9 +30,10 @@ export function selectCard(scene, x, opts) {
   const state = { hover: false, t: Math.random() * 1000 };
 
   scene.add
-    .text(x, top + 176, opts.name, { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: opts.nameColor })
+    .text(x, top + 176, opts.name, { fontFamily: TITLE_FONT, fontSize: '28px', fontStyle: '900', color: opts.nameColor })
     .setOrigin(0.5)
-    .setStroke('#2a1a10', 3);
+    .setStroke('#2a1a10', 4)
+    .setShadow(0, 3, '#2a1a10', 0, true, true);
   scene.add
     .text(x, top + 200, opts.subtitle, {
       fontFamily: FONT,
@@ -55,7 +48,7 @@ export function selectCard(scene, x, opts) {
   const gap = opts.entries.length === 2 ? 120 : 86;
   opts.entries.forEach((e, i) => {
     const y = top + 252 + i * gap;
-    scene.add.text(x - w / 2 + 22, y, e.title, { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#8a4a14' });
+    scene.add.text(x - w / 2 + 22, y, e.title, { fontFamily: BUTTON_FONT, fontSize: '17px', fontStyle: '700', color: '#8a4a14' });
     scene.add.text(x - w / 2 + 22, y + 22, e.desc, {
       fontFamily: FONT,
       fontSize: '14px',
@@ -64,32 +57,25 @@ export function selectCard(scene, x, opts) {
     });
   });
 
-  const btn = scene.add
-    .text(x, top + h - 30, 'Wählen', {
-      fontFamily: FONT,
-      fontSize: '22px',
-      fontStyle: 'bold',
-      color: '#2a1406',
-      backgroundColor: '#e9c25a',
-      padding: { x: 28, y: 7 },
-    })
-    .setOrigin(0.5)
-    .setInteractive({ useHandCursor: true });
+  const btn = goldButton(scene, x, top + h - 30, 'Wählen', { width: 170, height: 58, fontSize: 22 });
 
   const over = () => {
     state.hover = true;
     tablet.setTint(0xfff2c8);
-    btn.setBackgroundColor('#fff0a0');
+    btn.hover(true);
   };
   const out = () => {
     state.hover = false;
     tablet.clearTint();
-    btn.setBackgroundColor('#e9c25a');
+    btn.hover(false);
   };
   for (const o of [tablet, btn]) {
     o.on('pointerover', over);
     o.on('pointerout', out);
-    o.on('pointerdown', opts.onPick);
+    o.on('pointerdown', () => {
+      btn.press();
+      scene.time.delayedCall(90, opts.onPick);
+    });
   }
 
   // Ablauf: atmen; mit Maus darüber immer wieder ausholen und zuschlagen

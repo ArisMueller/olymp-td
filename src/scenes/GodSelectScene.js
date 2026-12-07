@@ -3,7 +3,7 @@ import { GODS, GOD_ORDER } from '../data/gods.js';
 import { HEROES } from '../data/heroes.js';
 import { selectCard, selectHeader } from '../ui/SelectCard.js';
 
-const FONT = 'Georgia, serif';
+import { BUTTON_FONT } from '../ui/gameStyle.js';
 
 // Nach der Heldenwahl: Man wählt einen der drei Götter (im Tempel, auf Marmortafeln).
 export class GodSelectScene extends Phaser.Scene {
@@ -34,8 +34,9 @@ export class GodSelectScene extends Phaser.Scene {
 
     const back = this.add
       .text(640, 708, '← zurück zur Heldenwahl', {
-        fontFamily: FONT,
+        fontFamily: BUTTON_FONT,
         fontSize: '17px',
+        fontStyle: '700',
         color: '#3a2a1e',
       })
       .setOrigin(0.5)

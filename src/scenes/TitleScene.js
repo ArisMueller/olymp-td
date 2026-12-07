@@ -3,9 +3,8 @@ import { createUnitTextures, sharpen } from '../art/units.js';
 import { createScreenTextures } from '../art/screens.js';
 import { createTitleTextures, RIFT, HOUSES, hillTop } from '../art/titleArt.js';
 import { Animator } from '../objects/Animator.js';
+import { goldTitle, goldButton, BUTTON_FONT } from '../ui/gameStyle.js';
 
-const TITLE_FONT = '"Cinzel Decorative", Georgia, serif';
-const BUTTON_FONT = 'Cinzel, Georgia, serif';
 const TITLE = "Yanndalf's Revenge";
 const S = 2; // ein Kunst-Pixel des Hintergrunds = 2 Bildschirm-Pixel
 
@@ -171,39 +170,13 @@ export class TitleScene extends Phaser.Scene {
       return { parts, baseY: y, phase: i * 1.7 };
     });
   }
-  // Titel im Spiel-Stil: Goldverlauf, dicker dunkler Rand, 3D-Kante und Feuerglühen
+  // Titel im Spiel-Stil und der goldene Knopf «Spielen» (auch mit Enter oder Leertaste)
   createTitle() {
-    const x = 430;
-    const y = 88;
-    const style = { fontFamily: TITLE_FONT, fontSize: '66px', fontStyle: '900' };
-    const logo = this.add.container(x, y).setDepth(10);
-    // Glühen dahinter
-    const glow = this.add
-      .text(0, 0, TITLE, { ...style, color: '#ff7a20', stroke: '#ff5a10', strokeThickness: 10 })
-      .setOrigin(0.5)
-      .setPadding(48, 48, 48, 48) // Platz, damit das Glühen nicht abgeschnitten wird
-      .setShadow(0, 0, '#ff6a1a', 28, true, true)
-      .setAlpha(0.55);
-    // 3D-Kante: mehrere dunkle Kopien nach unten versetzt
-    const edge = [];
-    for (let i = 7; i >= 1; i--) {
-      const c = i > 4 ? '#1e0604' : '#5a1a0a';
-      edge.push(this.add.text(0, i, TITLE, { ...style, color: c, stroke: c, strokeThickness: 8 }).setOrigin(0.5));
-    }
-    // Vorderseite mit Goldverlauf
-    const face = this.add.text(0, 0, TITLE, { ...style, color: '#ffd860', stroke: '#3a0a06', strokeThickness: 8 }).setOrigin(0.5);
-    const g = face.context.createLinearGradient(0, 0, 0, face.height);
-    g.addColorStop(0.2, '#fff6c8');
-    g.addColorStop(0.45, '#ffd860');
-    g.addColorStop(0.62, '#e89a1e');
-    g.addColorStop(0.85, '#b85a10');
-    face.setFill(g);
-    logo.add([glow, ...edge, face]);
+    const logo = goldTitle(this, 430, 88, TITLE);
     this.tweens.add({ targets: logo, scale: 1.025, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.tweens.add({ targets: glow, alpha: 0.85, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-
+    this.tweens.add({ targets: logo.glow, alpha: 0.85, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.add
-      .text(x, 156, 'Die Unterwelt hat sich geöffnet. Nur die Helden können sie noch aufhalten.', {
+      .text(430, 156, 'Die Unterwelt hat sich geöffnet. Nur die Helden können sie noch aufhalten.', {
         fontFamily: BUTTON_FONT,
         fontSize: '17px',
         fontStyle: '700',
@@ -214,38 +187,8 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11);
 
-    this.createPlayButton();
-  }
-
-  // Goldener Spielknopf «Spielen» (auch mit Enter oder Leertaste)
-  createPlayButton() {
-    makeGoldButton(this);
-    const btn = this.add.container(1100, 650).setDepth(11);
-    const glow = this.add.image(0, 4, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setScale(1.3, 1.6).setAlpha(0.35);
-    const plate = this.add.image(0, 0, 'ui-btn-gold');
-    const label = this.add
-      .text(0, -4, 'Spielen', { fontFamily: BUTTON_FONT, fontSize: '32px', fontStyle: '700', color: '#2a1406' })
-      .setOrigin(0.5)
-      .setShadow(0, 1, '#fff0b0', 0, false, true);
-    btn.add([glow, plate, label]);
-    btn.setSize(plate.width, plate.height).setInteractive({ useHandCursor: true });
-    const pulse = this.tweens.add({ targets: btn, scale: 1.05, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    btn.on('pointerover', () => {
-      pulse.pause();
-      btn.setScale(1.1);
-      glow.setAlpha(0.8);
-    });
-    btn.on('pointerout', () => {
-      btn.setScale(1);
-      glow.setAlpha(0.35);
-      pulse.resume();
-    });
     const start = () => this.scene.start('HeroSelectScene');
-    btn.on('pointerdown', () => {
-      plate.y = 3; // kurz eingedrückt
-      label.y = -1;
-      this.time.delayedCall(90, start);
-    });
+    goldButton(this, 1100, 650, 'Spielen', { pulse: true, onClick: start }).setDepth(11);
     this.input.keyboard.once('keydown-ENTER', start);
     this.input.keyboard.once('keydown-SPACE', start);
   }
@@ -282,43 +225,6 @@ export class TitleScene extends Phaser.Scene {
 function hash01(i) {
   const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
-}
-
-// Goldener Knopf als Bild: Verlauf, dunkler Rand, helle Oberkante, dunkle Unterkante und Schatten
-function makeGoldButton(scene) {
-  if (scene.textures.exists('ui-btn-gold')) return;
-  const W = 260;
-  const H = 84;
-  const tex = scene.textures.createCanvas('ui-btn-gold', W, H);
-  const c = tex.getContext();
-  const round = (x, y, w, h, r) => {
-    c.beginPath();
-    c.roundRect(x, y, w, h, r);
-  };
-  c.fillStyle = '#2a0806'; // Schatten unten
-  round(4, 12, W - 8, H - 16, 14);
-  c.fill();
-  const g = c.createLinearGradient(0, 4, 0, H - 12);
-  g.addColorStop(0, '#ffe9a0');
-  g.addColorStop(0.55, '#e9b440');
-  g.addColorStop(1, '#b8761c');
-  c.fillStyle = g;
-  round(4, 4, W - 8, H - 16, 14);
-  c.fill();
-  c.fillStyle = 'rgba(138, 74, 16, 0.85)'; // dunkle Unterkante innen
-  round(12, H - 24, W - 24, 6, 3);
-  c.fill();
-  c.strokeStyle = '#fff6d0'; // helle Oberkante
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(22, 9);
-  c.lineTo(W - 22, 9);
-  c.stroke();
-  c.strokeStyle = '#4a1e08';
-  c.lineWidth = 3;
-  round(5.5, 5.5, W - 11, H - 19, 13);
-  c.stroke();
-  tex.refresh();
 }
 
 // Weiche Rauchwolke (weiss, wird beim Aufsteigen dunkel eingefärbt)
