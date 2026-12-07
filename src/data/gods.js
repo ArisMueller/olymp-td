@@ -79,7 +79,7 @@ export const GODS = {
     title: 'Königin der Götter',
     color: 0x3fb8af,
     text: '#6fd0c8',
-    desc: 'Beschützt Familie und Heim. Ihr Tier ist der Pfau. Den Herkules mag sie gar nicht.',
+    desc: 'Beschützt Familie und Heim. Ihr Tier ist der Pfau. Streng, aber wer das Küstendorf verteidigt, hat sie auf seiner Seite.',
     powers: [
       {
         id: 'wrath',
