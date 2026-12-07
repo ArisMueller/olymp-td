@@ -5,6 +5,9 @@ import { createTitleTextures, RIFT, HOUSES, hillTop } from '../art/titleArt.js';
 import { Animator } from '../objects/Animator.js';
 import { goldTitle, goldButton, BUTTON_FONT } from '../ui/gameStyle.js';
 import { DIFFICULTIES, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from '../data/difficulty.js';
+import { loadGame } from '../data/save.js';
+import { HEROES } from '../data/heroes.js';
+import { WAVES_MAP1 } from '../data/waves.js';
 
 const TITLE = "Yanndalf's Revenge";
 const S = 2; // ein Kunst-Pixel des Hintergrunds = 2 Bildschirm-Pixel
@@ -189,11 +192,27 @@ export class TitleScene extends Phaser.Scene {
       .setDepth(11);
 
     const start = () => this.scene.start('HeroSelectScene');
-    goldButton(this, 1100, 650, 'Spielen', { pulse: true, onClick: start }).setDepth(11);
+    const save = loadGame();
+    // Gibt es einen Spielstand, kommt «Weiterspielen» dazu (Enter/Leertaste spielen dann weiter)
+    const go = save ? () => this.scene.start('GameScene', { resume: save }) : start;
+    if (save) this.createContinue(save, go);
+    goldButton(this, 1100, 650, save ? 'Neues Spiel' : 'Spielen', { pulse: !save, onClick: start }).setDepth(11);
     this.createDifficultyChoice();
-    this.input.keyboard.once('keydown-ENTER', start);
-    this.input.keyboard.once('keydown-SPACE', start);
+    this.input.keyboard.once('keydown-ENTER', go);
+    this.input.keyboard.once('keydown-SPACE', go);
   }
+  // Knopf «Weiterspielen» mit einer Zeile, wo man steht (Held, Welle, Schwierigkeit)
+  createContinue(save, go) {
+    goldButton(this, 1100, 420, 'Weiterspielen', { width: 290, pulse: true, onClick: go }).setDepth(11);
+    const hero = HEROES[save.heroId] ? HEROES[save.heroId].name : '';
+    const diff = DIFFICULTIES[save.difficultyId] ? DIFFICULTIES[save.difficultyId].name : '';
+    const info = `${hero} · Welle ${save.waveIndex + 1}/${WAVES_MAP1.length} · ${diff}`;
+    this.add
+      .text(1100, 478, info, { fontFamily: BUTTON_FONT, fontSize: '16px', fontStyle: '700', color: '#f8e0c8', stroke: '#1a0406', strokeThickness: 4 })
+      .setOrigin(0.5)
+      .setDepth(11);
+  }
+
   // Schwierigkeit wählen: drei kleine Knöpfe über «Spielen», die gewählte Stufe leuchtet
   createDifficultyChoice() {
     let chosen = loadDifficulty();

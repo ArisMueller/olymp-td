@@ -6,6 +6,7 @@ import { WAVES_MAP1, WAVE_HEALTH_GROWTH } from '../data/waves.js';
 import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { GODS } from '../data/gods.js';
 import { DIFFICULTIES, loadDifficulty } from '../data/difficulty.js';
+import { saveGame, clearSave } from '../data/save.js';
 import { RARITIES, GEAR, GEAR_COSTS, GEAR_SELL_REFUND, POTIONS, POTION_STACK } from '../data/items.js';
 import { WarBand } from '../objects/WarBand.js';
 import { Shop } from '../ui/Shop.js';
@@ -34,14 +35,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(data) {
-    this.heroId = (data && data.heroId) || 'herkules';
-    this.godId = (data && data.godId) || 'zeus';
+    // data.resume: gespeicherter Spielstand (Weiterspielen), sonst ein neues Spiel
+    const resume = data && data.resume;
+    this.heroId = (resume && resume.heroId) || (data && data.heroId) || 'herkules';
+    this.godId = (resume && resume.godId) || (data && data.godId) || 'zeus';
     this.god = GODS[this.godId];
     this.map = MAP1;
     this.waves = WAVES_MAP1;
     // Schwierigkeit: auf dem Startbildschirm gewählt; zum Testen auch ?diff=easy|normal|hard
     const testDiff = import.meta.env.DEV && new URLSearchParams(window.location.search).get('diff');
-    this.difficultyId = DIFFICULTIES[testDiff] ? testDiff : loadDifficulty();
+    this.difficultyId = DIFFICULTIES[testDiff] ? testDiff : resume && DIFFICULTIES[resume.difficultyId] ? resume.difficultyId : loadDifficulty();
     this.diff = DIFFICULTIES[this.difficultyId];
 
     this.gold = this.map.startGold;
@@ -85,7 +88,13 @@ export class GameScene extends Phaser.Scene {
 
     this.input.on('pointerdown', (pointer, over) => this.onPointerDown(pointer, over));
 
-    this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
+    if (resume) {
+      this.restoreSave(resume);
+      this.announce(`Weiter geht's: ${this.waveIndex} von ${this.waves.length} Wellen geschafft. Bauphase!`);
+    } else {
+      clearSave(); // ein neues Spiel ersetzt den alten Spielstand
+      this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
+    }
     this.startAutotest();
   }
 
@@ -356,6 +365,45 @@ export class GameScene extends Phaser.Scene {
     this.clickMarker(p.x, p.y, 0xb5523a);
   }
 
+  // ---------- Spielstand laden ----------
+
+  // Stellt einen gespeicherten Spielstand wieder her (Beginn der Bauphase nach der letzten geschafften Welle)
+  restoreSave(save) {
+    // Türme bauen und ausbauen, ohne Gold abzuziehen
+    this.gold = Number.MAX_SAFE_INTEGER;
+    for (const t of save.towers) {
+      const entry = this.spotCircles[t.spot];
+      if (!entry || !TOWERS[t.type]) continue;
+      this.build(entry, t.type);
+      const tower = entry.tower;
+      while (tower.level < t.level && tower.canUpgrade) tower.upgrade();
+      tower.spent = t.spent;
+      if (t.rally && tower.setRally) tower.setRally(t.rally);
+    }
+    this.gold = save.gold;
+    this.lives = save.lives;
+    this.waveIndex = save.waveIndex;
+    this.godCooldowns = save.godCooldowns || [0, 0];
+    this.seenTypes = new Set(save.seenTypes || []);
+
+    // Der Held mit Stufe, Erfahrung, Fähigkeiten und Items
+    const h = this.hero;
+    Object.assign(h, {
+      level: save.hero.level,
+      xp: save.hero.xp,
+      skillPoints: save.hero.skillPoints,
+      ranks: save.hero.ranks,
+      abilityCooldowns: save.hero.abilityCooldowns,
+      gear: save.hero.gear,
+      chest: save.hero.chest,
+      potions: save.hero.potions,
+    });
+    h.health = h.maxHealth;
+    this.updateHeroPanel();
+    this.updateGodPanel();
+    this.updateInventory();
+    this.updateHud();
+  }
   // ---------- Anzeige oben, Wellen-Knopf ----------
 
   createHud() {
@@ -1267,6 +1315,7 @@ export class GameScene extends Phaser.Scene {
     this.shop.close();
     this.rallyMode = null;
     this.hideRange();
+    saveGame(this); // auch die Käufe aus der Bauphase festhalten (verliert man die Welle, geht es hier weiter)
     this.phase = 'wave';
     this.updateInventory();
 
@@ -1317,6 +1366,7 @@ export class GameScene extends Phaser.Scene {
     this.stopAiming();
     this.hero.restoreForBuildPhase();
     this.announce(`Welle ${this.waveIndex} geschafft! Bauphase: Baue, rüste nach oder besuche den Händler`);
+    saveGame(this); // nach jeder geschafften Welle speichern
     this.updateHud();
     this.updateInventory();
   }
@@ -1738,6 +1788,9 @@ export class GameScene extends Phaser.Scene {
 
   endGame(won) {
     this.state = won ? 'won' : 'lost';
+    // Sieg: Karte fertig, Spielstand weg. Niederlage: der Stand nach der letzten geschafften Welle bleibt,
+    // so kann man auf dem Startbildschirm mit «Weiterspielen» die verlorene Welle nochmals versuchen.
+    if (won) clearSave();
     this.menu.close();
     this.shop.close();
     this.stopAiming();
@@ -1754,13 +1807,13 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(51);
     this.add
-      .text(640, 390, 'Klicken, um neu zu starten', { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc' })
+      .text(640, 390, won ? 'Klicken, um zum Startbildschirm zu gehen' : 'Klicken: Auf dem Startbildschirm kannst du die Welle nochmals versuchen', { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc' })
       .setOrigin(0.5)
       .setDepth(51);
 
     // Kurz warten, damit ein Klick im Spiel nicht sofort neu startet
     this.time.delayedCall(400, () => {
-      this.input.once('pointerdown', () => this.scene.start('HeroSelectScene'));
+      this.input.once('pointerdown', () => this.scene.start('TitleScene'));
     });
   }
 
