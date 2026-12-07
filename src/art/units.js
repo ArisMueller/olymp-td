@@ -851,6 +851,14 @@ function drawHoplite(colors) {
         p.rect(11, 15, 2, 2, lighten(colors.armor, 0.3));
         p.rect(15, 15, 2, 2, lighten(colors.armor, 0.15));
         p.rect(13, 18, 2, 1, darken(colors.armor, 0.3));
+        if (colors.elite) {
+          // Goldrand am Panzer und Schulterschutz
+          p.rect(9, 14, 10, 1, colors.trim);
+          p.rect(9, 19, 10, 1, colors.trim);
+          p.rect(13, 15, 2, 3, colors.trim);
+          slab(p, 8, 13, 4, 3, colors.armor);
+          p.rect(8, 15, 4, 1, colors.trim);
+        }
       },
       belt: colors.belt,
       skirt: colors.cloth,
@@ -861,19 +869,40 @@ function drawHoplite(colors) {
       behind: (p, pose) => {
         if (!colors.cape) return;
         const f = pose.step ? -1 : 0; // Umhang weht beim Laufen
-        p.rect(6 + f, 14, 4, 12, colors.cape);
-        p.rect(6 + f, 14, 1, 12, lighten(colors.cape, 0.2));
+        const len = colors.elite ? 17 : 12; // Elite: langer Umhang bis zu den Knien
+        p.rect(6 + f, 14, 4, len, colors.cape);
+        p.rect(6 + f, 14, 1, len, lighten(colors.cape, 0.2));
+        if (colors.elite) p.rect(5 + f, 14 + len - 1, 5, 1, colors.trim); // goldener Saum
       },
       head: (p) => {
         helmet(p, colors.helmet, colors.crest);
-        if (colors.shine) p.px(12, 4, '#fff8d8'); // Glanz auf dem polierten Helm
+        if (colors.elite) {
+          // Goldband unter dem hohen Helmbusch, Goldrand an der Wange
+          p.rect(9, 3, 11, 1, colors.trim);
+          p.rect(9, 11, 3, 1, colors.trim);
+          p.px(12, 5, '#ffffff'); // Glanz auf dem polierten Helm
+          p.px(13, 5, '#ffffff');
+        }
       },
-      overBody: (p) =>
+      overBody: (p) => {
+        if (colors.elite) {
+          // grösserer Schild mit Goldrand und Eule der Athene
+          blob(p, 9, 20, 7.5, 8, colors.trim, 0.3);
+          p.ellipse(8.5, 19.5, 6, 6.5, colors.shield);
+          p.ellipse(7.5, 18.5, 2.5, 2.5, lighten(colors.shield, 0.3));
+          p.ellipse(8.5, 20, 2.5, 3, colors.emblem); // Eule: Körper
+          p.px(7, 18, colors.trim); // Augen
+          p.px(10, 18, colors.trim);
+          p.px(7, 17, colors.emblem); // Ohren
+          p.px(10, 17, colors.emblem);
+          return;
+        }
         roundShield(p, 9, 20, 6.5, colors.shield, (x, y) => {
           p.ellipse(x - 1, y - 1, 2.2, 2.2, colors.emblem);
           p.ellipse(x - 1, y - 1, 0.8, 0.8, colors.shield);
-        }),
-      weapon: spearWeapon('#7a5230', '#cfd4dc'),
+        });
+      },
+      weapon: spearWeapon('#7a5230', colors.elite ? '#f0c850' : '#cfd4dc'),
     });
 }
 
@@ -884,8 +913,8 @@ const RECRUIT_COLORS = {
   cape: null, shield: '#8a5a2e', emblem: '#b07a44', greaves: false,
 };
 const ELITE_COLORS = {
-  armor: '#f0c850', helmet: '#f0c850', crest: '#f4f1ea', cloth: '#f4f1ea', belt: '#2c4f9e',
-  cape: '#2c4f9e', shield: '#f0c850', emblem: '#2c4f9e', shine: true,
+  armor: '#c9d2de', helmet: '#c9d2de', crest: '#ffffff', cloth: '#2c4f9e', belt: '#e9c25a',
+  cape: '#2c4f9e', shield: '#2c4f9e', emblem: '#c9d2de', trim: '#e9c25a', elite: true,
 };
 const HOPLITE_COLORS = {
   armor: '#d9a63a', helmet: '#d9a63a', crest: '#c0392b', cloth: '#f4f1ea', belt: '#8a6a3a',
