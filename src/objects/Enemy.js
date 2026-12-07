@@ -1,5 +1,7 @@
+import Phaser from 'phaser';
+
 // Ein Gegner läuft den Weg entlang, bis er besiegt wird oder das Stadttor erreicht.
-// Im Moment ist er ein Quadrat mit Lebensbalken (später kommen echte Grafiken).
+// Er ist eine Pixel-Figur (art/units.js) mit Lebensbalken.
 // Seine Werte und Fähigkeiten stehen in data/enemies.js.
 
 const FLY_HEIGHT = 22; // so hoch über dem Weg fliegen fliegende Gegner
@@ -59,26 +61,21 @@ export class Enemy {
   }
 
   createShapes() {
-    const { size, color } = this.stats;
+    const { size } = this.stats;
     const scene = this.scene;
     const depth = this.flying ? 25 : 10;
 
-    if (this.flying) {
-      this.shadow = scene.add.ellipse(this.x, this.y, size, size * 0.4, 0x000000, 0.3).setDepth(9);
-    }
+    // Schatten am Boden (bei Fliegern weiter unten, damit man sieht, dass sie fliegen)
+    this.shadow = scene.add
+      .ellipse(this.x, this.y, size * 1.1, size * 0.4, 0x000000, this.flying ? 0.3 : 0.25)
+      .setDepth(9);
 
-    // Rüstung: dicker grauer Rand. Magie-Schutz: blauer Rand. Sonst: dünner schwarzer Rand.
-    let strokeWidth = 2;
-    let strokeColor = 0x000000;
-    if (this.stats.armor) {
-      strokeWidth = 4;
-      strokeColor = 0xb0b8c4;
-    } else if (this.stats.magicResist) {
-      strokeWidth = 4;
-      strokeColor = 0x5b9bd8;
-    }
-    this.body = scene.add.rectangle(this.x, this.y, size, size, color).setStrokeStyle(strokeWidth, strokeColor);
-    this.body.setDepth(depth);
+    // Pixel-Figur (schaut nach rechts, nach links wird sie gespiegelt)
+    this.texKey = `enemy-${this.stats.sprite}`;
+    this.body = scene.add.image(this.x, this.y, this.texKey).setDepth(depth);
+    this.flashTimer = 0; // kurz weiss aufblitzen, wenn er getroffen wird
+    this.walkPhase = Math.random() * Math.PI * 2;
+    this.lastX = this.x;
 
     const barW = size + 6;
     this.barBack = scene.add.rectangle(0, 0, barW, 5, 0x000000).setOrigin(0, 0.5).setDepth(depth + 1);
@@ -113,9 +110,10 @@ export class Enemy {
     // Götter-Zustände laufen ab
     if (this.slowTimer > 0) this.slowTimer -= delta;
     if (this.curseTimer > 0) this.curseTimer -= delta;
+    if (this.flashTimer > 0) this.flashTimer -= delta;
     if (this.cowTimer > 0) {
       this.cowTimer -= delta;
-      if (this.cowTimer <= 0) this.body.setFillStyle(this.stats.color);
+      if (this.cowTimer <= 0) this.body.setTexture(this.texKey);
     }
     if (this.burnTimer > 0) {
       this.burnTimer -= delta;
@@ -129,7 +127,7 @@ export class Enemy {
       if (this.downTimer <= 0) {
         this.downed = false;
         this.health = this.maxHealth / 2;
-        this.body.setAlpha(1);
+        this.body.setAlpha(1).setAngle(0);
         this.draw();
       }
       return;
@@ -175,10 +173,13 @@ export class Enemy {
       if (dist <= 34 && this.cowTimer <= 0) {
         this.attackCooldown -= delta;
         if (this.attackCooldown <= 0) {
-          this.blocker.takeDamage(this.stats.damage);
+          const foe = this.blocker;
+          this.lunge(foe.x);
+          foe.takeDamage(this.stats.damage); // danach kann blocker leer sein (falls er fällt)
           this.attackCooldown = this.stats.attackDelay;
         }
       }
+      this.draw();
       return;
     }
 
@@ -283,7 +284,7 @@ export class Enemy {
     if (!this.targetable) return;
     this.cowTimer = Math.max(this.cowTimer, ms);
     this.confuseTimer = 0;
-    this.body.setFillStyle(0xffffff);
+    this.body.setTexture('enemy-cow');
     this.draw();
   }
 
@@ -326,6 +327,7 @@ export class Enemy {
     const blocked = type === 'magic' ? this.stats.magicResist || 0 : this.stats.armor || 0;
     const cursed = this.curseTimer > 0 ? this.curseFactor : 1;
     this.health -= amount * (1 - blocked) * cursed;
+    if (amount >= 3) this.flashTimer = 70; // nicht bei jedem kleinen Brand-Schaden blinken
 
     if (this.health > 0) {
       this.draw();
@@ -339,7 +341,7 @@ export class Enemy {
       this.downTimer = REVIVE_TIME;
       this.health = 0;
       if (this.blocker) this.blocker = null;
-      this.body.setAlpha(0.35);
+      this.body.setAlpha(0.5).setAngle(90); // liegt am Boden
       this.draw();
       this.scene.floatText(this.x, this.drawY - 24, 'steht wieder auf …', '#e0d8c0');
       return;
@@ -350,11 +352,42 @@ export class Enemy {
   draw() {
     const size = this.stats.size;
     const y = this.drawY;
-    this.body.setPosition(this.x, y);
-    if (this.shadow) this.shadow.setPosition(this.x, this.y + size * 0.3);
+    const now = this.scene.time.now;
+
+    // Blickrichtung: nach links gespiegelt, wenn er nach links läuft
+    const dx = this.x - this.lastX;
+    if (dx > 0.05) this.body.setFlipX(false);
+    else if (dx < -0.05) this.body.setFlipX(true);
+    this.lastX = this.x;
+
+    // Einfache Bewegung: Läufer wippen beim Gehen, Flieger schweben und schlagen mit den Flügeln
+    let bob = 0;
+    if (this.flying) {
+      bob = Math.sin(now * 0.005 + this.walkPhase) * 3;
+      this.body.setScale(1, 1 + Math.sin(now * 0.02 + this.walkPhase) * 0.12);
+    } else if (!this.downed) {
+      bob = -Math.abs(Math.sin(this.traveled * 0.11 + this.walkPhase)) * 2;
+    }
+    // Die Füsse stehen ungefähr auf dem Wegpunkt
+    const lift = this.downed ? 0 : this.body.displayHeight * 0.5 - size * 0.4;
+    this.body.setPosition(this.x, y - lift + bob);
+    this.shadow.setPosition(this.x, this.y + size * 0.4);
+
+    // Farbe: weiss beim Treffer, sonst je nach Zustand leicht eingefärbt
+    let tint = 'none';
+    if (this.flashTimer > 0) tint = 'flash';
+    else if (this.burnTimer > 0) tint = 'burn';
+    else if (this.curseTimer > 0) tint = 'curse';
+    else if (this.slowTimer > 0) tint = 'slow';
+    if (tint !== this.tintState) {
+      this.tintState = tint;
+      if (tint === 'none') this.body.clearTint();
+      else if (tint === 'flash') this.body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+      else this.body.setTint({ burn: 0xffb080, curse: 0xe0a0ff, slow: 0xa8d4ff }[tint]).setTintMode(Phaser.TintModes.MULTIPLY);
+    }
 
     const barW = size + 6;
-    const barY = y - size / 2 - 8;
+    const barY = this.body.y - this.body.displayHeight / 2 - 6;
     this.barBack.setPosition(this.x - barW / 2, barY);
     this.bar.setPosition(this.x - barW / 2, barY);
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
@@ -378,8 +411,27 @@ export class Enemy {
     }
   }
 
+  // Kurzer Ruck nach vorne beim Zuschlagen
+  lunge(targetX) {
+    this.body.setFlipX(targetX < this.x);
+    this.scene.tweens.add({ targets: this.body, angle: targetX < this.x ? -12 : 12, duration: 80, yoyo: true });
+  }
+
   destroy() {
-    this.body.destroy();
+    // Besiegt: kippt um und verblasst. Am Tor angekommen: verschwindet einfach.
+    if (this.dead) {
+      const body = this.body;
+      this.scene.tweens.add({
+        targets: body,
+        alpha: 0,
+        angle: body.flipX ? -90 : 90,
+        y: body.y + 6,
+        duration: 260,
+        onComplete: () => body.destroy(),
+      });
+    } else {
+      this.body.destroy();
+    }
     this.barBack.destroy();
     this.bar.destroy();
     if (this.shadow) this.shadow.destroy();

@@ -28,7 +28,10 @@ export class Soldier {
     this.cooldown = 0;
     this.shieldTimer = 0; // Athenes Ägis-Schild: weniger Schaden
 
-    this.body = scene.add.circle(this.x, this.y, 9, barracks.soldierColor || 0xc9a227).setStrokeStyle(2, 0x3a2a1a).setDepth(13);
+    // Pixel-Figur: Hoplit der Kaserne oder (bei soldierColor) roter Krieger des Ares
+    this.shadow = scene.add.ellipse(this.x, this.y + 9, 16, 6, 0x000000, 0.25).setDepth(12);
+    this.body = scene.add.image(this.x, this.y, barracks.soldierColor ? 'unit-ares' : 'unit-hoplite').setDepth(13);
+    this.lastX = this.x;
     this.barBack = scene.add.rectangle(this.x - 11, this.y - 16, 22, 4, 0x000000).setOrigin(0, 0.5).setDepth(14);
     this.bar = scene.add.rectangle(this.x - 11, this.y - 16, 22, 4, 0x6fd16f).setOrigin(0, 0.5).setDepth(15);
   }
@@ -46,7 +49,7 @@ export class Soldier {
   update(delta, enemies) {
     if (this.shieldTimer > 0) {
       this.shieldTimer -= delta;
-      if (this.shieldTimer <= 0) this.body.setStrokeStyle(2, 0x3a2a1a);
+      if (this.shieldTimer <= 0) this.body.clearTint();
     }
     if (this.dead) {
       this.respawnTimer -= delta;
@@ -72,6 +75,9 @@ export class Soldier {
         if (this.cooldown <= 0) {
           this.target.takeDamage(this.stats.damage, 'physical');
           this.cooldown = this.stats.attackDelay;
+          // Stoss mit dem Speer
+          this.body.setFlipX(this.target.x < this.x);
+          this.scene.tweens.add({ targets: this.body, angle: this.target.x < this.x ? -15 : 15, duration: 80, yoyo: true });
         }
       }
     } else {
@@ -93,7 +99,7 @@ export class Soldier {
 
   applyShield(ms) {
     this.shieldTimer = Math.max(this.shieldTimer, ms);
-    this.body.setStrokeStyle(3, 0x5b9bd8);
+    this.body.setTint(0x9fd0ff);
   }
 
   takeDamage(amount) {
@@ -129,13 +135,21 @@ export class Soldier {
   }
 
   draw() {
-    this.body.setPosition(this.x, this.y);
-    this.barBack.setPosition(this.x - 11, this.y - 16);
-    this.bar.setPosition(this.x - 11, this.y - 16);
+    const dx = this.x - this.lastX;
+    if (dx > 0.05) this.body.setFlipX(false);
+    else if (dx < -0.05) this.body.setFlipX(true);
+    const moving = Math.abs(dx) > 0.05;
+    this.lastX = this.x;
+    const bob = moving ? -Math.abs(Math.sin(this.scene.time.now * 0.02)) * 2 : 0;
+    this.body.setPosition(this.x, this.y - 4 + bob);
+    this.shadow.setPosition(this.x, this.y + 10);
+    this.barBack.setPosition(this.x - 11, this.y - 22);
+    this.bar.setPosition(this.x - 11, this.y - 22);
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
   }
 
   setVisible(visible) {
+    this.shadow.setVisible(visible);
     this.body.setVisible(visible);
     this.barBack.setVisible(visible);
     this.bar.setVisible(visible);
@@ -143,6 +157,7 @@ export class Soldier {
 
   destroy() {
     if (this.target && this.target.blocker === this) this.target.blocker = null;
+    this.shadow.destroy();
     this.body.destroy();
     this.barBack.destroy();
     this.bar.destroy();

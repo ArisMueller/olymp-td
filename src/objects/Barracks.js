@@ -10,8 +10,8 @@ export class Barracks extends Building {
   constructor(scene, type, def, x, y, path) {
     super(scene, type, def, x, y);
     this.rally = nearestPointOnPath(path, x, y);
-    this.flag = scene.add.triangle(this.rally.x + 4, this.rally.y - 30, 0, 0, 0, 14, 14, 7, 0xb5523a).setDepth(4);
-    this.pole = scene.add.rectangle(this.rally.x, this.rally.y - 24, 2, 26, 0x3a2a1a).setDepth(4);
+    // Fähnchen am Sammelplatz
+    this.flag = scene.add.image(this.rally.x, this.rally.y - 6, 'rally-flag').setOrigin(0.15, 1).setDepth(4);
 
     this.soldiers = [];
     for (let i = 0; i < this.stats.soldiers; i++) {
@@ -51,8 +51,7 @@ export class Barracks extends Building {
   // Neuer Sammelplatz (in der Bauphase vom Spieler gewählt)
   setRally(point) {
     this.rally = { x: point.x, y: point.y };
-    this.flag.setPosition(point.x + 4, point.y - 30);
-    this.pole.setPosition(point.x, point.y - 24);
+    this.flag.setPosition(point.x, point.y - 6);
     for (const soldier of this.soldiers) soldier.updatePost();
   }
 
@@ -63,7 +62,6 @@ export class Barracks extends Building {
   destroy() {
     super.destroy();
     this.flag.destroy();
-    this.pole.destroy();
     for (const soldier of this.soldiers) soldier.destroy();
   }
 }

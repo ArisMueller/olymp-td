@@ -11,6 +11,26 @@ export class Tower extends Building {
     super(scene, type, def, x, y);
     this.cooldown = 0;
     this.buffTimer = 0;
+    // Bogenschützen-Turm: kleiner Schütze oben, der sich zum Ziel dreht
+    if (type === 'archer') {
+      this.archer = scene.add.image(x, 0, 'tower-archer-man').setOrigin(0.5, 1).setDepth(this.base.depth + 0.001);
+      this.placeArcher();
+    }
+  }
+
+  placeArcher() {
+    if (!this.archer) return;
+    const standY = [-44, -48, -52][this.level];
+    this.archer.setPosition(this.x, this.y + 8 + standY);
+  }
+
+  onUpgrade() {
+    this.placeArcher();
+  }
+
+  destroy() {
+    super.destroy();
+    if (this.archer) this.archer.destroy();
   }
 
   get range() {
@@ -23,13 +43,13 @@ export class Tower extends Building {
 
   applyBuff(ms) {
     this.buffTimer = Math.max(this.buffTimer, ms);
-    this.base.setStrokeStyle(4, 0xe9c25a);
+    this.base.setTint(0xfff0a0);
   }
 
   update(delta, enemies) {
     if (this.buffTimer > 0) {
       this.buffTimer -= delta;
-      if (this.buffTimer <= 0) this.base.setStrokeStyle(3, 0x1a1a1a);
+      if (this.buffTimer <= 0) this.base.clearTint();
     }
 
     this.cooldown -= delta;
@@ -40,6 +60,19 @@ export class Tower extends Building {
 
     this.scene.fireProjectile(this, target);
     this.cooldown = this.fireDelay;
+    this.shotAnimation(target);
+  }
+
+  // Kleine Bewegung beim Schiessen
+  shotAnimation(target) {
+    if (this.archer) {
+      this.archer.setFlipX(target.x < this.x);
+      this.scene.tweens.add({ targets: this.archer, x: this.x + (target.x < this.x ? 2 : -2), duration: 70, yoyo: true });
+    } else {
+      // Tempel: die blaue Flamme leuchtet kurz auf
+      const glow = this.scene.add.circle(this.x, this.y - 24, 8, 0x8fd3ff, 0.7).setDepth(this.base.depth + 0.01);
+      this.scene.tweens.add({ targets: glow, alpha: 0, scale: 2.2, duration: 300, onComplete: () => glow.destroy() });
+    }
   }
 
   findTarget(enemies) {

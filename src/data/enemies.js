@@ -1,10 +1,10 @@
-﻿// Die Werte der Gegner.
+// Die Werte der Gegner.
 //
 // health     = Lebenspunkte
 // speed      = Bildpunkte pro Sekunde
 // reward     = Gold fürs Besiegen
 // damage, attackDelay = wie fest und wie oft er Hopliten schlägt, die ihn aufhalten
-// size, color = Grösse und Farbe des Platzhalters
+// size        = Grösse (für Treffer, Schatten und Lebensbalken), sprite = welches Bild
 //
 // Besondere Eigenschaften (wenn nicht angegeben: aus):
 // armor       = Rüstung: so viel Anteil vom normalen Schaden (Pfeile, Hopliten) wird abgewehrt.
@@ -19,6 +19,7 @@
 
 export const ENEMIES = {
   soldier: {
+    sprite: 'soldier', // Bild in art/units.js
     name: 'Soldat der Unterwelt',
     health: 40,
     speed: 70,
@@ -30,6 +31,7 @@ export const ENEMIES = {
   },
 
   satyr: {
+    sprite: 'satyr', // Bild in art/units.js
     name: 'Satyr',
     health: 30,
     speed: 125,
@@ -42,6 +44,7 @@ export const ENEMIES = {
   },
 
   skeleton: {
+    sprite: 'skeleton', // Bild in art/units.js
     name: 'Skelettkrieger',
     health: 55,
     speed: 60,
@@ -55,6 +58,7 @@ export const ENEMIES = {
   },
 
   hoplite: {
+    sprite: 'hoplite', // Bild in art/units.js
     name: 'Unterwelt-Hoplit',
     health: 120,
     speed: 45,
@@ -68,6 +72,7 @@ export const ENEMIES = {
   },
 
   harpy: {
+    sprite: 'harpy', // Bild in art/units.js
     name: 'Harpyie',
     health: 50,
     speed: 85,
@@ -81,6 +86,7 @@ export const ENEMIES = {
   },
 
   centaur: {
+    sprite: 'centaur', // Bild in art/units.js
     name: 'Zentaur',
     health: 110,
     speed: 95,
@@ -95,6 +101,7 @@ export const ENEMIES = {
   },
 
   crab: {
+    sprite: 'crab', // Bild in art/units.js
     name: 'Riesenkrebs',
     health: 1600,
     speed: 24,

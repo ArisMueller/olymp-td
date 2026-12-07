@@ -16,6 +16,10 @@ export class HeroSelectScene extends Phaser.Scene {
       this.scene.start('GameScene', { heroId: params.get('hero') || 'herkules', godId: params.get('god') || 'zeus' });
       return;
     }
+    if (import.meta.env.DEV && params.has('gallery')) {
+      this.scene.start('GalleryScene');
+      return;
+    }
 
     this.add.rectangle(640, 360, 1280, 720, 0x14100d);
     this.add

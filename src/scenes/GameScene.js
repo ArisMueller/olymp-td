@@ -14,6 +14,9 @@ import { Barracks, nearestPointOnPath } from '../objects/Barracks.js';
 import { Projectile } from '../objects/Projectile.js';
 import { Hero } from '../objects/Hero.js';
 import { TowerMenu } from '../ui/TowerMenu.js';
+import { createUnitTextures } from '../art/units.js';
+import { createBuildingTextures } from '../art/buildings.js';
+import { createMap1Background } from '../art/map1Background.js';
 
 const FONT = 'Georgia, serif';
 const BLOCK_PREVIEW = 75; // Grösse des Kreises, der zeigt, wo Hopliten kämpfen
@@ -153,27 +156,11 @@ export class GameScene extends Phaser.Scene {
 
   // ---------- Karte ----------
 
+  // Landschaft, Weg, Bäume, Häuser und Stadttor (Pixel-Kunst aus art/)
   drawMap() {
-    const { colors, path, pathWidth } = this.map;
-    const g = this.add.graphics();
-
-    g.fillStyle(colors.grass, 1);
-    g.fillRect(0, 0, 1280, 720);
-
-    // Weg: dicke Linien zwischen den Wegpunkten, runde Ecken an den Knicken
-    g.lineStyle(pathWidth, colors.path, 1);
-    g.fillStyle(colors.path, 1);
-    for (let i = 0; i < path.length - 1; i++) {
-      g.lineBetween(path[i].x, path[i].y, path[i + 1].x, path[i + 1].y);
-    }
-    for (const p of path) g.fillCircle(p.x, p.y, pathWidth / 2);
-
-    // Stadttor am Ende des Weges
-    const end = path[path.length - 1];
-    this.add.rectangle(1250, end.y, 40, 110, 0x8a8a8a).setStrokeStyle(3, 0x3a3a3a);
-    this.add
-      .text(1250, end.y - 75, 'Stadttor', { fontFamily: FONT, fontSize: '16px', color: '#ffffff' })
-      .setOrigin(0.5);
+    createUnitTextures(this);
+    createBuildingTextures(this);
+    createMap1Background(this, this.map);
   }
 
   showRange(x, y, radius) {
@@ -189,16 +176,21 @@ export class GameScene extends Phaser.Scene {
   createBuildSpots() {
     this.spotCircles = [];
     for (const spot of this.map.buildSpots) {
-      const circle = this.add.circle(spot.x, spot.y, 30, this.map.colors.spot).setStrokeStyle(3, 0x4a4030);
-      circle.setInteractive({ useHandCursor: true });
+      // Runde Pflasterfläche (Pixel-Bild); hell, wenn die Maus darüber ist
+      const circle = this.add.image(spot.x, spot.y + 2, 'build-spot').setDepth(1.5);
+      circle.setInteractive({
+        hitArea: new Phaser.Geom.Ellipse(circle.width / 2, circle.height / 2, 64, 44),
+        hitAreaCallback: Phaser.Geom.Ellipse.Contains,
+        useHandCursor: true,
+      });
       circle.setData('keepMenu', true);
       const entry = { spot, circle, tower: null };
       this.spotCircles.push(entry);
 
       circle.on('pointerover', () => {
-        if (!entry.tower && this.phase === 'build') circle.setStrokeStyle(3, 0xffffff);
+        if (!entry.tower && this.phase === 'build') circle.setTint(0xfff3b0);
       });
-      circle.on('pointerout', () => circle.setStrokeStyle(3, 0x4a4030));
+      circle.on('pointerout', () => circle.clearTint());
       this.leftClick(circle, () => this.openBuildMenu(entry));
     }
   }
@@ -253,7 +245,7 @@ export class GameScene extends Phaser.Scene {
         : new Tower(this, type, def, spot.x, spot.y);
     entry.tower = tower;
     circle.disableInteractive();
-    circle.setStrokeStyle(3, 0x4a4030);
+    circle.clearTint();
     this.towers.push(tower);
 
     tower.base.on('pointerover', () => {

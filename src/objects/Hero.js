@@ -55,7 +55,11 @@ export class Hero {
     this.attackCount = 0; // zählt die Angriffe (Athene: jeder dritte Speer durchbohrt)
     this.leaping = false; // mitten im Kempa-Sprung
 
-    this.body = scene.add.circle(this.x, this.y, 15, def.color).setStrokeStyle(3, 0xffffff).setDepth(16);
+    // Pixel-Figur mit Schatten und einem farbigen Ring am Boden (so findet man den Helden schnell)
+    this.ring = scene.add.ellipse(this.x, this.y, 34, 13).setStrokeStyle(2, def.color, 0.9).setDepth(15);
+    this.shadow = scene.add.ellipse(this.x, this.y, 22, 8, 0x000000, 0.3).setDepth(15);
+    this.body = scene.add.image(this.x, this.y, `hero-${scene.heroId}`).setDepth(16);
+    this.lastX = this.x;
     this.nameText = scene.add
       .text(this.x, this.y + 26, def.name, {
         fontFamily: FONT,
@@ -138,7 +142,7 @@ export class Hero {
     }
     if (this.shieldTimer > 0) {
       this.shieldTimer -= delta;
-      if (this.shieldTimer <= 0) this.body.setStrokeStyle(3, 0xffffff);
+      if (this.shieldTimer <= 0) this.body.clearTint();
     }
     if (this.hermesTimer > 0) this.hermesTimer -= delta;
     if (this.sprintTimer > 0) this.sprintTimer -= delta;
@@ -197,6 +201,7 @@ export class Hero {
           const dmg = this.damage * (crit ? 2 : 1);
           if (crit) this.scene.floatText(this.target.x, this.target.drawY - 30, 'Doppelt!', '#ffa040');
           const onHit = (enemy) => this.onAttackHit(enemy);
+          this.swing(this.target.x);
           const pierce = this.def.pierceEvery && this.attackCount % this.def.pierceEvery === 0;
           if (pierce) this.scene.firePiercingSpear(this, this.target, this.def.pierceExtra, dmg);
           else if (this.ranged) this.scene.fireHeroProjectile(this, this.target, dmg, onHit);
@@ -432,7 +437,7 @@ export class Hero {
           unit.health = Math.min(unit.maxHealth, unit.health + unit.maxHealth * ab.heal);
           if (unit === this) {
             this.shieldTimer = dur;
-            this.body.setStrokeStyle(4, 0x5b9bd8);
+            this.body.setTint(0x9fd0ff);
           } else {
             unit.applyShield(dur);
           }
@@ -538,15 +543,35 @@ export class Hero {
 
   // ---------- Aussehen ----------
 
+  // Ausholen beim Angriff (kurz nach vorne kippen)
+  swing(targetX) {
+    this.body.setFlipX(targetX < this.x);
+    this.scene.tweens.add({ targets: this.body, angle: targetX < this.x ? -14 : 14, duration: 90, yoyo: true });
+  }
+
   draw() {
-    this.body.setPosition(this.x, this.y);
+    // Blickrichtung und Wippen beim Laufen
+    const dx = this.x - this.lastX;
+    if (dx > 0.05) this.body.setFlipX(false);
+    else if (dx < -0.05) this.body.setFlipX(true);
+    else if (this.target && this.target.targetable) this.body.setFlipX(this.target.x < this.x);
+    const moving = Math.abs(dx) > 0.05;
+    this.lastX = this.x;
+    const now = this.scene.time.now;
+    const bob = moving ? -Math.abs(Math.sin(now * 0.018)) * 3 : Math.sin(now * 0.003) * 0.8;
+
+    this.body.setPosition(this.x, this.y - 8 + bob);
+    this.shadow.setPosition(this.x, this.y + 10);
+    this.ring.setPosition(this.x, this.y + 10);
     this.nameText.setPosition(this.x, this.y + 26);
-    this.barBack.setPosition(this.x - 17, this.y - 24);
-    this.bar.setPosition(this.x - 17, this.y - 24);
+    this.barBack.setPosition(this.x - 17, this.y - 34);
+    this.bar.setPosition(this.x - 17, this.y - 34);
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
   }
 
   setVisible(visible) {
+    this.ring.setVisible(visible);
+    this.shadow.setVisible(visible);
     this.body.setVisible(visible);
     this.nameText.setVisible(visible);
     this.barBack.setVisible(visible);

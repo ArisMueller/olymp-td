@@ -58,11 +58,5 @@ export const MAP1 = {
     { x: 880, y: 395 },
     { x: 875, y: 575 },
   ],
-
-  // Farben der Platzhalter (später kommen echte Grafiken)
-  colors: {
-    grass: 0x6f8f3e,
-    path: 0xd9c08a,
-    spot: 0x8a7a5a,
-  },
+  // Das Aussehen (Wiese, Meer, Bäume, Häuser, Stadttor) steht in art/map1Background.js
 };
