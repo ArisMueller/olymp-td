@@ -56,6 +56,10 @@ export class Barracks extends Building {
   }
 
   onUpgrade() {
+    // Höhere Stufe: mehr Hopliten (sie kommen aus der Kaserne gelaufen)
+    while (this.soldiers.length < this.stats.soldiers) {
+      this.soldiers.push(new Soldier(this.scene, this, this.soldiers.length));
+    }
     for (const soldier of this.soldiers) soldier.applyLevel();
   }
 

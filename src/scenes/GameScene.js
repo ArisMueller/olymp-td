@@ -371,7 +371,9 @@ export class GameScene extends Phaser.Scene {
     }
     this.gold -= cost;
     tower.upgrade();
-    this.floatText(tower.x, tower.y - 40, 'Stufe ' + (tower.level + 1), '#e9c25a');
+    // Was die neue Stufe kann (z. B. «2 Pfeile auf einmal!»)
+    const perk = tower.stats.perk;
+    this.floatText(tower.x, tower.y - 40, perk ? `Stufe ${tower.level + 1}: ${perk}` : 'Stufe ' + (tower.level + 1), '#e9c25a');
     this.updateHud();
   }
 
@@ -1680,12 +1682,36 @@ export class GameScene extends Phaser.Scene {
 
   // ---------- Schiessen und Effekte ----------
 
-  fireProjectile(tower, target) {
+  // dx: Pfeile fliegen beim Schützen los (ab Stufe III stehen zwei nebeneinander)
+  fireProjectile(tower, target, dx = 0) {
     const look = tower.def.projectile;
     const type = tower.def.magic ? 'magic' : 'physical';
     // Pfeile fliegen oben vom Schützen los, Magiekugeln aus der Flamme im Tempel
     const fromY = tower.y + (tower.archer ? -44 - tower.level * 4 : -20);
-    this.projectiles.push(new Projectile(this, tower.x, fromY, target, tower.stats.damage, look, type));
+    // Tempel ab Stufe II: die Magie springt nach dem Treffer auf weitere Gegner
+    const jumps = tower.stats.chain || 0;
+    const onHit = jumps > 0 ? (t) => this.chainOrb(t, jumps, tower.stats.damage * 0.75, new Set([t]), look) : null;
+    this.projectiles.push(new Projectile(this, tower.x + dx, fromY, target, tower.stats.damage, look, type, onHit));
+  }
+
+  // Die Magiekugel springt vom getroffenen Gegner zum nächsten in der Nähe (jeder Sprung schwächer)
+  chainOrb(from, jumps, damage, hit, look) {
+    if (jumps <= 0) return;
+    let best = null;
+    let bestDist = 120;
+    for (const e of this.enemies) {
+      if (!e.targetable || hit.has(e)) continue;
+      const d = Math.hypot(e.x - from.x, e.y - from.y);
+      if (d < bestDist) {
+        best = e;
+        bestDist = d;
+      }
+    }
+    if (!best) return;
+    hit.add(best);
+    const jumpLook = { ...look, speed: 520 };
+    const next = (t) => this.chainOrb(t, jumps - 1, damage * 0.75, hit, look);
+    this.projectiles.push(new Projectile(this, from.x, from.drawY ?? from.y, best, damage, jumpLook, 'magic', next));
   }
 
   // Athenes Speerwurf (Auto-Angriff)

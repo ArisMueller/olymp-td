@@ -10,11 +10,13 @@ const WINDUP = 180; // so lange vor dem Stoss holt er aus (Millisekunden)
 const STRIDE = 24; // so viele Bildpunkte dauert ein ganzer Schritt
 const SCALE = 0.88; // etwas kleiner als Helden und Gegner, damit der Held auffällt
 
-// Aufstellung am Sammelplatz (drei Plätze im Dreieck)
+// Aufstellung am Sammelplatz (drei Plätze im Dreieck, ab Stufe II und III je einer mehr an den Seiten)
 const POSTS = [
   { x: -20, y: -12 },
   { x: 20, y: -12 },
   { x: 0, y: 16 },
+  { x: -28, y: 8 },
+  { x: 28, y: 8 },
 ];
 
 export class Soldier {

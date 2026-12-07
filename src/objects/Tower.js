@@ -23,10 +23,16 @@ export class Tower extends Building {
     }
   }
 
+  // Ab Stufe III stehen zwei Schützen oben (sie schiessen zwei Pfeile auf einmal)
   placeArcher() {
     if (!this.archer) return;
-    const standY = [-44, -48, -52][this.level];
-    this.archer.setPosition(this.x, this.y + 8 + standY);
+    const standY = this.y + 8 + [-44, -48, -52][this.level];
+    if ((this.stats.arrows || 1) > 1 && !this.archer2) {
+      this.archer2 = this.scene.add.image(this.x, standY, 'tower-archer-man').setOrigin(0.5, 1).setDepth(this.base.depth + 0.001);
+      this.archer2.setFlipX(true);
+    }
+    this.archer.setPosition(this.archer2 ? this.x - 6 : this.x, standY);
+    if (this.archer2) this.archer2.setPosition(this.x + 6, standY);
   }
 
   onUpgrade() {
@@ -36,6 +42,7 @@ export class Tower extends Building {
   destroy() {
     super.destroy();
     if (this.archer) this.archer.destroy();
+    if (this.archer2) this.archer2.destroy();
     if (this.webImg) this.webImg.destroy();
   }
 
@@ -75,7 +82,7 @@ export class Tower extends Building {
     const stone = this.stoneTimer > 0;
     const key = this.textureKey();
     this.base.setTexture(stone ? stoneKey(this.scene, key) : key);
-    if (this.archer) this.archer.setTexture(stone ? stoneKey(this.scene, 'tower-archer-man') : 'tower-archer-man');
+    for (const a of [this.archer, this.archer2]) if (a) a.setTexture(stone ? stoneKey(this.scene, 'tower-archer-man') : 'tower-archer-man');
   }
 
   update(delta, enemies) {
@@ -102,19 +109,25 @@ export class Tower extends Building {
     this.cooldown -= delta;
     if (this.cooldown > 0) return;
 
-    const target = this.findTarget(enemies);
-    if (!target) return;
-
-    this.scene.fireProjectile(this, target);
+    // Mehrere Pfeile: auf die gefährlichsten Gegner, jeder auf einen anderen
+    // (gibt es nur einen Gegner, treffen ihn beide Pfeile)
+    const targets = this.findTargets(enemies, this.stats.arrows || 1);
+    if (targets.length === 0) return;
+    const shooters = this.archer2 ? [this.archer, this.archer2] : [this.archer];
+    shooters.forEach((shooter, i) => {
+      const target = targets[i % targets.length];
+      this.scene.fireProjectile(this, target, shooter ? shooter.x - this.x : 0);
+      this.shotAnimation(target, shooter);
+    });
     this.cooldown = this.fireDelay;
-    this.shotAnimation(target);
   }
 
   // Kleine Bewegung beim Schiessen
-  shotAnimation(target) {
-    if (this.archer) {
-      this.archer.setFlipX(target.x < this.x);
-      this.scene.tweens.add({ targets: this.archer, x: this.x + (target.x < this.x ? 2 : -2), duration: 70, yoyo: true });
+  shotAnimation(target, shooter) {
+    if (shooter) {
+      const left = target.x < this.x;
+      shooter.setFlipX(left);
+      this.scene.tweens.add({ targets: shooter, x: shooter.x + (left ? 2 : -2), duration: 70, yoyo: true });
     } else {
       // Tempel: die blaue Flamme leuchtet kurz auf
       const glow = this.scene.add.circle(this.x, this.y - 24, 8, 0x8fd3ff, 0.7).setDepth(this.base.depth + 0.01);
@@ -122,15 +135,11 @@ export class Tower extends Building {
     }
   }
 
-  findTarget(enemies) {
+  // Die count Gegner in Reichweite, die am weitesten gelaufen sind
+  findTargets(enemies, count) {
     const range = this.range;
-    let best = null;
-    for (const enemy of enemies) {
-      if (!enemy.targetable) continue;
-      const dist = Math.hypot(enemy.x - this.x, enemy.y - this.y);
-      if (dist > range) continue;
-      if (!best || enemy.traveled > best.traveled) best = enemy;
-    }
-    return best;
+    const inRange = enemies.filter((e) => e.targetable && Math.hypot(e.x - this.x, e.y - this.y) <= range);
+    inRange.sort((a, b) => b.traveled - a.traveled);
+    return inRange.slice(0, count);
   }
 }

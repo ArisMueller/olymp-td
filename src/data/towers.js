@@ -4,6 +4,9 @@
 // Fernkampf-Türme (kind: 'ranged'):
 //   range = Reichweite in Bildpunkten, fireDelay = Pause zwischen zwei Schüssen
 //   in Millisekunden (1000 = 1 Sekunde), damage = Schaden pro Treffer.
+//   arrows = so viele Pfeile auf einmal (auf verschiedene Gegner), chain = so oft springt die Magie
+//   auf einen weiteren Gegner in der Nähe (jeder Sprung etwas schwächer).
+// perk = was beim Ausbauen auf diese Stufe neu dazukommt (erscheint beim Ausbauen über dem Turm).
 // Kaserne (kind: 'barracks'):
 //   soldiers = Anzahl Hopliten, health = Lebenspunkte pro Hoplit,
 //   damage/attackDelay = Schaden und Pause zwischen Schlägen,
@@ -19,9 +22,9 @@ export const TOWERS = {
     color: 0x3f6fb5,
     projectile: { shape: 'arrow', key: 'fx-arrow', speed: 600 },
     levels: [
-      { cost: 70, damage: 12, range: 165, fireDelay: 800 },
-      { cost: 60, damage: 18, range: 180, fireDelay: 700 },
-      { cost: 90, damage: 26, range: 195, fireDelay: 600 },
+      { cost: 70, damage: 14, range: 170, fireDelay: 750 },
+      { cost: 70, damage: 18, range: 185, fireDelay: 500, perk: 'Schiesst schneller!' },
+      { cost: 110, damage: 22, range: 200, fireDelay: 480, arrows: 2, perk: 'Zwei Schützen: 2 Pfeile auf einmal!' },
     ],
   },
 
@@ -33,9 +36,9 @@ export const TOWERS = {
     color: 0xe9c25a,
     projectile: { shape: 'orb', key: 'fx-orb', speed: 420 },
     levels: [
-      { cost: 100, damage: 30, range: 140, fireDelay: 1600 },
-      { cost: 90, damage: 48, range: 150, fireDelay: 1500 },
-      { cost: 130, damage: 72, range: 160, fireDelay: 1400 },
+      { cost: 100, damage: 34, range: 145, fireDelay: 1500 },
+      { cost: 90, damage: 48, range: 155, fireDelay: 1350, chain: 1, perk: 'Magie springt auf einen 2. Gegner!' },
+      { cost: 130, damage: 66, range: 165, fireDelay: 1200, chain: 2, perk: 'Magie springt auf 3 Gegner!' },
     ],
   },
 
@@ -46,9 +49,9 @@ export const TOWERS = {
     color: 0xb5523a,
     rallyRange: 150, // so weit darf der Sammelplatz der Hopliten von der Kaserne entfernt sein
     levels: [
-      { cost: 80, soldiers: 3, health: 60, damage: 5, attackDelay: 1000, respawn: 9000 },
-      { cost: 70, soldiers: 3, health: 90, damage: 8, attackDelay: 1000, respawn: 8000 },
-      { cost: 100, soldiers: 3, health: 130, damage: 12, attackDelay: 900, respawn: 7000 },
+      { cost: 80, soldiers: 3, health: 70, damage: 6, attackDelay: 1000, respawn: 8000 },
+      { cost: 80, soldiers: 4, health: 100, damage: 9, attackDelay: 950, respawn: 7000, perk: '4 Hopliten!' },
+      { cost: 110, soldiers: 5, health: 140, damage: 13, attackDelay: 900, respawn: 6000, perk: '5 Hopliten!' },
     ],
   },
 };
