@@ -1,4 +1,4 @@
-import { makeTexture, spriteFromRows, OUTLINE, lighten, darken, hash } from './pixel.js';
+import { makeTexture, spriteFromRows, OUTLINE, lighten, darken, hash, fbm } from './pixel.js';
 
 // Türme, Bauplätze, Bäume, Häuser und das Stadttor als Pixel-Kunst.
 // Ansicht leicht schräg von oben: man sieht die Vorderseite und ein Stück vom Dach.
@@ -239,24 +239,38 @@ function barracksTower(level) {
   };
 }
 
-// Bauplatz: runde Pflasterfläche
+// Bauplatz: Kreis aus Feldsteinen um festgetretene Erde (Wahl «B», 07.12.).
+// Fein gezeichnet (1 Kunst-Pixel = 1 Bildschirm-Pixel), 52 × 36, Mitte des Kreises bei (26, 16).
 function drawSpot(p) {
-  p.ellipse(16, 12, 15, 9, '#6e6656');
-  p.ellipse(16, 10, 15, 9, '#b8ae98');
-  p.ellipse(16, 10, 12, 7, '#c9c0aa');
-  // Fugen
-  p.line(4, 10, 28, 10, '#9a917c');
-  p.line(16, 2, 16, 18, '#9a917c');
-  p.line(8, 4, 24, 16, '#a89f8a');
-  p.line(24, 4, 8, 16, '#a89f8a');
-  p.ellipse(16, 10, 4, 2, '#b8ae98');
-  for (let i = 0; i < 10; i++) {
-    const x = 3 + Math.floor(hash(i, 1, 7) * 26);
-    const y = 3 + Math.floor(hash(i, 2, 7) * 14);
-    p.px(x, y, '#dcd4c0');
+  const cx = 26;
+  const cy = 16;
+  for (let y = 0; y < 36; y++) {
+    for (let x = 0; x < 52; x++) {
+      const dx = (x + 0.5 - cx) / 21;
+      const dy = (y + 0.5 - cy) / 11.5;
+      const d = dx * dx + dy * dy;
+      if (d > 1) continue;
+      let c = fbm(x / 6, y / 6, 11) < 0.5 ? '#a88a62' : '#b89a70';
+      if (hash(x, y, 12) < 0.06) c = '#8e7250';
+      else if (hash(x, y, 13) < 0.04) c = '#ccb088';
+      if (d > 0.75 && hash(x, y, 14) < 0.35) c = '#5e8a36'; // Gras wächst am Rand hinein
+      p.px(x, y, c);
+    }
+  }
+  const stones = [];
+  const n = 15;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + 0.2;
+    stones.push({ x: cx + Math.cos(a) * 22.5, y: cy + Math.sin(a) * 12.5, rx: 3.4 + hash(i, 1, 15) * 1.4, ry: 2.5 + hash(i, 2, 15) * 0.8 });
+  }
+  stones.sort((a, b) => a.y - b.y); // hintere Steine zuerst
+  for (const s of stones) {
+    p.ellipse(s.x + 0.6, s.y + 1.2, s.rx, s.ry, '#4a4438'); // Schatten
+    p.ellipse(s.x, s.y, s.rx, s.ry, '#9a948a');
+    p.ellipse(s.x - 0.6, s.y - 0.5, s.rx - 1, s.ry - 0.9, '#bab4a8');
+    p.px(s.x - 1.5, s.y - 1.5, '#dcd6ca');
   }
 }
-
 // Fähnchen für den Sammelplatz der Hopliten
 const FLAG_ROWS = ['wrrrr', 'wrrrrr', 'wrrrr', 'wrr', 'w', 'w', 'w', 'w', 'w', 'w'];
 const FLAG_PAL = { w: '#5a3a1e', r: '#c0392b' };
@@ -406,7 +420,7 @@ export function createBuildingTextures(scene) {
     makeTexture(scene, `tower-temple-${level}`, TOWER_W, TOWER_H, templeTower(level), { outline: OUTLINE });
     makeTexture(scene, `tower-barracks-${level}`, TOWER_W, TOWER_H, barracksTower(level), { outline: OUTLINE });
   }
-  makeTexture(scene, 'build-spot', 32, 22, drawSpot);
+  makeTexture(scene, 'build-spot', 52, 36, drawSpot, { px: 1 });
   spriteFromRows(scene, 'rally-flag', FLAG_ROWS, FLAG_PAL);
 
   makeTexture(scene, 'deco-olive-0', 26, 27, drawOlive(1), { outline: OUTLINE });

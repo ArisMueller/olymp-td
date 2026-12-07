@@ -227,10 +227,10 @@ export class GameScene extends Phaser.Scene {
   createBuildSpots() {
     this.spotCircles = [];
     for (const spot of this.map.buildSpots) {
-      // Runde Pflasterfläche (Pixel-Bild); hell, wenn die Maus darüber ist
+      // Steinkreis (Pixel-Bild); hell, wenn die Maus darüber ist
       const circle = this.add.image(spot.x, spot.y + 2, 'build-spot').setDepth(1.5);
       circle.setInteractive({
-        hitArea: new Phaser.Geom.Ellipse(circle.width / 2, circle.height / 2, 64, 44),
+        hitArea: new Phaser.Geom.Ellipse(circle.width / 2, circle.height / 2 - 2, 58, 40),
         hitAreaCallback: Phaser.Geom.Ellipse.Contains,
         useHandCursor: true,
       });
