@@ -4,6 +4,7 @@ import { createBuildingTextures } from '../art/buildings.js';
 import { createEffectTextures } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey } from '../art/items.js';
 import { GEAR_ORDER, POTION_ORDER } from '../data/items.js';
+import { createMedusaSketches } from '../art/medusaSketches.js';
 
 // Nur zum Testen auf dem eigenen PC (?gallery): zeigt alle Pixel-Bilder gross nebeneinander.
 export class GalleryScene extends Phaser.Scene {
@@ -73,6 +74,26 @@ export class GalleryScene extends Phaser.Scene {
           this.add.image(x + dx, 530 + dy - 4, unit).setDepth(1); // wie im Spiel: vor dem Gebäude
         }
         this.add.image(x, 598, key).setOrigin(0.5, 41 / 48);
+      });
+      return;
+    }
+    // ?gallery=medusa: drei Skizzen für Medusa, gross und in Spielgrösse neben Held und Hopliten
+    if (mode === 'medusa') {
+      createMedusaSketches(this);
+      this.add.rectangle(640, 360, 1280, 720, 0x9a8a70); // Felsboden vom Bergpass
+      const style = { fontFamily: 'Georgia, serif', fontSize: '24px', color: '#ffffff', stroke: '#000000', strokeThickness: 5 };
+      ['M1 Schlangenleib', 'M2 Grünes Gewand', 'M3 Goldene Flügel'].forEach((label, i) => {
+        const x = 220 + i * 420;
+        const key = `sketch-medusa-${'abc'[i]}`;
+        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.add.text(x, 16, label, style).setOrigin(0.5, 0);
+        this.add.image(x, 300, key).setScale(7.5);
+        // in Spielgrösse: Medusa, davor ein Held und ein Hoplit
+        this.add.ellipse(x, 668, 50, 12, 0x000000, 0.25);
+        this.add.image(x, 668, key).setOrigin(0.5, 65 / 67);
+        this.textures.get('hero-athene').setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.add.image(x + 70, 668, 'hero-athene').setOrigin(0.5, 1).setScale(1.25 * 0.9).setFlipX(true);
+        this.add.image(x - 70, 668, 'unit-hoplite-1').setOrigin(0.5, 1).setScale(0.88);
       });
       return;
     }
