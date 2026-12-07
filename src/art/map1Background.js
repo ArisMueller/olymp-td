@@ -173,7 +173,7 @@ function placeDecorations(scene, map) {
   };
 
   for (const h of HOUSES) {
-    scene.add.image(h.x, h.y, `deco-house-${h.v}`).setOrigin(0.5, 0.94).setDepth(3);
+    scene.add.image(h.x, h.y, `deco-house-${h.v}`).setOrigin(0.5, 0.94).setDepth(3 + h.y / 1000); // weiter unten = weiter vorne
   }
 
   const rand = rng(1234);
@@ -189,7 +189,7 @@ function placeDecorations(scene, map) {
     scene.add
       .image(Math.round(x), Math.round(y), key)
       .setOrigin(0.5, 0.95)
-      .setDepth(3)
+      .setDepth(3 + y / 1000) // weiter unten = weiter vorne
       .setFlipX(rand() < 0.5);
   }
   let small = 0;

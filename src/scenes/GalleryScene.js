@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { createUnitTextures, FRAME_NAMES } from '../art/units.js';
 import { createBuildingTextures } from '../art/buildings.js';
+import { createBarracksSketches } from '../art/barracksSketches.js';
 import { createEffectTextures } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey } from '../art/items.js';
 import { GEAR_ORDER, POTION_ORDER } from '../data/items.js';
@@ -53,6 +54,31 @@ export class GalleryScene extends Phaser.Scene {
         });
       });
       this.add.image(70 + 5 * 120, 62 + 4 * 118, 'enemy-skeleton-bones').setScale(2.5);
+      return;
+    }
+    // ?gallery=kaserne: drei Skizzen für eine neue Kaserne (gross und in Spielgrösse mit Kriegern dahinter)
+    if (mode === 'kaserne') {
+      createBarracksSketches(this);
+      const style = { fontFamily: 'Georgia, serif', fontSize: '22px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 };
+      const list = [
+        ['sketch-yard', 'A  Übungsplatz'],
+        ['sketch-fort', 'B  Kleine Festung'],
+        ['sketch-camp', 'C  Zeltlager'],
+        ['tower-barracks-1', 'Jetzt (zum Vergleich)'],
+      ];
+      list.forEach(([key, label], i) => {
+        const x = 170 + i * 310;
+        this.add.text(x, 30, label, style).setOrigin(0.5, 0);
+        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.add.image(x, 250, key).setScale(2.5);
+        // in Spielgrösse: Bauplatz, Kaserne, drei Krieger am Sammelplatz dahinter
+        this.add.image(x, 560, 'build-spot');
+        for (const [dx, dy] of [[-20, -12], [20, -12], [0, 16]]) {
+          this.add.image(x + dx, 520 + dy - 4, 'unit-hoplite').setDepth(1); // wie im Spiel: vor dem Gebäude
+        }
+        this.add.image(x, 568, key).setOrigin(0.5, 41 / 48);
+      });
+      this.add.text(640, 680, 'oben gross · unten in Spielgrösse, Krieger stehen dahinter', { ...style, fontSize: '18px' }).setOrigin(0.5);
       return;
     }
     // ?gallery=crab: der Riesenkrebs in allen Posen
