@@ -32,7 +32,7 @@ const TITLE = "Yanndalf's Revenge";
 const S = 2; // ein Kunst-Pixel des Hintergrunds = 2 Bildschirm-Pixel
 
 // Startbildschirm: Die Unterwelt hat sich geöffnet. Aus dem glühenden Erdspalt strömen ihre Scharen,
-// das Küstendorf brennt. Klein und schwarz vor dem Feuerschein stehen die drei Helden auf dem Hügel.
+// das Küstendorf brennt. Vor dem Feuerschein stehen die drei Helden auf dem Hügel.
 export class TitleScene extends Phaser.Scene {
   constructor() {
     super('TitleScene');
@@ -177,7 +177,7 @@ export class TitleScene extends Phaser.Scene {
     });
   }
 
-  // Die drei Helden klein und schwarz auf dem Hügelkamm, Blick zu den Scharen
+  // Die drei Helden auf dem Hügelkamm, Blick zu den Scharen
   createHeroes() {
     // glühender Saum: rechts (zum Spalt) hell, oben und links schwächer
     const RIMS = [
@@ -185,18 +185,23 @@ export class TitleScene extends Phaser.Scene {
       [0, -2, 0xd8582a],
       [-2, 0, 0x7a2412],
     ];
+    // Die echten Spielfiguren (art/units.js), vom Feuer im Rücken angeleuchtet: etwas abgedunkelt,
+    // damit sie zur Nacht passen, aber man erkennt sie an Farben und Waffen
     this.heroes = [
-      ['herkules', 236],
-      ['yannick', 258],
-      ['athene', 280],
+      ['herkules', 228],
+      ['yannick', 256],
+      ['athene', 283],
     ].map(([id, ax], i) => {
-      const key = `title-sil-${id}`;
+      const key = `hero-${id}`;
       sharpen(this, key);
       const x = ax * S;
-      const y = (hillTop(ax) + 1) * S + 3; // unten sind 2 leere Zeilen im Bild
-      const parts = RIMS.map(([dx, dy, color]) => this.add.image(x + dx, y + dy, key).setTint(color).setDepth(5));
-      parts.push(this.add.image(x, y, key).setTint(0x050102).setDepth(6));
-      for (const img of parts) img.setOrigin(0.5, 1).setScale(1.5);
+      const y = (hillTop(ax) + 1) * S + 2;
+      const scale = 2 * (HEROES[id].size || 1);
+      const parts = RIMS.map(([dx, dy, color]) =>
+        this.add.image(x + dx, y + dy, key).setTint(color).setTintMode(Phaser.TintModes.FILL).setDepth(5)
+      );
+      parts.push(this.add.image(x, y, key).setTint(0xb08878).setDepth(6));
+      for (const img of parts) img.setOrigin(0.5, 1).setScale(scale);
       return { parts, baseY: y, phase: i * 1.7 };
     });
   }
