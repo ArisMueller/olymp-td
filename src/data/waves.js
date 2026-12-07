@@ -72,7 +72,7 @@ export const WAVES_MAP1 = [
 // Die Wellen der Karte 3 (Labyrinth), 10 Wellen. Gegner kommen abwechselnd durch den oberen und den
 // unteren Eingang; path: 0 (oben) oder 1 (unten) schickt eine ganze Gruppe durch denselben Eingang.
 // Neue Gegner: Höhlenspinnen (Welle 1), Bronzekäfer in Gruppen von 6 bis 8 (Welle 2), Stierkrieger (Welle 3).
-// Der Minotaurus (Welle 10) kommt, wenn seine Fähigkeiten gewählt sind; bis dahin vorläufig ohne Boss.
+// In Welle 5 bebt die Erde und der Schatten des Minotaurus rennt durch einen Gang, in Welle 10 kommt er selbst.
 export const WAVES_MAP3 = [
   // 1: Aufwärmen (leicht: man lernt erst die zwei Eingänge kennen), die ersten Spinnen
   [
@@ -99,8 +99,9 @@ export const WAVES_MAP3 = [
     { type: 'bullman', count: 3, gap: 1800 },
     { type: 'beetle', count: 6, gap: 220, path: 0 },
   ],
-  // 5: viele Spinnen, Türme werden eingesponnen
+  // 5: viele Spinnen, Türme werden eingesponnen; der Minotaurus brüllt in der Tiefe (Vorbote)
   [
+    { event: 'minotaurOmen', count: 1, gap: 2500 },
     { type: 'spider', count: 8, gap: 700 },
     { type: 'hoplite', count: 3, gap: 1400 },
     { type: 'harpy', count: 4, gap: 900 },
@@ -133,14 +134,16 @@ export const WAVES_MAP3 = [
     { type: 'beetle', count: 7, gap: 200, path: 1 },
     { type: 'beetle', count: 7, gap: 200, path: 0 },
   ],
-  // 10: (später mit dem Minotaurus)
+  // 10: der Minotaurus (sein Gebrüll ruft noch mehr Stierkrieger)
   [
-    { type: 'bullman', count: 7, gap: 1100 },
-    { type: 'spider', count: 10, gap: 550 },
-    { type: 'golem', count: 4, gap: 1500 },
-    { type: 'beetle', count: 8, gap: 180, path: 0 },
-    { type: 'beetle', count: 8, gap: 180, path: 1 },
-  ],];
+    { type: 'spider', count: 8, gap: 600 },
+    { type: 'bullman', count: 4, gap: 1300 },
+    { type: 'minotaur', count: 1, gap: 3500, path: 0 },
+    { type: 'beetle', count: 6, gap: 200, path: 1 },
+    { type: 'golem', count: 3, gap: 1800 },
+    { type: 'beetle', count: 6, gap: 200, path: 0 },
+  ],
+];
 
 export const WAVES_MAP2 = [
   // 1: Aufwärmen

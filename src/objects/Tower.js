@@ -16,6 +16,8 @@ export class Tower extends Building {
     this.webTimer = 0; // von einer Höhlenspinne eingesponnen: schiesst langsamer
     this.webSlow = 1;
     this.webImg = null;
+    this.dazeTimer = 0; // vom Felsbrocken des Minotaurus getroffen: schiesst nicht
+    this.dazeIcon = null;
     // Bogenschützen-Turm: kleiner Schütze oben, der sich zum Ziel dreht
     if (type === 'archer') {
       this.archer = scene.add.image(x, 0, 'tower-archer-man').setOrigin(0.5, 1).setDepth(this.base.depth + 0.001);
@@ -44,6 +46,7 @@ export class Tower extends Building {
     if (this.archer) this.archer.destroy();
     if (this.archer2) this.archer2.destroy();
     if (this.webImg) this.webImg.destroy();
+    if (this.dazeIcon) this.dazeIcon.destroy();
   }
 
   get range() {
@@ -64,6 +67,14 @@ export class Tower extends Building {
     this.scene.tweens.killTweensOf(this.webImg);
     this.webImg.setVisible(true).setAlpha(0).setScale(0.5);
     this.scene.tweens.add({ targets: this.webImg, alpha: 0.9, scale: 1, duration: 200, ease: 'Back.easeOut' });
+  }
+
+  // Felsbrocken des Minotaurus: Der Turm wackelt und schiesst ms lang nicht (Sterne drehen sich über ihm)
+  daze(ms) {
+    this.dazeTimer = Math.max(this.dazeTimer, ms);
+    if (!this.dazeIcon) this.dazeIcon = this.scene.add.image(this.x, this.y - 70, 'st-stun').setDepth(35).setScale(1.4);
+    this.dazeIcon.setVisible(true);
+    this.scene.tweens.add({ targets: this.base, x: this.x + 3, duration: 50, yoyo: true, repeat: 3 });
   }
 
   applyBuff(ms) {
@@ -100,6 +111,12 @@ export class Tower extends Building {
         stoneCrumble(this.scene, this.x, this.y - 20, 8);
       }
       return;
+    }
+    if (this.dazeTimer > 0) {
+      this.dazeTimer -= delta;
+      this.dazeIcon.setAngle((this.scene.time.now * 0.2) % 360);
+      if (this.dazeTimer > 0) return;
+      this.dazeIcon.setVisible(false);
     }
     if (this.buffTimer > 0) {
       this.buffTimer -= delta;

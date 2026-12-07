@@ -57,6 +57,9 @@ export class Hero {
     this.abilitiesUsed = 0; // für das legendäre Eulenamulett
     this.trophies = []; // Belohnungen von Bossen (z. B. 'medusaHead'), bleiben über alle Karten
     this.headUsed = false; // Medusenhaupt in dieser Welle schon eingesetzt?
+    this.hornUsed = false; // Horn des Minotaurus in dieser Welle schon eingesetzt?
+    this.knockTimer = 0; // vom Minotaurus umgeworfen oder geworfen: liegt am Boden
+    this.seized = false; // vom Minotaurus gepackt (wird gerade getragen oder geworfen)
     this.stoneTimer = 0; // von Medusas Blick versteinert
     this.poisonTimer = 0; // von Medusas Schlangenhaar vergiftet
     this.poisonDps = 0;
@@ -226,6 +229,13 @@ export class Hero {
       if (this.poisonTimer <= 0) this.refreshTint();
     }
 
+    // Vom Minotaurus umgeworfen oder gepackt: liegt am Boden (oder fliegt gerade durch die Luft)
+    if (this.knockTimer > 0) {
+      this.knockTimer -= delta;
+      if (this.knockTimer <= 0 && !this.seized) this.standUp();
+      return;
+    }
+
     if (this.leaping) return;
 
     // Klammern: steht fest wie eine Wand, bewegt sich nicht und greift nicht normal an
@@ -381,6 +391,10 @@ export class Hero {
 
   orderMove(x, y) {
     if (this.dead || this.leaping) return;
+    if (this.knockTimer > 0) {
+      this.scene.floatText(this.x, this.y - 44, 'Liegt am Boden!', '#ff8a7a');
+      return;
+    }
     if (this.stoneTimer > 0) {
       this.scene.floatText(this.x, this.y - 44, 'Versteinert!', '#d8d4c8');
       return;
@@ -393,7 +407,7 @@ export class Hero {
 
   // Gibt false zurück, wenn er diesen Gegner nicht angreifen kann
   orderAttack(enemy) {
-    if (this.dead || this.leaping || this.stoneTimer > 0) return false;
+    if (this.dead || this.leaping || this.stoneTimer > 0 || this.knockTimer > 0) return false;
     if (!this.canAttack(enemy)) return false;
     this.moveTarget = null;
     this.forcedTarget = enemy;
@@ -454,6 +468,8 @@ export class Hero {
     }
     this.endClinch();
     this.dead = true;
+    this.knockTimer = 0;
+    this.seized = false;
     this.stoneTimer = 0;
     this.poisonTimer = 0;
     this.respawnTimer = respawnTime(this.level);
@@ -512,7 +528,7 @@ export class Hero {
   // ---------- Medusa: Stein, Gift, Spiegeln ----------
 
   petrify(ms) {
-    if (this.dead || this.leaping) return;
+    if (this.dead || this.leaping || this.seized) return;
     this.endClinch();
     this.releaseTarget();
     this.forcedTarget = null;
@@ -539,6 +555,91 @@ export class Hero {
     else this.body.clearTint();
   }
 
+  // ---------- Minotaurus: umgeworfen, gepackt, geworfen ----------
+
+  // Vom Ansturm umgeworfen: fliegt zur Seite (push) oder weg vom Stier, liegt ms am Boden
+  knockDown(ms, fromX, push = null) {
+    if (this.dead || this.stoneTimer > 0 || this.leaping || this.seized) return;
+    this.endClinch();
+    this.releaseTarget();
+    this.forcedTarget = null;
+    this.moveTarget = null;
+    const away = this.x < fromX ? -1 : 1;
+    this.x += push ? push.x : away * 12;
+    this.y += push ? push.y : 0;
+    this.lastX = this.x;
+    this.lastY = this.y;
+    this.knockTimer = Math.max(this.knockTimer, ms);
+    this.body.setFlipX(away > 0); // schaut zum Stier zurück
+    this.draw();
+    this.scene.tweens.killTweensOf(this.body);
+    this.scene.tweens.add({ targets: this.body, angle: -away * 90, duration: 220, ease: 'Quad.easeOut' });
+    this.scene.floatText(this.x, this.y - 44, 'Umgeworfen!', '#ff8a7a');
+  }
+
+  standUp() {
+    this.knockTimer = 0;
+    this.scene.tweens.killTweensOf(this.body);
+    this.scene.tweens.add({ targets: this.body, angle: 0, duration: 200, ease: 'Back.easeOut' });
+  }
+
+  // Der Minotaurus packt ihn: lässt alles los, das Bild bewegt jetzt der Minotaurus
+  seize() {
+    this.endClinch();
+    this.releaseTarget();
+    this.forcedTarget = null;
+    this.moveTarget = null;
+    this.seized = true;
+    this.knockTimer = 60000;
+    this.scene.tweens.killTweensOf(this.body);
+    for (const part of [this.ring, this.shadow, this.nameText, this.barBack, this.bar]) part.setVisible(false);
+  }
+
+  // Landet nach dem Wurf bei (x, y) und bleibt ms betäubt liegen
+  land(x, y, ms) {
+    this.seized = false;
+    if (this.dead) return;
+    this.x = x;
+    this.y = y;
+    this.lastX = x;
+    this.lastY = y;
+    this.knockTimer = ms;
+    this.setVisible(true);
+    this.draw();
+    this.body.setAngle(this.body.flipX ? 90 : -90);
+  }
+
+  // Horn des Minotaurus: stürmt in gerader Linie nach (x, y); onPass(x, y) bei jedem Schritt
+  hornCharge(x, y, onPass) {
+    this.endClinch();
+    this.releaseTarget();
+    this.forcedTarget = null;
+    this.moveTarget = null;
+    this.leaping = true;
+    this.body.setFlipX(x < this.x);
+    const pos = { x: this.x, y: this.y };
+    const duration = Math.max(160, Math.hypot(x - this.x, y - this.y) / 0.75);
+    this.anim.strike(duration + 120);
+    let ghostTimer = 0;
+    this.scene.tweens.add({
+      targets: pos,
+      x,
+      y,
+      duration,
+      onUpdate: () => {
+        this.x = pos.x;
+        this.y = pos.y;
+        this.draw();
+        onPass(this.x, this.y);
+        if (++ghostTimer % 2 === 0) this.scene.afterimage(this.body);
+      },
+      onComplete: () => {
+        this.leaping = false;
+        this.draw();
+      },
+    });
+  }
+
   // Wirft er Medusas Blick zurück? Mit aktivem Hagges-Schild (Arisienne) oder mit dem Spiegelschild
   canReflectGaze() {
     const aegis = this.shieldTimer > 0 && this.def.abilities.some((a) => a.id === 'aegis');
@@ -560,6 +661,13 @@ export class Hero {
     this.pomTimer = 0;
     this.stoneTimer = 0;
     this.poisonTimer = 0;
+    if (this.knockTimer > 0 || this.seized) {
+      this.knockTimer = 0;
+      this.seized = false;
+      this.scene.tweens.killTweensOf(this.body);
+      this.body.setAngle(0);
+      this.setVisible(true);
+    }
     this.refreshTint();
     this.releaseTarget();
     this.forcedTarget = null;
@@ -604,6 +712,10 @@ export class Hero {
     if (!ab || this.dead || this.leaping || this.abilityCooldowns[index] > 0) return false;
     if (this.stoneTimer > 0) {
       this.scene.floatText(this.x, this.y - 44, 'Versteinert!', '#d8d4c8');
+      return false;
+    }
+    if (this.knockTimer > 0) {
+      this.scene.floatText(this.x, this.y - 44, 'Liegt am Boden!', '#ff8a7a');
       return false;
     }
 

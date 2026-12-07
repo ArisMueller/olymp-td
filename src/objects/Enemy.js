@@ -648,7 +648,11 @@ export class Enemy {
     else if (this.slowTimer > 0) tint = 'slow';
     if (tint !== this.tintState) {
       this.tintState = tint;
-      if (tint === 'none') this.body.clearTint();
+      if (tint === 'none') {
+        // eigene Grundfarbe (z. B. der wütende Minotaurus leicht rötlich), sonst ohne Färbung
+        if (this.baseTint) this.body.setTint(this.baseTint).setTintMode(Phaser.TintModes.MULTIPLY);
+        else this.body.clearTint();
+      }
       else if (tint === 'flash') this.body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       else this.body.setTint({ burn: 0xffb080, curse: 0xe0a0ff, slow: 0xa8d4ff }[tint]).setTintMode(Phaser.TintModes.MULTIPLY);
     }
@@ -767,6 +771,29 @@ export class Enemy {
       });
       scene.tweens.add({ targets: body, scaleY: 0.2, y: body.y + 20, delay: 700, duration: 500, ease: 'Quad.easeIn' });
       fadeOut(900, 400);
+    } else if (kind === 'minotaur') {
+      // Der Minotaurus sinkt erschöpft in die Knie und kippt dann schwer zur Seite
+      body.setTexture('enemy-minotaur-tired');
+      scene.cameras.main.shake(300, 0.006);
+      scene.tweens.chain({
+        targets: body,
+        tweens: [
+          { y: body.y + 6, duration: 500, ease: 'Quad.easeOut' },
+          {
+            angle: back * 90,
+            x: body.x + back * 24,
+            y: body.y + 22,
+            duration: 420,
+            ease: 'Quad.easeIn',
+            onComplete: () => {
+              scene.cameras.main.shake(350, 0.01);
+              dust(this.x + back * 20, this.y + 4, 16);
+              dust(this.x + back * 44, this.y + 4, 10);
+            },
+          },
+        ],
+      });
+      fadeOut(2400, 700);
     } else if (kind === 'golem') {
       // Der Steinwächter zerfällt in Brocken, das grüne Leuchten erlischt
       stoneCrumble(scene, this.x, this.y - 26, 10);

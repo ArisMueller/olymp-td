@@ -9,6 +9,7 @@ import { createMap2Background, spotGround } from '../art/map2Background.js';
 import { MAP2 } from '../data/map2.js';
 import { FOES2_KEYS } from '../art/foes2.js';
 import { FOES3_KEYS } from '../art/foes3.js';
+import { MINO_POSES } from '../art/minotaur.js';
 
 // Nur zum Testen auf dem eigenen PC (?gallery): zeigt alle Pixel-Bilder gross nebeneinander.
 export class GalleryScene extends Phaser.Scene {
@@ -41,6 +42,27 @@ export class GalleryScene extends Phaser.Scene {
         this.add.image(1000, 380, 'tower-archer-2');
         this.add.image(1000, 380, 'fx-web');
       }
+      return;
+    }
+    // ?gallery=minotaurus: der Minotaurus in allen Posen (gross), unten in Spielgrösse neben Hoplit, Stierkrieger und Held
+    if (mode === 'minotaurus') {
+      this.add.rectangle(640, 360, 1280, 720, 0x3a3440);
+      MINO_POSES.forEach((name, i) => {
+        const key = name ? `enemy-minotaur-${name}` : 'enemy-minotaur';
+        this.textures.get(key).setFilter(1);
+        const x = 110 + (i % 6) * 212;
+        const y = 20 + Math.floor(i / 6) * 230;
+        this.add.image(x, y, key).setScale(2.3).setOrigin(0.5, 0);
+        this.add.text(x, y + 205, name || 'stehen', { fontSize: '14px', color: '#ffffff' }).setOrigin(0.5, 0);
+      });
+      const base = 690;
+      this.add.image(380, base, 'unit-hoplite-1').setScale(0.88).setOrigin(0.5, 1);
+      this.add.image(430, base, 'enemy-bullman').setOrigin(0.5, 1);
+      this.add.image(490, base, 'hero-herkules').setScale(1.25 * 1.12).setOrigin(0.5, 1);
+      this.add.image(590, base, 'enemy-minotaur').setOrigin(0.5, 1);
+      this.add.image(700, base, 'enemy-minotaur').setOrigin(0.5, 1).setTint(0xffa090);
+      this.add.image(810, base, stoneKey(this, 'enemy-minotaur')).setOrigin(0.5, 1);
+      this.add.image(920, base, 'enemy-minotaur-w1').setOrigin(0.5, 1).setTint(0x000000).setTintMode(Phaser.TintModes.FILL).setAlpha(0.55);
       return;
     }
     // ?gallery=map2: nur die Landschaft von Karte 2, ohne Leisten und ohne Bauplätze (Bild für das Bauplatz-Werkzeug)

@@ -255,6 +255,39 @@ export const ENEMIES = {
     intro: 'BOSS: Medusa! Wer in ihren Blick gerät, wird zu Stein',
   },
 
+  // Der Minotaurus, Boss im Labyrinth (Karte 3). Seine Fähigkeiten stehen in objects/Minotaur.js.
+  minotaur: {
+    sprite: 'minotaur', // Bild in art/minotaur.js
+    kind: 'minotaur', // eigenes Verhalten (objects/Minotaur.js)
+    name: 'Minotaurus',
+    health: 2600,
+    speed: 26,
+    reward: 250,
+    damage: 26,
+    attackDelay: 1500,
+    size: 56,
+    color: 0x544856,
+    armor: 0.35,
+    magicResist: 0.2,
+    livesCost: 10,
+    boss: true,
+    // Ansturm und Packen, abwechselnd: zuerst nach first ms, dann alle every ms. Vorher scharrt er warn ms lang,
+    // ein roter Pfeil am Boden zeigt, wohin.
+    move: { first: 5000, every: 8000, warn: 1500 },
+    // Durchbruch: rennt distance Bildpunkte mit speed den Weg entlang, wer näher als width ist, liegt knock ms am Boden
+    // (und bekommt hit-mal seinen Schaden). Danach steht er tired ms erschöpft da und nimmt tiredTaken-mal so viel Schaden.
+    rush: { distance: 230, speed: 260, width: 34, knock: 2000, hit: 1, tired: 3000, tiredTaken: 2 },
+    // Packen: wer näher als range ist, wird hochgehoben und weggeschleudert (throw-mal Schaden, stun ms betäubt)
+    grab: { range: 80, throw: 1.5, stun: 3000 },
+    // Gebrüll: alle every ms kommt aus jedem Eingang count-mal type
+    roar: { first: 9000, every: 12000, type: 'bullman', count: 1 },
+    // Felsbrocken aus der Wand auf einen Turm näher als range: der Turm schiesst silence ms nicht
+    boulder: { first: 7000, every: 11000, range: 320, silence: 4000 },
+    // Wut ab halbem Leben: schneller, stürmt und packt öfter (Faktor für die Wartezeit)
+    rage: { at: 0.5, speed: 1.35, move: 0.6 },
+    intro: 'BOSS: Der Minotaurus! Weiche dem roten Pfeil aus und schlag zu, wenn er erschöpft ist',
+  },
+
   snake: {
     sprite: 'snake', // Bild in art/medusa.js
     name: 'Schlange',

@@ -387,10 +387,24 @@ function drawMedusaHead(p) {
   p.rect(9, 8, 1, 1, '#d8ff5a');
   p.rect(7, 11, 2, 1, '#5a1010');
 }
+// Horn des Minotaurus (Belohnung für den Sieg über den Minotaurus): gebogenes Horn mit goldenem Band
+function drawMinotaurHorn(p) {
+  p.ellipse(8, 8, 8, 8, 'rgba(255,138,58,0.22)');
+  const pts = [[3, 13], [4, 11], [5, 9], [6, 7], [8, 5], [10, 4], [12, 3], [13, 2], [14, 1]];
+  pts.forEach(([x, y], i) => {
+    const w = Math.max(1, 3.2 - i * 0.3);
+    p.ellipse(x, y, w, w, i < 6 ? '#dccca6' : '#fbf4e2');
+  });
+  p.line(3, 14, 6, 9, '#a8946c'); // Schatten unten
+  p.line(5, 12, 9, 6, '#fbf4e2'); // Glanz
+  p.rect(3, 11, 5, 2, '#e9c25a'); // goldenes Band
+  p.px(4, 11, '#fff4b0');
+}
 export const trophyIconKey = (id) => `trophy-${id}`;
 
 export function createItemTextures(scene) {
   makeTexture(scene, trophyIconKey('medusaHead'), 16, 16, drawMedusaHead, { px: 2, outline: OUTLINE });
+  makeTexture(scene, trophyIconKey('minotaurHorn'), 16, 16, drawMinotaurHorn, { px: 2, outline: OUTLINE });
   // eine einzelne Fussangel am Boden
   makeTexture(scene, 'fx-caltrop', 7, 6, (p) => {
     p.line(0, 4, 6, 2, '#7a8494');

@@ -37,6 +37,9 @@ export const MAP3 = {
   heroStart: { x: 560, y: 600 },
   heroRespawn: { x: 1140, y: 300 },
 
+  // Vorbote (Welle 5): hier rennt der Schatten des Minotaurus durch die Gänge
+  minotaurRun: [{ x: 640, y: 400 }, { x: 640, y: 120 }, { x: 900, y: 120 }],
+
   // VORLÄUFIGE Bauplätze, nur zum Testen: der Spieler setzt sie selbst mit dem Bauplatz-Werkzeug
   buildSpots: [
     { x: 80, y: 220 },

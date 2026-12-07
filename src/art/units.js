@@ -1,5 +1,6 @@
 import { makeTexture, OUTLINE, lighten, darken } from './pixel.js';
 import { createMedusaTextures } from './medusa.js';
+import { createMinotaurTextures } from './minotaur.js';
 import { createFoes2Textures } from './foes2.js';
 import { createFoes3Textures } from './foes3.js';
 
@@ -1165,6 +1166,7 @@ export function createUnitTextures(scene) {
   creature(scene, 'enemy-cow', 30, 21, drawCow, ['', 'w1', 'w2']);
   creature(scene, 'enemy-crab', 80, 56, drawCrab, ['', 'w1', 'w2', 'a1', 'a2']);
   createMedusaTextures(scene); // Medusa und ihre Schlangen (art/medusa.js)
+  createMinotaurTextures(scene); // der Minotaurus (art/minotaur.js)
   createFoes2Textures(scene); // Steinwächter, Bronze-Kranich, Schatten-Hoplit (art/foes2.js)
   createFoes3Textures(scene); // Stiermensch, Höhlenspinne, Bronzekäfer (art/foes3.js)
 

@@ -11,11 +11,12 @@ import { DIFFICULTIES, loadDifficulty } from '../data/difficulty.js';
 import { saveGame, clearSave, saveCampaign } from '../data/save.js';
 import { campaignEntry, nextMapId, starsForLives, heroProgress } from '../data/campaign.js';
 import { goldButton, makeStarTextures, makeSoftGlow, BUTTON_FONT } from '../ui/gameStyle.js';
-import { RARITIES, GEAR, GEAR_COSTS, GEAR_SELL_REFUND, POTIONS, POTION_STACK, TROPHIES } from '../data/items.js';
+import { RARITIES, GEAR, GEAR_COSTS, GEAR_SELL_REFUND, POTIONS, POTION_STACK, TROPHIES, TROPHY_ORDER } from '../data/items.js';
 import { WarBand } from '../objects/WarBand.js';
 import { Shop } from '../ui/Shop.js';
 import { Enemy } from '../objects/Enemy.js';
 import { Medusa } from '../objects/Medusa.js';
+import { Minotaur } from '../objects/Minotaur.js';
 import { Tower } from '../objects/Tower.js';
 import { Barracks, nearestPointOnPath } from '../objects/Barracks.js';
 import { Projectile } from '../objects/Projectile.js';
@@ -124,8 +125,8 @@ export class GameScene extends Phaser.Scene {
     this.createControls();
     this.createHero();
     this.createGodPanel();
-    // Testlink: ?trophy gibt dem Helden das Medusenhaupt
-    if (new URLSearchParams(window.location.search).has('trophy')) this.hero.trophies.push('medusaHead');
+    // Testlink: ?trophy gibt dem Helden alle Belohnungen von Bossen (Medusenhaupt, Horn des Minotaurus)
+    if (new URLSearchParams(window.location.search).has('trophy')) this.hero.trophies.push(...TROPHY_ORDER);
     this.createInventory();
     this.updateHud();
 
@@ -807,12 +808,18 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ONE', () => this.usePotion(0));
     this.input.keyboard.on('keydown-TWO', () => this.usePotion(1));
 
-    // Fach für Belohnungen von Bossen (Medusenhaupt, Taste R), erscheint erst, wenn man eines hat
-    this.trophySlot = makeSlot(500, () => this.useMedusaHead());
-    this.trophySlot.key = this.add
-      .text(485, 605, 'R', { fontFamily: FONT, fontSize: '11px', color: '#b8ff80' })
-      .setDepth(43);
-    this.input.keyboard.on('keydown-R', () => this.useMedusaHead());
+    // Fächer für Belohnungen von Bossen (Medusenhaupt Taste R, Horn des Minotaurus Taste T),
+    // erscheinen erst, wenn man sie hat
+    const useTrophy = { medusaHead: () => this.useMedusaHead(), minotaurHorn: () => this.useMinotaurHorn() };
+    this.trophySlots = {};
+    for (const id of TROPHY_ORDER) {
+      const slot = makeSlot(500, useTrophy[id]);
+      slot.key = this.add
+        .text(485, 605, TROPHIES[id].key, { fontFamily: FONT, fontSize: '11px', color: TROPHIES[id].color })
+        .setDepth(43);
+      this.trophySlots[id] = slot;
+      this.input.keyboard.on(`keydown-${TROPHIES[id].key}`, useTrophy[id]);
+    }
     this.updateInventory();
   }
 
@@ -845,15 +852,22 @@ export class GameScene extends Phaser.Scene {
       const aimingHere = this.aiming && this.aiming.kind === 'item' && this.aiming.index === i;
       slot.rect.setStrokeStyle(2, aimingHere ? 0xffffff : p ? 0x5b9bd8 : 0x4a3a2c);
     });
-    // Belohnungs-Fach (Medusenhaupt): nur sichtbar, wenn man es hat; blass, wenn in dieser Welle schon benutzt
-    const head = hero.trophies.includes('medusaHead');
-    const ts = this.trophySlot;
-    for (const part of [ts.rect, ts.icon, ts.key]) part.setVisible(head);
-    if (head) {
-      ts.icon.setTexture(trophyIconKey('medusaHead')).setAlpha(hero.headUsed ? 0.35 : 1);
-      ts.rect.setStrokeStyle(2, hero.headUsed ? 0x4a3a2c : 0x9dff5a);
+    // Belohnungs-Fächer: nur sichtbar, wenn man sie hat (nebeneinander); blass, wenn in dieser Welle schon benutzt
+    const owned = TROPHY_ORDER.filter((id) => hero.trophies.includes(id));
+    for (const id of TROPHY_ORDER) {
+      const ts = this.trophySlots[id];
+      const k = owned.indexOf(id);
+      for (const part of [ts.rect, ts.icon, ts.key]) part.setVisible(k >= 0);
+      if (k < 0) continue;
+      const x = 500 + k * 40;
+      ts.rect.setX(x);
+      ts.icon.setX(x);
+      ts.key.setX(x - 15);
+      const used = id === 'medusaHead' ? hero.headUsed : hero.hornUsed;
+      ts.icon.setTexture(trophyIconKey(id)).setAlpha(used ? 0.35 : 1);
+      ts.rect.setStrokeStyle(2, used ? 0x4a3a2c : TROPHIES[id].ring);
     }
-    this.invBack.setSize(head ? 300 : 254, 42).setPosition(head ? 378 : 355, 620);
+    this.invBack.setSize(254 + 46 * owned.length, 42).setPosition(355 + 23 * owned.length, 620);
     this.invBack.setOrigin(0.5);
     const build = this.phase === 'build' && this.state === 'playing';
     this.shopButton.setVisible(build);
@@ -1474,6 +1488,7 @@ export class GameScene extends Phaser.Scene {
     // Aus den Gruppen der Welle eine Liste machen: welcher Gegner, nach welcher Wartezeit
     const wave = this.waves[this.waveIndex];
     this.hero.headUsed = false; // Medusenhaupt: einmal pro Welle
+    this.hero.hornUsed = false; // Horn des Minotaurus: einmal pro Welle
     for (const group of wave) {
       // Besondere Ereignisse (z. B. Medusa schaut als Vorbote vorbei) statt Gegnern
       if (group.event) {
@@ -1504,7 +1519,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const stats = this.scaledStats(next.type);
-    const Kind = stats.kind === 'medusa' ? Medusa : Enemy;
+    const Kind = stats.kind === 'medusa' ? Medusa : stats.kind === 'minotaur' ? Minotaur : Enemy;
     // welcher Weg: in der Welle festgelegt, sonst abwechselnd
     const path = this.paths[next.path ?? this.spawnSide++ % this.paths.length];
     this.enemies.push(new Kind(this, stats, path, this.healthFactorNow()));
@@ -1557,6 +1572,55 @@ export class GameScene extends Phaser.Scene {
       this.seenTypes.add(type);
       if (stats.intro) this.announce(stats.intro);
     }
+  }
+
+  // Gegner kommen aus allen Eingängen zugleich (Gebrüll des Minotaurus: Stierkrieger zu Hilfe)
+  spawnAtEntrances(type, count) {
+    this.paths.forEach((_, p) => {
+      for (let i = 0; i < count; i++) this.spawnQueue.unshift({ type, wait: 350, path: p });
+    });
+    this.spawnTimer = Math.min(this.spawnTimer, 350);
+  }
+
+  // Vorbote (Welle 5 im Labyrinth): die Erde bebt, ein Brüllen, und der Schatten des Minotaurus
+  // rennt durch einen Gang (nur zum Anschauen, er tut nichts)
+  minotaurOmen() {
+    if (import.meta.env.DEV) console.log('[minotaur] Vorbote');
+    this.announce('Die Erde bebt … tief im Labyrinth brüllt etwas Gewaltiges!', true);
+    this.cameras.main.shake(1200, 0.007);
+    this.floatText(640, 250, 'GRRROOOAAARR!', '#ff6a4a');
+    for (let i = 0; i < 7; i++) {
+      particles(this, 100 + Math.random() * 1080, 80 + Math.random() * 500, {
+        texture: 'fx-pebble', count: 4, speed: [20, 60], angle: [60, 120], gravity: 300, life: 600,
+        tint: [0x8a8090, 0x5a5460], rotate: [0, 360],
+      });
+    }
+    const route = this.map.minotaurRun || this.map.path.slice(0, 3);
+    const lens = route.slice(1).map((p, i) => Math.hypot(p.x - route[i].x, p.y - route[i].y));
+    const total = lens.reduce((a, b) => a + b, 0);
+    const shadow = this.add.image(route[0].x, route[0].y, 'enemy-minotaur-charge').setOrigin(0.5, 0.95).setDepth(10);
+    shadow.setTint(0x000000).setTintMode(Phaser.TintModes.FILL).setAlpha(0);
+    const frames = ['enemy-minotaur-charge', 'enemy-minotaur-w1', 'enemy-minotaur-charge', 'enemy-minotaur-w2'];
+    const state = { d: 0 };
+    this.tweens.add({ targets: shadow, alpha: 0.55, delay: 700, duration: 300 });
+    this.tweens.add({
+      targets: state,
+      d: total,
+      delay: 700,
+      duration: (total / 330) * 1000,
+      onUpdate: () => {
+        let left = state.d;
+        let i = 0;
+        while (i < lens.length - 1 && left > lens[i]) left -= lens[i++];
+        const a = route[i];
+        const b = route[i + 1];
+        const t = Math.min(1, left / lens[i]);
+        shadow.setPosition(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - Math.abs(Math.sin(state.d / 12)) * 2);
+        if (Math.abs(b.x - a.x) > 1) shadow.setFlipX(b.x < a.x);
+        shadow.setTexture(frames[Math.floor(state.d / 22) % frames.length]);
+      },
+      onComplete: () => this.tweens.add({ targets: shadow, alpha: 0, duration: 400, onComplete: () => shadow.destroy() }),
+    });
   }
 
   // Vorbote (Welle 5 auf dem Bergpass): Medusa erscheint kurz oben, versteinert einen Turm und verschwindet
@@ -1632,10 +1696,10 @@ export class GameScene extends Phaser.Scene {
     if (this.state !== 'playing' || this.paused) return;
     const hero = this.hero;
     if (!hero.trophies.includes('medusaHead')) return;
-    const x = this.trophySlot.rect.x;
+    const x = this.trophySlots.medusaHead.rect.x;
     if (this.phase !== 'wave') return this.floatText(x, 590, 'Das Medusenhaupt wirkt nur in einer Welle', '#ff8a7a');
     if (hero.headUsed) return this.floatText(x, 590, 'In dieser Welle schon eingesetzt', '#ff8a7a');
-    if (hero.dead || hero.stoneTimer > 0) return;
+    if (hero.dead || hero.stoneTimer > 0 || hero.knockTimer > 0) return;
     const t = TROPHIES.medusaHead;
     const p = this.input.activePointer;
     const angle = Math.atan2(p.worldY - hero.y, p.worldX - hero.x);
@@ -1653,6 +1717,45 @@ export class GameScene extends Phaser.Scene {
     hero.anim.strike(300);
     this.gazeCone(hero.x, hero.y, angle, t.range, half);
     this.floatText(hero.x, hero.y - 50, hit ? `Medusenhaupt! ${hit} zu Stein` : 'Medusenhaupt!', '#b8ff80');
+    this.updateInventory();
+  }
+
+  // Horn des Minotaurus (Taste T): der Held stürmt los (Richtung Maus) und wirft alle Gegner auf seinem Weg um
+  useMinotaurHorn() {
+    if (this.state !== 'playing' || this.paused) return;
+    const hero = this.hero;
+    if (!hero.trophies.includes('minotaurHorn')) return;
+    const x = this.trophySlots.minotaurHorn.rect.x;
+    if (this.phase !== 'wave') return this.floatText(x, 590, 'Das Horn wirkt nur in einer Welle', '#ff8a7a');
+    if (hero.hornUsed) return this.floatText(x, 590, 'In dieser Welle schon eingesetzt', '#ff8a7a');
+    if (hero.dead || hero.stoneTimer > 0 || hero.knockTimer > 0 || hero.leaping) return;
+    const t = TROPHIES.minotaurHorn;
+    const p = this.input.activePointer;
+    const d = Math.hypot(p.worldX - hero.x, p.worldY - hero.y) || 1;
+    const len = Math.min(t.range, Math.max(80, d));
+    const tx = Phaser.Math.Clamp(hero.x + ((p.worldX - hero.x) / d) * len, 20, 1260);
+    const ty = Phaser.Math.Clamp(hero.y + ((p.worldY - hero.y) / d) * len, 60, 640);
+    const hit = new Set();
+    let dust = 0;
+    hero.hornUsed = true;
+    this.floatText(hero.x, hero.y - 50, 'Horn des Minotaurus!', '#ffb060');
+    this.cameras.main.shake(150, 0.003);
+    hero.hornCharge(tx, ty, (hx, hy) => {
+      if (++dust % 3 === 0) {
+        particles(this, hx, hy + 8, {
+          texture: 'fx-smoke', count: 2, speed: [10, 30], angle: [180, 360], life: 400,
+          tint: [0xd9c08a, 0xb8ae98], scale: [0.8, 1.6], alpha: [0.6, 0], depth: 7,
+        });
+      }
+      for (const e of this.enemies) {
+        if (!e.targetable || e.flying || hit.has(e)) continue;
+        if (Math.hypot(e.x - hx, e.y - hy) > t.width) continue;
+        hit.add(e);
+        e.takeDamage(hero.damage * t.damage, 'physical', 'hero');
+        e.stun(e.stats.boss ? t.stun / 2 : t.stun);
+        this.hitFx(e.x, e.drawY - 12, 'blunt', 1.3);
+      }
+    });
     this.updateInventory();
   }
 

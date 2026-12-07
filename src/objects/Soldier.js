@@ -39,6 +39,7 @@ export class Soldier {
     this.poisonTimer = 0; // von Medusas Schlangenhaar vergiftet
     this.poisonDps = 0;
     this.knockTimer = 0; // vom Stierkrieger umgeworfen: liegt am Boden
+    this.seized = false; // vom Minotaurus gepackt (wird gerade getragen oder geworfen)
 
     // Pixel-Figur: Hoplit der Kaserne oder (bei soldierColor) roter Krieger des Ares
     this.shadow = scene.add.ellipse(this.x, this.y + 9, 16, 6, 0x000000, 0.25).setDepth(12);
@@ -148,7 +149,7 @@ export class Soldier {
 
   // Medusas Blick: wird zu Stein, lässt seinen Gegner los
   petrify(ms) {
-    if (this.dead) return;
+    if (this.dead || this.seized) return;
     if (this.target && this.target.blocker === this) this.target.blocker = null;
     this.target = null;
     this.stoneTimer = Math.max(this.stoneTimer, ms);
@@ -163,28 +164,61 @@ export class Soldier {
     this.draw();
   }
 
-  // Vom Stierkrieger umgeworfen: fliegt weg vom Stier, liegt ms am Boden, lässt seinen Gegner los
-  knockDown(ms, fromX) {
-    if (this.dead || this.stoneTimer > 0) return;
+  // Vom Stierkrieger umgeworfen: fliegt weg vom Stier, liegt ms am Boden, lässt seinen Gegner los.
+  // push: wohin er fliegt (vom Ansturm des Minotaurus zur Seite), sonst 10 Bildpunkte weg vom Stier
+  knockDown(ms, fromX, push = null) {
+    if (this.dead || this.stoneTimer > 0 || this.seized) return;
     if (this.target && this.target.blocker === this) this.target.blocker = null;
     this.target = null;
     this.knockTimer = ms;
     const away = this.x < fromX ? -1 : 1;
-    this.x += away * 10;
+    this.x += push ? push.x : away * 10;
+    this.y += push ? push.y : 0;
     this.body.setFlipX(away > 0); // schaut zum Stier zurück
     this.scene.tweens.killTweensOf(this.body);
     this.body.setAngle(0);
     this.scene.tweens.add({ targets: this.body, x: this.x, y: this.y + 4, angle: -away * 90, duration: 220, ease: 'Quad.easeOut' });
-    this.shadow.setPosition(this.x, this.y + 10);
-    this.barBack.setPosition(this.x - 11, this.y - 19);
-    this.bar.setPosition(this.x - 11, this.y - 19);
+    this.placeParts();
     this.lastX = this.x;
+    this.lastY = this.y;
   }
 
   standUp() {
     this.knockTimer = 0;
     this.scene.tweens.killTweensOf(this.body);
     this.scene.tweens.add({ targets: this.body, angle: 0, duration: 180, ease: 'Back.easeOut' });
+  }
+
+  // Schatten und Lebensbalken an seine Stelle setzen (wenn er am Boden liegt, zeichnet er sich nicht selbst)
+  placeParts() {
+    this.shadow.setPosition(this.x, this.y + 10);
+    this.barBack.setPosition(this.x - 11, this.y - 19);
+    this.bar.setPosition(this.x - 11, this.y - 19);
+    this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
+  }
+
+  // Der Minotaurus packt ihn: lässt los, tut nichts mehr, bis er wieder landet (das Bild bewegt der Minotaurus)
+  seize() {
+    if (this.target && this.target.blocker === this) this.target.blocker = null;
+    this.target = null;
+    this.seized = true;
+    this.knockTimer = 60000;
+    this.scene.tweens.killTweensOf(this.body);
+    for (const part of [this.shadow, this.barBack, this.bar]) part.setVisible(false);
+  }
+
+  // Landet nach dem Wurf bei (x, y) und bleibt ms betäubt liegen
+  land(x, y, ms) {
+    this.seized = false;
+    if (this.dead) return;
+    this.x = x;
+    this.y = y;
+    this.lastX = x;
+    this.lastY = y;
+    this.knockTimer = ms;
+    this.body.setPosition(x, y + 2).setAngle(this.body.flipX ? 90 : -90);
+    for (const part of [this.shadow, this.barBack, this.bar]) part.setVisible(true);
+    this.placeParts();
   }
 
   poison(ms, dps) {
@@ -215,6 +249,7 @@ export class Soldier {
 
   die() {
     this.dead = true;
+    this.seized = false;
     this.stoneTimer = 0;
     this.knockTimer = 0;
     this.poisonTimer = 0;
