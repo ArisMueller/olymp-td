@@ -54,6 +54,7 @@ export class Hero {
     this.shieldTimer = 0;
     this.attackCount = 0; // zählt die Angriffe (Athene: jeder dritte Speer durchbohrt)
     this.leaping = false; // mitten im Kempa-Sprung
+    this.clinch = null; // Yannicks Klammern läuft gerade (Daten der Wand)
 
     // Pixel-Figur mit Schatten und einem farbigen Ring am Boden (so findet man den Helden schnell)
     this.ring = scene.add.ellipse(this.x, this.y, 34, 13).setStrokeStyle(2, def.color, 0.9).setDepth(15);
@@ -167,6 +168,13 @@ export class Hero {
 
     if (this.leaping) return;
 
+    // Klammern: steht fest wie eine Wand, bewegt sich nicht und greift nicht normal an
+    if (this.clinch) {
+      this.updateClinch(delta);
+      this.draw();
+      return;
+    }
+
     // Vom Spieler geschickt: hinlaufen, nicht kämpfen
     if (this.moveTarget) {
       if (this.moveTowards(this.moveTarget.x, this.moveTarget.y, delta, 0)) this.moveTarget = null;
@@ -216,6 +224,35 @@ export class Hero {
       this.health = Math.min(this.maxHealth, this.health + (this.def.regen * delta) / 1000);
     }
     this.draw();
+  }
+
+  // Yannicks Klammern: Gegner am Boden in der Nähe bleiben stehen und nehmen leichten Schaden.
+  // Bosse werden nur die halbe Zeit gehalten, Flieger gar nicht.
+  updateClinch(delta) {
+    const c = this.clinch;
+    c.timer -= delta;
+    c.tick -= delta;
+    const hit = c.tick <= 0;
+    if (hit) c.tick = 500;
+    for (const e of this.scene.enemies) {
+      if (!e.targetable || e.flying || this.distTo(e) > c.radius) continue;
+      const held = (c.held.get(e) || 0) + delta;
+      c.held.set(e, held);
+      if (e.stats.boss && held > c.duration / 2) continue;
+      e.stun(250, 'held');
+      if (hit) {
+        e.takeDamage(c.damage, 'physical');
+        this.scene.clinchHit(e);
+      }
+    }
+    if (c.timer <= 0) this.endClinch();
+  }
+
+  endClinch() {
+    if (!this.clinch) return;
+    this.scene.clinchEnd(this.clinch.fx);
+    this.clinch = null;
+    this.body.setScale(1);
   }
 
   // Nach jedem Treffer des normalen Angriffs (legendäres Schwert: in Brand setzen)
@@ -276,6 +313,7 @@ export class Hero {
 
   orderMove(x, y) {
     if (this.dead || this.leaping) return;
+    if (this.clinch) this.scene.floatText(this.x, this.y - 44, 'Klammert noch …', '#7dcea0');
     this.releaseTarget();
     this.forcedTarget = null;
     this.moveTarget = { x, y };
@@ -324,6 +362,7 @@ export class Hero {
       this.draw();
       return;
     }
+    this.endClinch();
     this.dead = true;
     this.respawnTimer = respawnTime(this.level);
     this.releaseTarget();
@@ -345,6 +384,7 @@ export class Hero {
   // Zwischen den Wellen: wieder voll geheilt (und zurück, falls er gefallen war)
   restoreForBuildPhase() {
     if (this.dead) this.revive();
+    this.endClinch();
     this.health = this.maxHealth;
     this.beltUsed = false;
     this.hermesTimer = 0;
@@ -459,25 +499,24 @@ export class Hero {
         used = true;
         break;
       }
-      case 'hold': {
-        // Der Gegner, der am nächsten bei der Maus ist (in Reichweite des Helden)
-        let best = null;
-        let bestD = 70;
-        for (const e of scene.enemies) {
-          if (!e.targetable || this.distTo(e) > ab.castRange) continue;
-          const d = Math.hypot(e.x - tx, e.drawY - ty);
-          if (d < bestD) {
-            best = e;
-            bestD = d;
-          }
-        }
-        if (best) {
-          const ms = best.stats.boss ? this.power(index, ab.bossDuration) : dur;
-          best.stun(ms, 'held');
-          scene.floatText(best.x, best.drawY - 40, 'Festgehalten!', '#7dcea0');
-          scene.holdEffect(best);
-          used = true;
-        }
+      case 'clinch': {
+        // Nur wenn Gegner am Boden in der Nähe sind (sonst wäre die Abklingzeit verschwendet)
+        if (near(ground, this.x, this.y, ab.radius * 1.6).length === 0) break;
+        this.releaseTarget();
+        this.forcedTarget = null;
+        this.moveTarget = null;
+        this.clinch = {
+          timer: dur,
+          duration: dur,
+          radius: ab.radius,
+          damage: this.power(index, ab.damage) * this.levelFactor,
+          tick: 0,
+          held: new Map(), // wie lange jeder Gegner schon gehalten wird (für Bosse)
+        };
+        scene.floatText(this.x, this.y - 44, 'Klammern!', '#7dcea0');
+        this.clinch.fx = scene.clinchStart(this, ab.radius);
+        this.body.setScale(1.15, 0.95); // macht sich breit
+        used = true;
         break;
       }
       case 'confuse': {
@@ -518,6 +557,7 @@ export class Hero {
 
   // Sprung an eine Stelle (Kempa-Trick)
   leap(x, y, onLand) {
+    this.endClinch(); // ein Sprung beendet das Klammern
     this.releaseTarget();
     this.forcedTarget = null;
     this.moveTarget = null;

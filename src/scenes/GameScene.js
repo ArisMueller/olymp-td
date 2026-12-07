@@ -1537,11 +1537,34 @@ export class GameScene extends Phaser.Scene {
     this.burst(x, y, radius, 0x9b59b6);
   }
 
-  // Yannick hält fest: grüne Funken ziehen sich um den Gegner zusammen
-  holdEffect(enemy) {
-    const ring = this.add.image(enemy.x, enemy.drawY, 'fx-ring').setTint(0x7dcea0).setDepth(29).setScale(0.7);
-    this.tweens.add({ targets: ring, scale: 0.25, alpha: { from: 1, to: 0 }, duration: 350, onComplete: () => ring.destroy() });
-    particles(this, enemy.x, enemy.drawY, { count: 10, speed: [20, 60], tint: [0x7dcea0, 0xffffff], life: 400 });
+  // Yannicks Klammern beginnt: grüne Wand rund um ihn (pulsiert), Staub beim Breitmachen
+  clinchStart(hero, radius) {
+    const ring = this.add.image(hero.x, hero.y, 'fx-ring').setTint(0x7dcea0).setDepth(8).setScale(0.2);
+    this.tweens.add({ targets: ring, scale: radius / 64, duration: 200, ease: 'Back.easeOut' });
+    const pulse = this.tweens.add({ targets: ring, alpha: { from: 0.9, to: 0.4 }, duration: 350, yoyo: true, repeat: -1 });
+    particles(this, hero.x, hero.y + 8, {
+      texture: 'fx-smoke',
+      count: 12,
+      speed: [30, 90],
+      angle: [160, 380],
+      life: 500,
+      tint: [0xd9c08a, 0xb8ae98],
+      scale: [1, 1.8],
+      alpha: [0.7, 0],
+    });
+    return { ring, pulse };
+  }
+
+  // Klammern vorbei: Wand verblasst
+  clinchEnd(fx) {
+    if (!fx) return;
+    fx.pulse.stop();
+    this.tweens.add({ targets: fx.ring, alpha: 0, scale: fx.ring.scale * 1.2, duration: 250, onComplete: () => fx.ring.destroy() });
+  }
+
+  // Ein Gegner an der Wand nimmt Schaden: kleiner grüner Ruck
+  clinchHit(enemy) {
+    particles(this, enemy.x, enemy.drawY, { count: 4, speed: [20, 50], tint: [0x7dcea0, 0xffffff], life: 300 });
   }
 
   // Kempa-Trick: Schatten am Boden während des Sprungs, Landung mit Staub

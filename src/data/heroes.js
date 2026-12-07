@@ -129,7 +129,7 @@ export const HEROES = {
 
   yannick: {
     name: 'Yannick',
-    role: 'Der Kreisläufer: packt zu und bringt Gegner durcheinander',
+    role: 'Der Kreisläufer: klammert wie eine Wand und bringt Gegner durcheinander',
     color: 0x16a085,
     health: 340,
     damage: 18,
@@ -140,15 +140,17 @@ export const HEROES = {
     regen: 9,
     abilities: [
       {
-        id: 'hold',
-        name: 'Festhalten',
+        // Klammern wie am Kreis: Yannick wird zur Wand. Alle Gegner am Boden, die ihn erreichen,
+        // bleiben an ihm hängen und bekommen leichten Schaden. Er selbst kann sich so lange nicht bewegen.
+        id: 'clinch',
+        name: 'Klammern',
         key: 'Q',
-        target: 'enemy',
-        cooldown: 14000,
-        castRange: 220,
-        duration: 2500,
-        bossDuration: 1800,
-        desc: 'Packt den Gegner unter der Maus (auch Bosse!) und hält ihn fest.',
+        target: 'self',
+        cooldown: 16000,
+        radius: 75, // so weit reicht die Wand
+        duration: 4000, // so lange hält er (Bosse nur halb so lange, Flieger gar nicht)
+        damage: 3, // Schaden alle halbe Sekunde an alle Gegner an der Wand (wenig: es geht um Zeit)
+        desc: 'Wird zur Wand: Gegner bleiben an ihm hängen und nehmen leichten Schaden.',
       },
       {
         id: 'confuse',
