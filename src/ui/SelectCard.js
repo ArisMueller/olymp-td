@@ -1,4 +1,5 @@
 import { Animator } from '../objects/Animator.js';
+import { sharpen } from '../art/units.js';
 
 const FONT = 'Georgia, serif';
 
@@ -31,7 +32,8 @@ export function selectCard(scene, x, opts) {
 
   // Figur mit Schatten
   scene.add.ellipse(x, top + 152, 80, 16, 0x000000, 0.18);
-  const fig = scene.add.image(x, top + 156, opts.figure).setOrigin(0.5, 1).setScale(3.6);
+  sharpen(scene, opts.figure);
+  const fig = scene.add.image(x, top + 156, opts.figure).setOrigin(0.5, 1).setScale(4);
   const anim = new Animator(fig, opts.figure);
   const state = { hover: false, t: Math.random() * 1000 };
 

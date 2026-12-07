@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createUnitTextures } from '../art/units.js';
+import { createUnitTextures, sharpen } from '../art/units.js';
 import { createScreenTextures } from '../art/screens.js';
 import { Animator } from '../objects/Animator.js';
 
@@ -70,9 +70,10 @@ export class TitleScene extends Phaser.Scene {
     const spots = [
       ['hero-herkules', 330, 614, 3],
       ['hero-athene', 690, 614, 3],
-      ['hero-yannick', 510, 606, 3.6],
+      ['hero-yannick', 510, 606, 4],
     ];
     this.heroes = spots.map(([key, x, y, s], i) => {
+      sharpen(this, key);
       const img = this.add.image(x, y, key).setOrigin(0.5, 1).setScale(s).setDepth(5);
       return { img, anim: new Animator(img, key), baseY: y, next: 1500 + i * 900 };
     });
@@ -80,6 +81,7 @@ export class TitleScene extends Phaser.Scene {
 
   // Yanndalf allein, gross im Vordergrund
   createSolo() {
+    sharpen(this, 'hero-yannick');
     const img = this.add.image(470, 700, 'hero-yannick').setOrigin(0.5, 1).setScale(7).setDepth(5);
     this.heroes = [{ img, anim: new Animator(img, 'hero-yannick'), baseY: 700, next: 1500 }];
   }

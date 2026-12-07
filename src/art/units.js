@@ -1140,6 +1140,14 @@ function creature(scene, key, w, h, draw, names) {
 // Alle Bildnamen einer Figur (für die Testansicht)
 export const FRAME_NAMES = Object.keys(POSES);
 
+// Scharfe Pixel beim Vergrössern (sonst glättet der Browser und die Figur wird verschwommen)
+export function sharpen(scene, key) {
+  for (const name of FRAME_NAMES) {
+    const k = name ? `${key}-${name}` : key;
+    if (scene.textures.exists(k)) scene.textures.get(k).setFilter(1); // 1 = NEAREST (scharf)
+  }
+}
+
 // Erstellt alle Figuren-Texturen (nur einmal pro Spiel)
 export function createUnitTextures(scene) {
   figure(scene, 'enemy-soldier', drawSoldier);
