@@ -11,7 +11,7 @@ export function saveGame(scene) {
   const data = {
     v: VERSION,
     savedAt: Date.now(),
-    map: 'map1',
+    map: scene.mapId || 'map1',
     heroId: scene.heroId,
     godId: scene.godId,
     difficultyId: scene.difficultyId,

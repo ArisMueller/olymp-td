@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { MAP1 } from '../data/map1.js';
+import { MAP2 } from '../data/map2.js';
 import { TOWERS, BUILD_ORDER } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { WAVES_MAP1, WAVE_HEALTH_GROWTH } from '../data/waves.js';
+import { WAVES_MAP1, WAVES_MAP2, WAVE_HEALTH_GROWTH } from '../data/waves.js';
 import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { GODS } from '../data/gods.js';
 import { DIFFICULTIES, loadDifficulty } from '../data/difficulty.js';
@@ -20,11 +21,18 @@ import { TowerMenu } from '../ui/TowerMenu.js';
 import { createUnitTextures } from '../art/units.js';
 import { createBuildingTextures } from '../art/buildings.js';
 import { createMap1Background } from '../art/map1Background.js';
+import { createMap2Background } from '../art/map2Background.js';
 import { createEffectTextures, particles, decal, ringBurst, arcTween } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey, trophyIconKey } from '../art/items.js';
 import { stoneCrumble } from '../art/stone.js';
 
 const FONT = 'Georgia, serif';
+// Die Karten: Daten, Wellen und Landschaft
+export const MAPS = {
+  map1: { number: 1, data: MAP1, waves: WAVES_MAP1, background: createMap1Background },
+  map2: { number: 2, data: MAP2, waves: WAVES_MAP2, background: createMap2Background },
+};
+
 const BLOCK_PREVIEW = 75; // Grösse des Kreises, der zeigt, wo Hopliten kämpfen
 
 // Die Spielszene: Hier läuft eine Karte von Anfang bis Ende.
@@ -42,13 +50,17 @@ export class GameScene extends Phaser.Scene {
     this.heroId = (resume && resume.heroId) || (data && data.heroId) || 'herkules';
     this.godId = (resume && resume.godId) || (data && data.godId) || 'zeus';
     this.god = GODS[this.godId];
-    this.map = MAP1;
-    this.mapNumber = 1; // welche Karte (für Items, die erst ab einer Karte zu haben sind)
-    this.waves = WAVES_MAP1;
+    // Welche Karte: aus dem Spielstand, vom Startbildschirm oder zum Testen ?map=2
+    const testMap = new URLSearchParams(window.location.search).get('map');
+    this.mapId = (resume && MAPS[resume.map] && resume.map) || (data && data.mapId) || (MAPS[`map${testMap}`] ? `map${testMap}` : 'map1');
+    const mapDef = MAPS[this.mapId];
+    this.map = mapDef.data;
+    this.mapNumber = mapDef.number; // welche Karte (für Items, die erst ab einer Karte zu haben sind)
+    this.waves = mapDef.waves;
     // Testlink (auch online, für den Nutzer zum Ausprobieren): ?medusa holt Medusa auf Karte 1 (Vorbote in Welle 5, Boss in Welle 10 statt des Krebses)
     this.testMedusa = new URLSearchParams(window.location.search).has('medusa');
     if (this.testMedusa) {
-      this.waves = WAVES_MAP1.map((wave) => wave.map((g) => (g.type === 'crab' ? { ...g, type: 'medusa' } : { ...g })));
+      this.waves = this.waves.map((wave) => wave.map((g) => (g.type === 'crab' ? { ...g, type: 'medusa' } : { ...g })));
       this.waves[4].unshift({ event: 'medusaOmen', count: 1, gap: 2500 });
     }
     // Schwierigkeit: auf dem Startbildschirm gewählt; zum Testen auch ?diff=easy|normal|hard
@@ -67,7 +79,7 @@ export class GameScene extends Phaser.Scene {
     if (testStart > 1) this.waveIndex = Math.min(this.waves.length, testStart) - 1;
     // Testläufe speichern nicht (sonst wäre der echte Spielstand weg)
     const q = new URLSearchParams(window.location.search);
-    this.testRun = this.testMedusa || testStart > 1 || !!testGold || q.has('trophy');
+    this.testRun = this.testMedusa || testStart > 1 || !!testGold || q.has('trophy') || !!testMap;
     this.spawnQueue = []; // Gegner, die in der aktuellen Welle noch kommen
     this.spawnTimer = 0;
     this.state = 'playing'; // 'playing', 'won' oder 'lost'
@@ -187,7 +199,7 @@ export class GameScene extends Phaser.Scene {
     createBuildingTextures(this);
     createEffectTextures(this);
     createItemTextures(this);
-    createMap1Background(this, this.map);
+    MAPS[this.mapId].background(this, this.map);
   }
 
   showRange(x, y, radius) {
@@ -1409,7 +1421,7 @@ export class GameScene extends Phaser.Scene {
 
   // Wie viel zäher die Gegner in dieser Welle sind (spätere Wellen und Schwierigkeit)
   healthFactorNow() {
-    return (1 + (this.diff.growth ?? WAVE_HEALTH_GROWTH) * (this.waveIndex - 1)) * this.diff.health;
+    return (1 + (this.diff.growth ?? WAVE_HEALTH_GROWTH) * (this.waveIndex - 1)) * this.diff.health * (this.map.healthBase || 1);
   }
 
   // Zusätzliche Gegner mitten auf dem Weg, z. B. Schlangen aus Medusas Haar
@@ -2093,6 +2105,8 @@ export class GameScene extends Phaser.Scene {
     // Testschalter zum Messen der Balance: ?notowers (Held allein), ?nogod, ?noitems
     const q = new URLSearchParams(window.location.search);
     if (q.has('notowers')) plan.length = 0;
+    // Der Plan ist für Karte 1 gemacht: auf anderen Karten nur Plätze, die es dort gibt
+    for (let i = plan.length - 1; i >= 0; i--) if (plan[i][1] >= this.spotCircles.length) plan.splice(i, 1);
     let step = 0;
     const costOf = (action) => {
       const entry = this.spotCircles[action[1]];

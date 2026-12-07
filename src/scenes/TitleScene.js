@@ -7,7 +7,7 @@ import { goldTitle, goldButton, BUTTON_FONT } from '../ui/gameStyle.js';
 import { DIFFICULTIES, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from '../data/difficulty.js';
 import { loadGame } from '../data/save.js';
 import { HEROES } from '../data/heroes.js';
-import { WAVES_MAP1 } from '../data/waves.js';
+import { WAVES_MAP1, WAVES_MAP2 } from '../data/waves.js';
 
 const TITLE = "Yanndalf's Revenge";
 const S = 2; // ein Kunst-Pixel des Hintergrunds = 2 Bildschirm-Pixel
@@ -206,7 +206,9 @@ export class TitleScene extends Phaser.Scene {
     goldButton(this, 1100, 420, 'Weiterspielen', { width: 290, pulse: true, onClick: go }).setDepth(11);
     const hero = HEROES[save.heroId] ? HEROES[save.heroId].name : '';
     const diff = DIFFICULTIES[save.difficultyId] ? DIFFICULTIES[save.difficultyId].name : '';
-    const info = `${hero} · Welle ${save.waveIndex + 1}/${WAVES_MAP1.length} · ${diff}`;
+    const waves = save.map === 'map2' ? WAVES_MAP2 : WAVES_MAP1;
+    const mapName = save.map === 'map2' ? 'Bergpass · ' : '';
+    const info = `${mapName}${hero} · Welle ${save.waveIndex + 1}/${waves.length} · ${diff}`;
     this.add
       .text(1100, 478, info, { fontFamily: BUTTON_FONT, fontSize: '16px', fontStyle: '700', color: '#f8e0c8', stroke: '#1a0406', strokeThickness: 4 })
       .setOrigin(0.5)

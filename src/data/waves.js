@@ -64,3 +64,65 @@ export const WAVES_MAP1 = [
     { type: 'hoplite', count: 4, gap: 1200 },
   ],
 ];
+
+// Die Wellen der Karte 2 (Bergpass), 10 Wellen.
+// VORLÄUFIG: Die neuen Gegner (lebende Statuen, Stymphalische Vögel, Schattengeister) kommen noch dazu.
+// In Welle 5 zeigt sich Medusa kurz als Vorbote, in Welle 10 kommt sie selbst.
+export const WAVES_MAP2 = [
+  // 1
+  [
+    { type: 'soldier', count: 10, gap: 700 },
+    { type: 'satyr', count: 8, gap: 450 },
+  ],
+  // 2
+  [
+    { type: 'skeleton', count: 10, gap: 700 },
+    { type: 'hoplite', count: 4, gap: 1400 },
+  ],
+  // 3
+  [
+    { type: 'harpy', count: 8, gap: 800 },
+    { type: 'satyr', count: 10, gap: 400 },
+  ],
+  // 4
+  [
+    { type: 'soldier', count: 12, gap: 500 },
+    { type: 'centaur', count: 5, gap: 1300 },
+  ],
+  // 5: Medusa beobachtet euch
+  [
+    { event: 'medusaOmen', count: 1, gap: 2500 },
+    { type: 'hoplite', count: 6, gap: 1100 },
+    { type: 'harpy', count: 6, gap: 800 },
+    { type: 'skeleton', count: 10, gap: 500 },
+  ],
+  // 6
+  [
+    { type: 'centaur', count: 6, gap: 1000 },
+    { type: 'harpy', count: 8, gap: 700 },
+  ],
+  // 7
+  [
+    { type: 'hoplite', count: 8, gap: 900 },
+    { type: 'satyr', count: 14, gap: 350 },
+  ],
+  // 8
+  [
+    { type: 'skeleton', count: 14, gap: 450 },
+    { type: 'centaur', count: 6, gap: 900 },
+    { type: 'harpy', count: 8, gap: 600 },
+  ],
+  // 9
+  [
+    { type: 'hoplite', count: 8, gap: 900 },
+    { type: 'centaur', count: 8, gap: 800 },
+    { type: 'harpy', count: 10, gap: 550 },
+  ],
+  // 10: Medusa
+  [
+    { type: 'soldier', count: 12, gap: 500 },
+    { type: 'medusa', count: 1, gap: 3000 },
+    { type: 'skeleton', count: 10, gap: 600 },
+    { type: 'hoplite', count: 6, gap: 1100 },
+  ],
+];

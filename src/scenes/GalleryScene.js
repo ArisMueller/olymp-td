@@ -5,6 +5,8 @@ import { createEffectTextures } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey } from '../art/items.js';
 import { GEAR_ORDER, POTION_ORDER } from '../data/items.js';
 import { stoneKey } from '../art/stone.js';
+import { createMap2Background, spotGround } from '../art/map2Background.js';
+import { MAP2 } from '../data/map2.js';
 
 // Nur zum Testen auf dem eigenen PC (?gallery): zeigt alle Pixel-Bilder gross nebeneinander.
 export class GalleryScene extends Phaser.Scene {
@@ -17,6 +19,31 @@ export class GalleryScene extends Phaser.Scene {
     createBuildingTextures(this);
     this.add.rectangle(640, 360, 1280, 720, 0x6a9a3e);
     const mode = new URLSearchParams(window.location.search).get('gallery');
+    // ?gallery=map2: nur die Landschaft von Karte 2, ohne Leisten und ohne Bauplätze (Bild für das Bauplatz-Werkzeug)
+    if (mode === 'map2') {
+      createEffectTextures(this);
+      createMap2Background(this, { ...MAP2, buildSpots: [] });
+      // erlaubte Stellen für Bauplätze (alle 5 Pixel), als Lauflängen pro Zeile, für das Werkzeug
+      const rows = [];
+      for (let y = 45; y <= 640; y += 5) {
+        const runs = [];
+        let cur = 0;
+        let n = 0;
+        for (let x = 0; x < 1280; x += 5) {
+          const v = spotGround(this, x, y) ? 1 : 0;
+          if (v === cur) n++;
+          else {
+            runs.push(n);
+            cur = v;
+            n = 1;
+          }
+        }
+        runs.push(n);
+        rows.push(runs.join('.'));
+      }
+      console.log('MASK ' + rows.join('|'));
+      return;
+    }
     // ?gallery=items: alle Items in allen Seltenheiten und die Effekt-Bilder
     if (mode === 'items') {
       createEffectTextures(this);
