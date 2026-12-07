@@ -176,12 +176,14 @@ export class Shop {
     }
     if (!id) {
       this.infoText.setText('Fahre mit der Maus über ein Item, um alles darüber zu sehen.');
+      this.fitInfo();
       return;
     }
     if (POTIONS[id]) {
       const p = POTIONS[id];
       this.infoIcons.push(this.add(this.scene.add.image(1088, 436, potionIconKey(id))));
       this.infoText.setText(`${p.name}\n\n${p.desc}\n\nBis zu 3 gleiche Tränke passen in ein Fach.`);
+      this.fitInfo();
       return;
     }
     const item = GEAR[id];
@@ -192,5 +194,16 @@ export class Shop {
     if (item.stat === 'armor' && !item.special) lines.push('Rüstung wehrt diesen Anteil vom Schaden ab.');
     lines.push('Abgelegte Teile kommen in die Truhe.');
     this.infoText.setText(lines.join('\n'));
+    this.fitInfo();
+  }
+
+  // Langer Text (z. B. Spiegelschild mit «Immer:»): Schrift etwas kleiner, damit alles im Feld bleibt
+  fitInfo() {
+    let size = 13;
+    this.infoText.setFontSize(size);
+    while (this.infoText.height > 188 && size > 10) {
+      size--;
+      this.infoText.setFontSize(size);
+    }
   }
 }
