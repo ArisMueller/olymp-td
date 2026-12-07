@@ -149,8 +149,12 @@ export class Hero {
   update(delta, enemies) {
     this.anim.tick(delta);
     this.windingUp = false;
-    for (let i = 0; i < this.abilityCooldowns.length; i++) {
-      this.abilityCooldowns[i] = Math.max(0, this.abilityCooldowns[i] - delta);
+    // Abklingzeit läuft nur während einer Welle (in der Bauphase bleibt sie stehen,
+    // sonst wären zu Beginn jeder Welle immer alle Fähigkeiten bereit)
+    if (this.scene.phase === 'wave') {
+      for (let i = 0; i < this.abilityCooldowns.length; i++) {
+        this.abilityCooldowns[i] = Math.max(0, this.abilityCooldowns[i] - delta);
+      }
     }
     if (this.shieldTimer > 0) {
       this.shieldTimer -= delta;

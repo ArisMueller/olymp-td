@@ -660,9 +660,11 @@ function drawCrab(p, pose = IDLE) {
 
 // ---------- Helden ----------
 
+// Herkules: dunkle Locken mit goldenem Stirnband, das Löwenfell liegt nur über Schultern und Rücken
 function drawHerkules(p, pose) {
   const pelt = '#c8902a';
   const mane = '#8a5a1a';
+  const hair = '#3a2210';
   humanoid(p, {
     pose,
     grip: 'club',
@@ -690,19 +692,20 @@ function drawHerkules(p, pose) {
       for (let y = 26; y < 28; y++) p.rect(5 + f + (y % 2), y, 3, 1, mane);
     },
     head: (p) => {
-      // Löwenkopf als Haube mit Mähne
-      p.ellipse(10, 7, 3.5, 6.5, mane); // Mähne hinter dem Kopf
-      for (let a = 0; a < 8; a++) p.px(6 + a, 1 + (a % 2), mane);
-      blob(p, 14, 3, 5.5, 3, pelt, 0.3);
-      p.rect(17, 3, 3, 2, pelt); // Schnauze
-      p.px(15, 2, INK); // Löwenaugen
-      p.px(18, 2, INK);
-      p.rect(15, 5, 5, 1, '#f4f1ea'); // Zähne über der Stirn
-      p.px(17, 5, mane);
-      // Bart
-      p.rect(14, 10, 5, 3, '#4a2a14');
-      p.rect(15, 13, 3, 1, '#4a2a14');
-      p.rect(15, 10, 2, 1, '#8a3a2a');
+      // lockiges Haar mit goldenem Stirnband
+      p.ellipse(13.5, 4, 5.2, 3, hair);
+      p.rect(9, 4, 3, 6, hair);
+      for (const x of [10, 12, 14, 16]) p.px(x, 2, '#5a3a1e');
+      p.rect(9, 5, 10, 1, '#e9c25a');
+      // Löwenkopf des Fells auf der Schulter
+      blob(p, 8, 12, 3, 2.5, pelt, 0.3);
+      p.px(9, 11, INK);
+      p.px(6, 10, mane);
+      // kurzer Bart, der Mund bleibt sichtbar
+      p.rect(13, 11, 6, 2, hair);
+      p.rect(14, 13, 4, 1, hair);
+      p.rect(15, 11, 2, 1, '#8a3a2a');
+      p.px(12, 10, hair);
     },
     // grosse Keule auf der Schulter
     weapon: clubWeapon(
