@@ -178,8 +178,8 @@ export const ENEMIES = {
   bullman: {
     sprite: 'bullman', // Bild in art/foes3.js
     name: 'Stierkrieger',
-    health: 210,
-    speed: 50,
+    health: 180,
+    speed: 48,
     reward: 24,
     damage: 12,
     attackDelay: 1300,
@@ -214,14 +214,14 @@ export const ENEMIES = {
   beetle: {
     sprite: 'beetle', // Bild in art/foes3.js
     name: 'Bronzekäfer',
-    health: 26,
-    speed: 112,
-    reward: 4,
+    health: 18,
+    speed: 100,
+    reward: 5,
     damage: 3,
     attackDelay: 900,
     size: 14,
     color: 0xd09850,
-    armor: 0.3,
+    armor: 0.2,
     // Funken beim Zerbrechen: damage Schaden für Hopliten und Held näher als radius
     sparks: { radius: 46, damage: 6 },
     intro: 'Bronzekäfer: schnell und in Gruppen. Zerbricht einer, sprühen Funken auf deine Hopliten',

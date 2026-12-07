@@ -2292,7 +2292,41 @@ export class GameScene extends Phaser.Scene {
 
     // Bauplätze (Nummern aus map1.js): 0 links, 13 Mitte-links, 15 Mitte, 4 oben Mitte,
     // 7 unten rechts, 8 rechts unten, 3 unten Mitte, 9 vor dem Tor, 5 oben rechts
-    const plan = [
+    // Karte 3 (vorläufige Plätze aus map3.js): zuerst dort, wo sich die zwei Wege treffen (4, 7, 5, 8),
+    // dann am gemeinsamen Weg in der Mitte (11, 12, 14), dann an den Eingängen (3, 9)
+    const plan3 = [
+      ['build', 4, 'archer'],
+      ['build', 7, 'archer'],
+      ['build', 5, 'barracks'],
+      ['build', 8, 'temple'],
+      ['build', 11, 'archer'],
+      ['upgrade', 4],
+      ['upgrade', 7],
+      ['build', 12, 'archer'],
+      ['upgrade', 5],
+      ['upgrade', 8],
+      ['build', 14, 'temple'],
+      ['upgrade', 11],
+      ['upgrade', 12],
+      ['build', 3, 'archer'],
+      ['build', 9, 'archer'],
+      ['upgrade', 4],
+      ['upgrade', 7],
+      ['upgrade', 14],
+      ['upgrade', 8],
+      ['upgrade', 5],
+      ['upgrade', 11],
+      ['upgrade', 12],
+      ['build', 17, 'barracks'],
+      ['upgrade', 3],
+      ['upgrade', 9],
+      ['upgrade', 14],
+      ['upgrade', 17],
+      ['upgrade', 3],
+      ['upgrade', 9],
+      ['upgrade', 17],
+    ];
+    const plan = this.mapId === 'map3' ? plan3 : [
       ['build', 0, 'archer'],
       ['build', 13, 'barracks'],
       ['build', 15, 'temple'],

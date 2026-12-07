@@ -74,74 +74,73 @@ export const WAVES_MAP1 = [
 // Neue Gegner: Höhlenspinnen (Welle 1), Bronzekäfer in Gruppen von 6 bis 8 (Welle 2), Stierkrieger (Welle 3).
 // Der Minotaurus (Welle 10) kommt, wenn seine Fähigkeiten gewählt sind; bis dahin vorläufig ohne Boss.
 export const WAVES_MAP3 = [
-  // 1: Aufwärmen, die ersten Spinnen
+  // 1: Aufwärmen (leicht: man lernt erst die zwei Eingänge kennen), die ersten Spinnen
   [
-    { type: 'soldier', count: 10, gap: 650 },
-    { type: 'spider', count: 6, gap: 900 },
+    { type: 'soldier', count: 6, gap: 1100 },
+    { type: 'spider', count: 3, gap: 1400 },
   ],
-  // 2: Bronzekäfer, je eine Gruppe pro Eingang
+  // 2: Bronzekäfer, je eine kleine Gruppe pro Eingang
   [
-    { type: 'satyr', count: 8, gap: 450 },
-    { type: 'beetle', count: 7, gap: 180, path: 0 },
-    { type: 'skeleton', count: 6, gap: 600 },
-    { type: 'beetle', count: 7, gap: 180, path: 1 },
+    { type: 'soldier', count: 6, gap: 800 },
+    { type: 'beetle', count: 5, gap: 260, path: 0 },
+    { type: 'spider', count: 3, gap: 1200 },
+    { type: 'beetle', count: 5, gap: 260, path: 1 },
   ],
   // 3: Stierkrieger stürmen
   [
-    { type: 'soldier', count: 8, gap: 500 },
-    { type: 'bullman', count: 4, gap: 1800 },
-    { type: 'spider', count: 6, gap: 700 },
+    { type: 'soldier', count: 6, gap: 700 },
+    { type: 'bullman', count: 3, gap: 2200 },
+    { type: 'spider', count: 4, gap: 900 },
   ],
   // 4
   [
-    { type: 'shade', count: 8, gap: 800 },
-    { type: 'beetle', count: 8, gap: 170, path: 1 },
-    { type: 'bullman', count: 4, gap: 1500 },
-    { type: 'beetle', count: 8, gap: 170, path: 0 },
+    { type: 'shade', count: 6, gap: 900 },
+    { type: 'beetle', count: 6, gap: 220, path: 1 },
+    { type: 'bullman', count: 3, gap: 1800 },
+    { type: 'beetle', count: 6, gap: 220, path: 0 },
   ],
   // 5: viele Spinnen, Türme werden eingesponnen
   [
-    { type: 'spider', count: 12, gap: 550 },
-    { type: 'hoplite', count: 6, gap: 1000 },
-    { type: 'harpy', count: 6, gap: 700 },
+    { type: 'spider', count: 8, gap: 700 },
+    { type: 'hoplite', count: 3, gap: 1400 },
+    { type: 'harpy', count: 4, gap: 900 },
   ],
   // 6
   [
-    { type: 'bullman', count: 6, gap: 1300 },
-    { type: 'beetle', count: 7, gap: 170, path: 0 },
-    { type: 'beetle', count: 7, gap: 170, path: 1 },
-    { type: 'centaur', count: 6, gap: 900 },
+    { type: 'bullman', count: 4, gap: 1600 },
+    { type: 'beetle', count: 6, gap: 200, path: 0 },
+    { type: 'beetle', count: 6, gap: 200, path: 1 },
+    { type: 'centaur', count: 3, gap: 1300 },
   ],
   // 7
   [
-    { type: 'golem', count: 4, gap: 1600 },
-    { type: 'spider', count: 10, gap: 500 },
-    { type: 'crane', count: 14, gap: 200 },
+    { type: 'golem', count: 3, gap: 1900 },
+    { type: 'spider', count: 8, gap: 600 },
+    { type: 'crane', count: 10, gap: 240 },
   ],
   // 8
   [
-    { type: 'bullman', count: 8, gap: 1100 },
-    { type: 'shade', count: 10, gap: 600 },
-    { type: 'beetle', count: 8, gap: 160, path: 0 },
-    { type: 'beetle', count: 8, gap: 160, path: 1 },
+    { type: 'bullman', count: 5, gap: 1400 },
+    { type: 'shade', count: 8, gap: 700 },
+    { type: 'beetle', count: 7, gap: 200, path: 0 },
+    { type: 'beetle', count: 7, gap: 200, path: 1 },
   ],
   // 9: die grosse Armee
   [
-    { type: 'spider', count: 12, gap: 450 },
-    { type: 'bullman', count: 8, gap: 1000 },
-    { type: 'hoplite', count: 8, gap: 800 },
-    { type: 'beetle', count: 8, gap: 160, path: 1 },
-    { type: 'beetle', count: 8, gap: 160, path: 0 },
+    { type: 'spider', count: 10, gap: 550 },
+    { type: 'bullman', count: 6, gap: 1200 },
+    { type: 'hoplite', count: 6, gap: 1000 },
+    { type: 'beetle', count: 7, gap: 200, path: 1 },
+    { type: 'beetle', count: 7, gap: 200, path: 0 },
   ],
   // 10: (später mit dem Minotaurus)
   [
-    { type: 'bullman', count: 10, gap: 900 },
-    { type: 'spider', count: 12, gap: 450 },
-    { type: 'golem', count: 6, gap: 1200 },
-    { type: 'beetle', count: 8, gap: 160, path: 0 },
-    { type: 'beetle', count: 8, gap: 160, path: 1 },
-  ],
-];
+    { type: 'bullman', count: 7, gap: 1100 },
+    { type: 'spider', count: 10, gap: 550 },
+    { type: 'golem', count: 4, gap: 1500 },
+    { type: 'beetle', count: 8, gap: 180, path: 0 },
+    { type: 'beetle', count: 8, gap: 180, path: 1 },
+  ],];
 
 export const WAVES_MAP2 = [
   // 1: Aufwärmen

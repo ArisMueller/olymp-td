@@ -23,10 +23,11 @@ const PATH_BOTTOM = [{ x: -40, y: 580 }, { x: 200, y: 580 }, { x: 200, y: 500 },
 export const MAP3 = {
   name: 'Labyrinth',
 
-  startGold: 300,
+  // mehr Startgold als Karte 2, weil man zwei Eingänge verteidigen muss
+  startGold: 420,
   startLives: 20,
-  // Gegner sind zäher (der Held ist schon stark). Vorläufig, wird noch ausprobiert.
-  healthBase: 2.2,
+  // Gegner etwas zäher als auf Karte 1 (07.12.: 2.2 war viel zu schwer, schon Welle 1 nicht zu schaffen)
+  healthBase: 1.2,
 
   // Zwei Wege: die Gegner kommen abwechselnd oben und unten
   paths: [PATH_TOP, PATH_BOTTOM],
