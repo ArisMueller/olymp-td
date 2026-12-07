@@ -80,15 +80,7 @@ export class GameScene extends Phaser.Scene {
 
     this.input.on('pointerdown', (pointer, over) => this.onPointerDown(pointer, over));
 
-    if (this.godId === 'hera' && this.heroId === 'herkules') {
-      // In der Sage hasste Hera den Herkules
-      this.announce('Hera: «Ausgerechnet Herkules?! … Na gut. Aber nur, weil die Unterwelt noch schlimmer ist.»');
-      this.time.delayedCall(4300, () => {
-        if (this.phase === 'build' && this.waveIndex === 0) this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
-      });
-    } else {
-      this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
-    }
+    this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
     this.startAutotest();
   }
 

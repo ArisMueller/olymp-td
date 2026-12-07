@@ -527,59 +527,59 @@ function thick(p, x0, y0, x1, y1, w0, w1 = w0) {
 }
 const blob = (p, x, y, rx, ry) => p.ellipse(x, y + OY, rx, ry, INK);
 
-function drawHerkulesSil(p) {
-  poly(p, [[9, 10], [11, 10], [7, 30], [2, 33], [5, 22]]); // Löwenfell als Umhang
-  blob(p, 13, 7, 3, 3.3); // Kopf
-  blob(p, 15.5, 9.5, 1.8, 1.5); // Bart
-  blob(p, 12, 4.4, 3.8, 2.4); // Löwenkopf über dem Kopf
-  p.rect(9, 1 + OY, 2, 2, INK); // Ohren
-  p.rect(14, 1 + OY, 2, 2, INK);
-  poly(p, [[6, 11], [20, 11], [17.5, 23], [9, 23]]); // breiter Oberkörper
-  poly(p, [[9, 22], [18, 22], [19, 26], [8, 26]]); // Fellschurz
-  thick(p, 11, 25, 8.5, 40, 3.4, 2.6); // hinteres Bein
-  thick(p, 15.5, 25, 18.5, 40, 3.6, 2.8); // vorderes Bein
+// Brahm: gross, kurzes zerzaustes Haar, Umhang, aufgestützte Keule
+function drawBrahmSil(p) {
+  poly(p, [[8.5, 9], [11, 9], [7, 31], [2.5, 33], [4.5, 20]]); // Umhang
+  blob(p, 13, 5.5, 3, 3.3); // Kopf
+  for (const [x, y] of [[10.5, 2.6], [13, 1.8], [15.5, 2.6]]) blob(p, x, y, 1.3, 1.2); // Haare
+  poly(p, [[7, 9.5], [19.5, 9.5], [17, 22], [9, 22]]); // breiter Oberkörper
+  poly(p, [[9, 21], [17.5, 21], [19, 27], [8, 27]]); // Gewand
+  thick(p, 11, 26, 8.5, 40, 3.4, 2.6); // hinteres Bein
+  thick(p, 15.5, 26, 18.5, 40, 3.6, 2.8); // vorderes Bein
   p.rect(6, 40 + OY, 5, 2, INK);
   p.rect(17, 40 + OY, 5, 2, INK);
-  thick(p, 8, 12.5, 6.5, 22, 3.4, 2.6); // hinterer Arm
-  thick(p, 18.5, 12.5, 22, 20, 3.4, 2.8); // vorderer Arm zur Keule
-  thick(p, 21.5, 17, 25.5, 41, 2, 5); // Keule, aufgestützt
+  thick(p, 8, 11, 6.5, 21, 3.4, 2.6); // hinterer Arm
+  thick(p, 18.5, 11, 22, 19, 3.4, 2.8); // vorderer Arm zur Keule
+  thick(p, 21.5, 16, 25.5, 41, 2, 5); // Keule, aufgestützt
 }
 
+// Yanndalf: breit und muskulös, Glatze, Handball hoch erhoben
 function drawYanndalfSil(p) {
-  blob(p, 13.5, 7, 2.9, 3.3); // Kopf
-  for (const [x, y] of [[11, 3], [13, 2.4], [15, 3], [16.5, 4.4]]) blob(p, x, y, 1.3, 1.3); // struppige Haare
-  poly(p, [[8.5, 11], [18, 11], [16.5, 22], [10, 22]]); // Trikot
-  poly(p, [[9.5, 21], [17, 21], [18.5, 27], [8.5, 27]]); // Hose
-  thick(p, 11, 26, 8.5, 40, 3, 2.4); // Beine
-  thick(p, 16, 26, 18.5, 40, 3, 2.4);
+  blob(p, 13.5, 7, 3, 3.4); // Kopf (Glatze, keine Haare)
+  poly(p, [[7.5, 11], [19.5, 11], [17, 22], [10, 22]]); // breiter Oberkörper
+  poly(p, [[9.5, 21], [17.5, 21], [19, 27], [8.5, 27]]); // Hose
+  thick(p, 11, 26, 8.5, 40, 3.4, 2.6); // Beine
+  thick(p, 16, 26, 18.5, 40, 3.4, 2.6);
   p.rect(6.5, 40 + OY, 4, 2, INK);
   p.rect(17, 40 + OY, 5, 2, INK);
-  thick(p, 9.5, 12.5, 7.5, 21.5, 2.8, 2.2); // hinterer Arm
-  thick(p, 17, 12.5, 20.5, 6, 2.8, 2.4); // Oberarm hoch
-  thick(p, 20.5, 6, 21.5, -1, 2.4, 2.2); // Unterarm
-  blob(p, 22, -3.5, 3, 3); // Handball über dem Kopf
+  thick(p, 8.5, 12.5, 6.5, 21.5, 3.4, 2.6); // hinterer Arm (kräftig)
+  thick(p, 18, 12.5, 21.5, 6, 3.4, 2.8); // Oberarm hoch
+  thick(p, 21.5, 6, 22, -1, 2.8, 2.4); // Unterarm
+  blob(p, 22.5, -3.5, 3, 3); // Handball über dem Kopf
 }
 
-function drawAtheneSil(p) {
-  thick(p, 6, -5, 6, 42, 1.3); // Speer
-  poly(p, [[6, -9], [7.6, -4.5], [6, -3.5], [4.4, -4.5]]); // Speerspitze
-  poly(p, [[11, 10], [13, 10], [8, 33], [4.5, 33]]); // Umhang
-  blob(p, 14.5, 7.5, 2.8, 3.2); // Kopf mit Helm
-  p.rect(16, 8 + OY, 2, 3, INK); // Wangenschutz
-  blob(p, 13, 2.6, 4.4, 1.5); // Helmbusch
-  blob(p, 9.6, 4.6, 1.8, 2.6); // Busch hinten
-  poly(p, [[10.5, 11], [18.5, 11], [17, 20], [12, 20]]); // Oberkörper
-  poly(p, [[12, 19.5], [17, 19.5], [20.5, 40], [8.5, 40]]); // langes Gewand
-  p.rect(9, 40 + OY, 4, 2, INK);
-  p.rect(16, 40 + OY, 5, 2, INK);
-  thick(p, 11.5, 12.5, 7, 19, 2.6, 2.2); // Arm zum Speer
-  blob(p, 20.5, 19.5, 5.2, 6.4); // runder Schild vorne
+// Arisienne: etwas kleiner, Helm mit Busch, kurze Tunika, Speer und runder Schild
+function drawArisienneSil(p) {
+  thick(p, 6, -1, 6, 42, 1.3); // Speer
+  poly(p, [[6, -5], [7.6, -0.5], [6, 0.5], [4.4, -0.5]]); // Speerspitze
+  poly(p, [[11, 12], [13, 12], [9, 29], [6, 29]]); // kurzer Umhang
+  blob(p, 14.5, 9.5, 2.7, 3); // Kopf mit Helm
+  p.rect(16, 10 + OY, 2, 2, INK); // Wangenschutz
+  blob(p, 13, 4.8, 4.2, 1.4); // Helmbusch
+  blob(p, 9.8, 6.6, 1.7, 2.4); // Busch hinten
+  poly(p, [[10.5, 13], [18, 13], [17, 22], [11.5, 22]]); // Oberkörper
+  poly(p, [[11, 21], [17.5, 21], [18.5, 27], [10, 27]]); // kurze Tunika
+  thick(p, 12, 26, 10, 40, 2.6, 2.2); // Beine
+  thick(p, 16, 26, 18, 40, 2.6, 2.2);
+  p.rect(8.5, 40 + OY, 4, 2, INK);
+  p.rect(16.5, 40 + OY, 4, 2, INK);
+  thick(p, 11.5, 14, 7, 20, 2.4, 2); // Arm zum Speer
+  blob(p, 20.5, 20, 5, 6); // runder Schild vorne
 }
-
 export function createTitleTextures(scene) {
-  makeTexture(scene, 'title-sil-herkules', 30, 54, drawHerkulesSil, { px: 1 });
+  makeTexture(scene, 'title-sil-herkules', 30, 54, drawBrahmSil, { px: 1 });
   makeTexture(scene, 'title-sil-yannick', 30, 54, drawYanndalfSil, { px: 1 });
-  makeTexture(scene, 'title-sil-athene', 30, 54, drawAtheneSil, { px: 1 });
+  makeTexture(scene, 'title-sil-athene', 30, 54, drawArisienneSil, { px: 1 });
   makeTexture(scene, 'bg-title', W, H, drawTitle);
   makeTexture(scene, 'fx-ember', 1, 1, (p) => p.px(0, 0, '#ffffff'));
   makeTexture(scene, 'fx-glow', 120, 40, drawGlow);

@@ -30,6 +30,8 @@ export class Hero {
     this.x = start.x;
     this.y = start.y;
     this.ranged = def.attackRange > 60;
+    this.S = SCALE * (def.size || 1); // Grösse der Figur (Brahm grösser, Arisienne kleiner)
+    this.W = this.S * (def.wide || 1); // Breite der Figur (Yanndalf ist breiter gebaut)
 
     this.level = startLevel;
     this.xp = 0;
@@ -63,7 +65,7 @@ export class Hero {
     // Pixel-Figur mit Schatten und einem farbigen Ring am Boden (so findet man den Helden schnell)
     this.ring = scene.add.ellipse(this.x, this.y, 40, 15).setStrokeStyle(2, def.color, 0.9).setDepth(15);
     this.shadow = scene.add.ellipse(this.x, this.y, 27, 9, 0x000000, 0.3).setDepth(15);
-    this.body = scene.add.image(this.x, this.y, `hero-${scene.heroId}`).setDepth(16).setScale(SCALE);
+    this.body = scene.add.image(this.x, this.y, `hero-${scene.heroId}`).setDepth(16).setScale(this.W, this.S);
     this.lastX = this.x;
     this.lastY = this.y;
     this.anim = new Animator(this.body, `hero-${scene.heroId}`); // wechselt die Bilder
@@ -269,7 +271,7 @@ export class Hero {
     if (!this.clinch) return;
     this.scene.clinchEnd(this.clinch.fx);
     this.clinch = null;
-    this.body.setScale(SCALE);
+    this.body.setScale(this.W, this.S);
   }
 
   // Nach jedem Treffer des normalen Angriffs (legendäres Schwert: in Brand setzen)
@@ -397,12 +399,12 @@ export class Hero {
     const back = body.flipX ? 1 : -1;
     for (const part of [this.ring, this.nameText, this.barBack, this.bar]) part.setVisible(false);
     scene.tweens.killTweensOf(body);
-    body.setScale(SCALE);
+    body.setScale(this.W, this.S);
     body.setTint(0xff6a5a);
     this.fallTween = scene.tweens.chain({
       targets: body,
       tweens: [
-        { scaleY: 0.85 * SCALE, y: body.y + 3, duration: 220, ease: 'Quad.easeOut' }, // in die Knie
+        { scaleY: 0.85 * this.S, y: body.y + 3, duration: 220, ease: 'Quad.easeOut' }, // in die Knie
         { angle: back * 80, x: body.x + back * 6, y: body.y + 8, duration: 320, ease: 'Quad.easeIn' }, // kippt um
         {
           alpha: 0,
@@ -428,7 +430,7 @@ export class Hero {
     if (this.fallTween) this.fallTween.stop();
     this.fallTween = null;
     this.scene.tweens.killTweensOf(this.body);
-    this.body.setAngle(0).setAlpha(1).setScale(SCALE).clearTint();
+    this.body.setAngle(0).setAlpha(1).setScale(this.W, this.S).clearTint();
     this.lastX = this.x;
     this.lastY = this.y;
     this.setVisible(true);
@@ -569,7 +571,7 @@ export class Hero {
         };
         scene.floatText(this.x, this.y - 44, 'Klammern!', '#7dcea0');
         this.clinch.fx = scene.clinchStart(this, ab.radius);
-        this.body.setScale(1.15 * SCALE, 0.95 * SCALE); // macht sich breit
+        this.body.setScale(1.15 * this.W, 0.95 * this.S); // macht sich breit
         used = true;
         break;
       }
@@ -631,7 +633,7 @@ export class Hero {
         // Im Sprung grösser und höher zeichnen, als wäre er in der Luft; Schatten bleibt am Boden
         const t = tween.progress;
         const air = Math.sin(t * Math.PI);
-        this.body.setScale(SCALE * (1 + air * 0.5));
+        this.body.setScale(this.W * (1 + air * 0.5), this.S * (1 + air * 0.5));
         this.draw();
         this.body.y -= air * 40;
         this.shadow.setScale(1 - air * 0.4);
@@ -639,7 +641,7 @@ export class Hero {
       },
       onComplete: () => {
         this.leaping = false;
-        this.body.setScale(SCALE);
+        this.body.setScale(this.W, this.S);
         this.shadow.setScale(1);
         this.draw();
         if (!this.dead) onLand();

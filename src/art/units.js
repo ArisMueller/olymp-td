@@ -660,52 +660,51 @@ function drawCrab(p, pose = IDLE) {
 
 // ---------- Helden ----------
 
-// Herkules: dunkle Locken mit goldenem Stirnband, das Löwenfell liegt nur über Schultern und Rücken
-function drawHerkules(p, pose) {
-  const pelt = '#c8902a';
-  const mane = '#8a5a1a';
-  const hair = '#3a2210';
+// Brahm (Yannicks Freund): gross, kurzes blondes Haar, grünes Gewand mit grünem Umhang, Keule
+function drawBrahm(p, pose) {
+  const green = '#2e8b4a';
+  const greenDark = '#1d6434';
+  const blond = '#e8c860';
+  const blondLight = '#fbeba0';
+  const blondDark = '#b8943a';
+  const skin = '#ebb88c';
   humanoid(p, {
     pose,
     grip: 'club',
-    skin: '#d9a066',
-    torso: '#d9a066',
+    skin,
+    torso: green,
     chest: (p) => {
-      p.rect(11, 16, 3, 1, darken('#d9a066', 0.2));
-      p.rect(15, 16, 3, 1, darken('#d9a066', 0.2));
-      p.rect(13, 18, 2, 1, darken('#d9a066', 0.2));
-      // Löwentatzen über der Brust verknotet
-      p.line(9, 14, 14, 17, pelt);
-      p.line(10, 14, 15, 17, pelt);
-      p.rect(14, 16, 3, 2, darken(pelt, 0.2));
+      p.rect(9, 14, 10, 1, lighten(green, 0.3)); // Saum am Hals
+      p.line(10, 15, 16, 21, greenDark); // Falte quer über die Brust
+      p.px(10, 15, '#e9c25a'); // goldene Spange
     },
-    belt: '#e9c25a',
-    skirt: '#8a4a2a',
-    pteruges: true,
-    legs: '#d9a066',
-    boots: '#5a3a1e',
+    belt: '#7a4a24',
+    skirt: green,
+    legs: skin,
+    boots: '#6a4424',
     behind: (p, pose) => {
-      // Löwenfell hängt über den Rücken (weht beim Laufen ein wenig)
+      // grüner Umhang (weht beim Laufen ein wenig)
       const f = pose.step ? -1 : 0;
-      p.rect(5 + f, 12, 5, 14, pelt);
-      p.rect(5 + f, 12, 1, 14, lighten(pelt, 0.2));
-      for (let y = 26; y < 28; y++) p.rect(5 + f + (y % 2), y, 3, 1, mane);
+      p.rect(5 + f, 13, 5, 14, greenDark);
+      p.rect(5 + f, 13, 1, 14, lighten(greenDark, 0.25));
+      for (let x = 0; x < 5; x += 2) p.px(5 + f + x, 27, greenDark);
     },
     head: (p) => {
-      // lockiges Haar mit goldenem Stirnband
-      p.ellipse(13.5, 4, 5.2, 3, hair);
-      p.rect(9, 4, 3, 6, hair);
-      for (const x of [10, 12, 14, 16]) p.px(x, 2, '#5a3a1e');
-      p.rect(9, 5, 10, 1, '#e9c25a');
-      // Löwenkopf des Fells auf der Schulter
-      blob(p, 8, 12, 3, 2.5, pelt, 0.3);
-      p.px(9, 11, INK);
-      p.px(6, 10, mane);
-      // kurzer Bart, der Mund bleibt sichtbar
-      p.rect(13, 11, 6, 2, hair);
-      p.rect(14, 13, 4, 1, hair);
-      p.rect(15, 11, 2, 1, '#8a3a2a');
-      p.px(12, 10, hair);
+      // kurzes, zerzaustes blondes Haar
+      p.ellipse(13.5, 4, 5.2, 3, blond);
+      p.rect(9, 4, 3, 5, blond);
+      p.rect(9, 5, 1, 4, blondDark);
+      for (const [x, y] of [
+        [10, 1],
+        [13, 0],
+        [16, 1],
+        [18, 3],
+      ])
+        p.px(x, y, blond);
+      p.px(12, 2, blondLight);
+      p.px(15, 2, blondLight);
+      p.px(11, 3, blondLight);
+      p.rect(13, 5, 5, 1, blondDark); // Stirnhaar
     },
     // grosse Keule auf der Schulter
     weapon: clubWeapon(
@@ -722,59 +721,52 @@ function drawHerkules(p, pose) {
   });
 }
 
-function drawAthene(p, pose) {
-  const gold = '#e9c25a';
+// Arisienne: blaue Tunika mit silbernem Brustpanzer, Helm mit blauem Busch, Speer und Hagges-Schild
+function drawArisienne(p, pose) {
+  const blue = '#2c62c8';
+  const blueDark = '#1c3f8a';
+  const silver = '#c9d2de';
+  const skin = '#f0c8a0';
   humanoid(p, {
     pose,
     grip: 'throw',
-    skin: '#f0c8a0',
+    skin,
     eye: '#2a3a7a',
-    arm: '#f0c8a0',
-    torso: '#f4f1ea',
+    torso: blue,
     chest: (p) => {
-      p.line(9, 14, 17, 21, '#3d6fb5'); // blaue Schärpe
-      p.line(10, 14, 18, 21, '#3d6fb5');
-      p.rect(10, 14, 8, 1, gold);
+      p.rect(10, 15, 8, 4, silver); // Brustpanzer
+      p.rect(10, 15, 8, 1, lighten(silver, 0.45));
+      p.rect(17, 15, 1, 4, darken(silver, 0.25));
+      p.rect(13, 16, 2, 2, darken(silver, 0.15));
     },
-    belt: gold,
-    skirt: '#f4f1ea',
-    longSkirt: true,
-    legs: false,
-    lower: (p, st) => {
-      // Sandalen schauen unter dem langen Kleid hervor
-      p.rect(9 + st.d1, 31 - st.l1, 5, 2, '#a07a4a');
-      p.rect(15 + st.d2, 31 - st.l2, 5, 2, '#8a6a3a');
-    },
-    behind: (p) => {
-      // langes Haar
-      p.rect(8, 8, 4, 9, '#5a3a1e');
-      p.rect(8, 8, 1, 9, '#7a5230');
+    belt: '#e9c25a',
+    skirt: blue,
+    legs: skin,
+    boots: '#7a5a3a',
+    behind: (p, pose) => {
+      // kurzer blauer Umhang
+      const f = pose.step ? -1 : 0;
+      p.rect(6 + f, 13, 4, 11, blueDark);
+      p.rect(6 + f, 13, 1, 11, lighten(blueDark, 0.25));
     },
     head: (p) => {
-      // Helm nach hinten geschoben, Gesicht frei, blauer Busch
-      blob(p, 13.5, 3.5, 5, 3, gold, 0.35);
-      p.rect(9, 3, 3, 5, gold);
-      p.rect(17, 4, 2, 2, darken(gold, 0.25));
+      // silberner Helm nach hinten geschoben, Gesicht frei, blauer Busch
+      blob(p, 13.5, 3.5, 5, 3, silver, 0.35);
+      p.rect(9, 3, 3, 5, silver);
+      p.rect(17, 4, 2, 2, darken(silver, 0.25));
       for (let x = 7; x <= 17; x++) {
         const top = Math.round(Math.abs(x - 12) / 3);
         p.rect(x, top, 1, 2, '#3d8bfd');
         p.px(x, top, '#8fc0ff');
       }
-      p.rect(12, 6, 6, 1, '#5a3a1e'); // Stirnhaar
+      p.rect(12, 6, 6, 1, '#4a3020'); // Stirnhaar
     },
-    // Ägis: goldener Schild mit Gorgonenkopf
+    // Hagges-Schild: blauer Schild mit silbernem H
     overBody: (p) =>
-      roundShield(p, 8, 20, 6.5, gold, (x, y) => {
-        blob(p, x - 1, y - 1, 2, 2, '#b8d0a8', 0);
-        for (const [dx, dy] of [
-          [-3, -3],
-          [1, -3],
-          [-4, 0],
-          [2, 0],
-        ])
-          p.px(x - 1 + dx, y - 1 + dy, '#3a7a3a');
-        p.px(x - 2, y - 1, INK);
-        p.px(x, y - 1, INK);
+      roundShield(p, 8, 20, 6.5, blue, (x, y) => {
+        p.rect(x - 3, y - 3, 1, 5, silver);
+        p.rect(x, y - 3, 1, 5, silver);
+        p.rect(x - 2, y - 1, 2, 1, silver);
       }),
     // Speer: tragen, zum Wurf zurückholen, geworfen (dann fliegt er als eigenes Bild)
     weapon: (p, act, h) => {
@@ -783,7 +775,6 @@ function drawAthene(p, pose) {
     },
   });
 }
-
 // Handball mit Nähten
 function handball(p, cx, cy) {
   blob(p, cx, cy, 3.5, 3.5, '#f2c230', 0.35);
@@ -791,16 +782,22 @@ function handball(p, cx, cy) {
   p.line(cx, cy - 3, cx, cy + 3, '#2f6fd8');
 }
 
+// Yanndalf (Yannick): breit und muskulös, Glatze, rotes Trikot mit kurzen Ärmeln, Handball
 function drawYannick(p, pose) {
   const shirt = '#c8302a'; // rotes Trikot
   const socks = '#a8261e';
+  const skin = '#e0a878';
   humanoid(p, {
     pose,
     grip: 'throw',
-    skin: '#e0a878',
-    arm: shirt,
+    skin,
     torso: shirt,
     chest: (p) => {
+      // breite Schultern
+      p.rect(8, 14, 1, 7, lighten(shirt, 0.15));
+      p.rect(19, 14, 1, 6, darken(shirt, 0.3));
+      p.rect(7, 14, 3, 2, darken(shirt, 0.1)); // Ärmel hinten
+      p.rect(11, 16, 6, 1, darken(shirt, 0.18)); // Brustmuskeln
       p.rect(12, 14, 4, 1, '#f4f1ea'); // Kragen
       p.rect(9, 17, 10, 2, '#f4f1ea'); // weisser Streifen
       p.rect(9, 17, 10, 1, lighten('#f4f1ea', 0.3));
@@ -820,17 +817,19 @@ function drawYannick(p, pose) {
       p.rect(15 + st.d2, 32 - st.l2, 5, 1, '#c03a2a');
     },
     head: (p) => {
-      // kurze Haare, Stoppelbart
-      p.ellipse(13.5, 4.5, 5, 2.8, '#3a2614');
-      p.rect(9, 4, 3, 5, '#3a2614');
-      p.px(18, 4, '#3a2614');
-      p.px(15, 2, '#5a3e24');
-      p.px(12, 3, '#5a3e24');
-      p.rect(14, 10, 4, 2, darken('#e0a878', 0.18));
+      // Glatze mit Glanzlicht, Ohr, Augenbrauen
+      p.rect(12, 4, 3, 1, lighten(skin, 0.35));
+      p.px(11, 5, lighten(skin, 0.25));
+      p.rect(10, 8, 2, 2, darken(skin, 0.15)); // Ohr
+      p.px(13, 6, '#5a3a24');
+      p.rect(16, 6, 2, 1, '#5a3a24');
     },
     // Handball: in der Hand, hinter dem Kopf zum Wurf, beim Wurf schon vorne
     overHand: (p, act, h) => {
+      p.rect(18, 14, 3, 2, shirt); // Ärmel vorne (kurz, die Arme sind frei)
+      p.px(18, 14, lighten(shirt, 0.2));
       if (act === 'idle') {
+        p.px(20, 17, lighten(skin, 0.25)); // Oberarm-Muskel
         handball(p, 23, 19);
         p.rect(19, 21, 3, 1, '#f4f1ea'); // Tape an den Fingern
       } else if (act === 'windup') {
@@ -1163,8 +1162,8 @@ export function createUnitTextures(scene) {
   creature(scene, 'enemy-cow', 30, 21, drawCow, ['', 'w1', 'w2']);
   creature(scene, 'enemy-crab', 80, 56, drawCrab, ['', 'w1', 'w2', 'a1', 'a2']);
 
-  figure(scene, 'hero-herkules', drawHerkules);
-  figure(scene, 'hero-athene', drawAthene);
+  figure(scene, 'hero-herkules', drawBrahm); // Brahm (id bleibt 'herkules')
+  figure(scene, 'hero-athene', drawArisienne); // Arisienne (id bleibt 'athene')
   figure(scene, 'hero-yannick', drawYannick);
 
   figure(scene, 'god-zeus', drawZeus);

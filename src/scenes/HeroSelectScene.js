@@ -20,6 +20,8 @@ export class HeroSelectScene extends Phaser.Scene {
       const hero = HEROES[id];
       return selectCard(this, 340 + i * 300, {
         figure: `hero-${id}`,
+        scale: 4 * (hero.size || 1), // Brahm grösser, Arisienne kleiner
+        wide: hero.wide || 1, // Yanndalf breiter
         name: hero.name,
         nameColor: '#' + hero.color.toString(16).padStart(6, '0'),
         subtitle: hero.role,

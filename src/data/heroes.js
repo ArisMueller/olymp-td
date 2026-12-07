@@ -29,10 +29,12 @@ export const RANK_COOLDOWN = 0.08; // -8 % Abklingzeit pro Rang
 export const respawnTime = (level) => 8000 + 1000 * level;
 
 export const HEROES = {
+  // Brahm (Yannicks Freund): gross, blond, grünes Gewand, kämpft mit der Keule (id bleibt 'herkules')
   herkules: {
-    name: 'Herkules',
+    name: 'Brahm',
     role: 'Der Tank: hält viel aus und kämpft ganz vorne',
-    color: 0xd35400,
+    size: 1.12, // grösser als die anderen
+    color: 0x2e9e4f, // grün
     health: 420,
     damage: 20,
     attackDelay: 1000,
@@ -76,10 +78,12 @@ export const HEROES = {
     ],
   },
 
+  // Arisienne: blau, etwas kleiner und dafür schneller, kämpft mit Speeren (id bleibt 'athene')
   athene: {
-    name: 'Athene',
-    role: 'Die Strategin: kämpft aus der Ferne und schützt ihre Hopliten',
-    color: 0x5dade2,
+    name: 'Arisienne',
+    role: 'Der Stratege: kämpft aus der Ferne und schützt seine Hopliten',
+    size: 0.9, // etwas kleiner
+    color: 0x3d7fe0, // blau
     health: 300,
     damage: 20,
     attackDelay: 1000,
@@ -87,7 +91,7 @@ export const HEROES = {
     pierceEvery: 3, // jeder dritte Speer durchbohrt das Ziel ...
     pierceExtra: 120, // ... und fliegt noch so weit dahinter weiter
     armor: 0.1,
-    speed: 100,
+    speed: 118, // schneller als die anderen
     regen: 8,
     abilities: [
       {
@@ -104,14 +108,14 @@ export const HEROES = {
       },
       {
         id: 'aegis',
-        name: 'Ägis-Schild',
+        name: 'Hagges-Schild',
         key: 'W',
         target: 'self',
         cooldown: 15000,
         radius: 200,
         duration: 6000,
         heal: 0.25, // heilt sofort diesen Anteil der Lebenspunkte
-        desc: 'Athene und Hopliten in der Nähe werden geheilt und nehmen eine Weile 70 % weniger Schaden.',
+        desc: 'Arisienne und Hopliten in der Nähe werden geheilt und nehmen eine Weile 70 % weniger Schaden.',
       },
       {
         id: 'spear',
@@ -128,7 +132,9 @@ export const HEROES = {
   },
 
   yannick: {
-    name: 'Yanndalf', // Yannick, der Held des Spiels «Yanndalf's Revenge»
+    name: 'Yanndalf', // Yannick, der Held des Spiels «Yanndalf's Revenge»: breit, muskulös, Glatze
+    size: 1.04,
+    wide: 1.14, // breiter gebaut
     role: 'Der Kreisläufer: klammert und bringt Gegner durcheinander',
     color: 0x16a085,
     health: 340,
