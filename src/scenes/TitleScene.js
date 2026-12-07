@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { createUnitTextures, sharpen } from '../art/units.js';
 import { createScreenTextures } from '../art/screens.js';
+import { createTitleTextures } from '../art/titleArt.js';
 import { Animator } from '../objects/Animator.js';
 
 const FONT = 'Georgia, serif';
@@ -28,6 +29,7 @@ export class TitleScene extends Phaser.Scene {
 
     createUnitTextures(this);
     createScreenTextures(this);
+    createTitleTextures(this);
     this.add.image(0, 0, 'bg-title').setOrigin(0, 0);
     this.figures = []; // alles, was läuft oder sich bewegt
 
@@ -81,9 +83,9 @@ export class TitleScene extends Phaser.Scene {
 
   // Yanndalf allein, gross im Vordergrund
   createSolo() {
-    sharpen(this, 'hero-yannick');
-    const img = this.add.image(470, 700, 'hero-yannick').setOrigin(0.5, 1).setScale(7).setDepth(5);
-    this.heroes = [{ img, anim: new Animator(img, 'hero-yannick'), baseY: 700, next: 1500 }];
+    sharpen(this, 'title-yanndalf');
+    const img = this.add.image(470, 712, 'title-yanndalf').setOrigin(0.5, 1).setScale(5).setDepth(5);
+    this.heroes = [{ img, anim: null, baseY: 712, next: 0 }];
   }
 
   createTitle() {
@@ -164,13 +166,14 @@ export class TitleScene extends Phaser.Scene {
 
     // Helden atmen leicht und holen ab und zu zum Schlag aus
     for (const h of this.heroes) {
+      h.img.y = h.baseY + Math.sin(time * 0.003 + h.baseY) * 1.5;
+      if (!h.anim) continue; // die grosse Yanndalf-Figur atmet nur
       h.anim.tick(delta);
       h.next -= delta;
       if (h.next <= 0) {
         h.anim.strike(260);
         h.next = 2500 + Math.random() * 2500;
       }
-      h.img.y = h.baseY + Math.sin(time * 0.003 + h.baseY) * 1.5;
       h.anim.show({ windup: h.next < 220 });
     }
   }

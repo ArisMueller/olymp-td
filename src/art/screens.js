@@ -44,125 +44,6 @@ function cloud(p, x, y, w, light, dark) {
   }
 }
 
-// ---------- Titelbild: Abend am Küstendorf, der Olymp in den Wolken ----------
-
-function drawTitle(p) {
-  // Himmel: oben dunkles Violett, unten glühendes Orange
-  bandedGradient(p, 0, 240, [
-    [0, '#1e1438'],
-    [0.45, '#5a2a5e'],
-    [0.75, '#c0504e'],
-    [1, '#f4a450'],
-  ]);
-  // Sterne ganz oben
-  for (let i = 0; i < 70; i++) {
-    const x = Math.floor(hash(i, 1, 7) * W);
-    const y = Math.floor(hash(i, 2, 7) * 70);
-    p.px(x, y, hash(i, 3, 7) < 0.3 ? '#ffffff' : '#b8a8d8');
-  }
-  // Sonne tief über dem Meer mit Lichtkranz
-  p.ellipse(150, 214, 40, 30, '#e88a4e');
-  p.ellipse(150, 214, 30, 23, '#f4a860');
-  p.ellipse(150, 212, 19, 19, '#ffd88a');
-  p.ellipse(150, 211, 15, 15, '#fff0c0');
-
-  // Der Olymp: hoher Berg rechts der Mitte, links vom Abendlicht angestrahlt
-  const peakX = 430;
-  const peakY = 36;
-  for (let x = 0; x < 640; x++) {
-    const d = Math.abs(x - peakX);
-    const slope = x < peakX ? 0.95 : 0.85;
-    let top = peakY + d * slope + (fbm(x * 0.05, 1, 3) - 0.5) * 18;
-    top = Math.max(peakY, top);
-    if (top >= 250) continue; // hier ist kein Berg mehr
-    for (let y = Math.floor(top); y < 250; y++) {
-      const lit = x < peakX - (y - peakY) * 0.15;
-      let c = lit ? '#9a6a8a' : '#5a3a62';
-      if (y < 95 + (fbm(x * 0.08, 2, 4) - 0.5) * 20) c = lit ? '#ffe0e0' : '#c8a8c8'; // Schnee
-      if (!lit && (x + y) % 7 === 0 && y > 100) c = '#4a3052';
-      p.px(x, y, c);
-    }
-  }
-  // Goldener Tempel auf dem Gipfel, leuchtend
-  p.ellipse(peakX, 30, 22, 12, 'rgba(255,220,120,0.35)');
-  p.rect(peakX - 12, 30, 24, 2, '#e9c25a');
-  for (let i = 0; i < 5; i++) p.rect(peakX - 11 + i * 5, 22, 2, 8, '#fff0b0');
-  p.rect(peakX - 13, 19, 26, 3, '#e9c25a');
-  for (let y = 0; y < 5; y++) p.rect(peakX - 12 + y * 2, 14 + y, 24 - y * 4, 1, '#f4d87a');
-
-  // Wolkenbänder um den Berg
-  cloud(p, 330, 120, 110, '#f0a0a8', '#a85a7a');
-  cloud(p, 520, 110, 130, '#f0a0a8', '#a85a7a');
-  cloud(p, 430, 150, 150, '#e88a90', '#8a4a6a');
-  cloud(p, 90, 70, 90, '#c8708a', '#7a3a62');
-  cloud(p, 250, 50, 70, '#a8587a', '#6a3058');
-
-  // Meer links mit Glitzern der Sonne
-  for (let y = 236; y < 290; y++) {
-    for (let x = 0; x < 400; x++) {
-      const t = (y - 236) / 54;
-      let c = mix('#7a4a7a', '#2a2a5a', t);
-      const glint = Math.abs(x - 150) < 30 - t * 10 && (x * 3 + y * 7) % 11 < 2;
-      if (glint) c = '#ffd88a';
-      else if ((x + y * 5) % 23 === 0) c = lighten(c, 0.15);
-      p.px(x, y, c);
-    }
-  }
-  // Ferne Hügel
-  for (let x = 0; x < W; x++) {
-    // links tiefer (dort liegt das Meer), sanfter Übergang
-    const sea = Math.max(0, Math.min(1, (390 - x) / 90));
-    const top = 238 + Math.sin(x * 0.02) * 6 + (fbm(x * 0.03, 5, 6) - 0.5) * 14 + sea * 20;
-    for (let y = Math.floor(top); y < 270; y++) p.px(x, y, (x + y) % 9 === 0 ? '#3e2a52' : '#4a3460');
-  }
-  // Das Küstendorf: weisse Häuser im Abendlicht
-  for (let i = 0; i < 9; i++) {
-    const x = 210 + i * 13 + Math.floor(hash(i, 4, 7) * 6);
-    const y = 254 + Math.floor(hash(i, 5, 7) * 8);
-    p.rect(x, y, 8, 6, '#f4d8b8');
-    p.rect(x + 6, y, 2, 6, '#c89a8a');
-    p.rect(x - 1, y - 2, 10, 2, '#c0604a');
-    p.px(x + 2, y + 2, '#ffd060'); // erleuchtetes Fenster
-  }
-  // Tal (Mittelgrund) mit Weg, auf dem die Armee marschiert
-  for (let x = 0; x < W; x++) {
-    const top = 262 + Math.sin(x * 0.013 + 1) * 5;
-    for (let y = Math.floor(top); y < H; y++) {
-      const n = fbm(x * 0.06, y * 0.06, 8);
-      p.px(x, y, n > 0.55 ? '#3a4a2e' : '#33422a');
-    }
-  }
-  // Weg: von rechts hinten nach links vorne
-  for (let t = 0; t < 1; t += 0.002) {
-    const x = 640 - t * 300;
-    const y = 268 + t * 40 + Math.sin(t * 6) * 4;
-    const w = 4 + t * 10;
-    p.rect(x - w, y, w * 2, 2, t * 300 % 7 < 1 ? '#6a5040' : '#7a5a44');
-  }
-  // Vorderer Hügel, auf dem die Helden stehen (oben vom Abendlicht gesäumt)
-  for (let x = 0; x < W; x++) {
-    const d = (x - 250) / 330;
-    if (Math.abs(d) >= 1) continue;
-    const top = 400 - Math.sqrt(1 - d * d) * 98 + (fbm(x * 0.05, 9, 9) - 0.5) * 4;
-    for (let y = Math.floor(top); y < H; y++) {
-      let c = '#24321c';
-      if (y - top < 2) c = '#7a8a3a';
-      else if (y - top < 4) c = '#4a5a2a';
-      else if ((x * 7 + y * 3) % 17 === 0) c = '#2e3e22';
-      p.px(x, y, c);
-    }
-  }
-  // Gras-Büschel auf dem Hügel
-  for (let i = 0; i < 40; i++) {
-    const x = Math.floor(hash(i, 6, 7) * 560) + 20;
-    const d = (x - 250) / 330;
-    const top = 400 - Math.sqrt(1 - d * d) * 98;
-    const y = Math.floor(top + 4 + hash(i, 7, 7) * 40);
-    p.px(x, y, '#5a6a32');
-    p.px(x + 1, y - 1, '#5a6a32');
-  }
-}
-
 // ---------- Tempel für die Wahlbildschirme ----------
 
 function column(p, x, w, top, bottom) {
@@ -262,7 +143,6 @@ function drawTablet(w, h) {
 }
 
 export function createScreenTextures(scene) {
-  makeTexture(scene, 'bg-title', W, H, drawTitle);
   makeTexture(scene, 'bg-temple', W, H, drawTemple);
   makeTexture(scene, 'ui-tablet', 145, 285, drawTablet(145, 285)); // 290 × 570 Bildschirm-Pixel
 }
