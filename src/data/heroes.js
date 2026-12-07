@@ -36,7 +36,7 @@ export const HEROES = {
     size: 1.12, // grösser als die anderen
     color: 0x2e9e4f, // grün
     health: 420,
-    damage: 20,
+    damage: 25,
     attackDelay: 1000,
     attackRange: 30,
     armor: 0.3,
@@ -50,7 +50,7 @@ export const HEROES = {
         target: 'self',
         cooldown: 10000,
         radius: 90,
-        damage: 60,
+        damage: 130,
         desc: 'Wirbelt die Keule herum und trifft alle Gegner rundherum.',
       },
       {
@@ -60,7 +60,7 @@ export const HEROES = {
         target: 'self',
         cooldown: 16000,
         radius: 120,
-        damage: 20,
+        damage: 50,
         duration: 2000,
         desc: 'Schlägt auf den Boden: Gegner rundherum sind kurz betäubt.',
       },
@@ -72,7 +72,7 @@ export const HEROES = {
         cooldown: 12000,
         castRange: 350,
         radius: 75,
-        damage: 115,
+        damage: 230,
         desc: 'Wirft einen Felsen an die Stelle der Maus.',
       },
     ],
@@ -85,7 +85,7 @@ export const HEROES = {
     size: 0.9, // etwas kleiner
     color: 0x3d7fe0, // blau
     health: 300,
-    damage: 17, // etwas weniger als die anderen: er ist schneller und trifft aus der Ferne
+    damage: 21, // etwas weniger als die anderen: er ist schneller und trifft aus der Ferne
     attackDelay: 1000,
     attackRange: 170,
     pierceEvery: 3, // jeder dritte Speer durchbohrt das Ziel ...
@@ -102,7 +102,7 @@ export const HEROES = {
         cooldown: 10000,
         castRange: 380,
         radius: 85,
-        damage: 35, // pro Speer-Welle, es kommen 3 Wellen
+        damage: 70, // pro Speer-Welle, es kommen 3 Wellen
         volleys: 3,
         desc: 'Drei Wellen von Speeren regnen auf die Stelle der Maus, auch auf Flieger.',
       },
@@ -125,7 +125,7 @@ export const HEROES = {
         cooldown: 9000,
         length: 420,
         width: 34,
-        damage: 70,
+        damage: 150,
         desc: 'Magischer Speer Richtung Maus: trifft alle Gegner in einer Linie, auch Gepanzerte.',
       },
     ],
@@ -138,7 +138,7 @@ export const HEROES = {
     role: 'Der Kreisläufer: klammert und bringt Gegner durcheinander',
     color: 0x16a085,
     health: 340,
-    damage: 18,
+    damage: 23,
     attackDelay: 950,
     attackRange: 30,
     armor: 0.15,
@@ -155,7 +155,7 @@ export const HEROES = {
         cooldown: 16000,
         radius: 75, // so weit reicht die Wand
         duration: 4000, // so lange hält er (Bosse nur halb so lange, Flieger gar nicht)
-        damage: 3, // Schaden alle halbe Sekunde an alle Gegner an der Wand (wenig: es geht um Zeit)
+        damage: 8, // Schaden alle halbe Sekunde an alle Gegner an der Wand (wenig: es geht um Zeit)
         desc: 'Wird zur Wand: Gegner bleiben an ihm hängen und nehmen leichten Schaden.',
       },
       {
@@ -176,7 +176,7 @@ export const HEROES = {
         cooldown: 11000,
         castRange: 300,
         radius: 80,
-        damage: 70,
+        damage: 150,
         duration: 600,
         desc: 'Springt zur Maus und landet mit Wucht: Schaden rundherum.',
       },
