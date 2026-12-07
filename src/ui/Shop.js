@@ -7,6 +7,7 @@ import {
   POTION_ORDER,
   statText,
 } from '../data/items.js';
+import { gearIconKey, potionIconKey } from '../art/items.js';
 
 const FONT = 'Georgia, serif';
 const DEPTH = 60;
@@ -109,7 +110,7 @@ export class Shop {
       if (owned) row.setStrokeStyle(equipped ? 3 : 1, RARITIES[owned.rarity].color);
 
       // Teile in der Truhe sind blasser: Sie wirken erst, wenn sie angelegt sind
-      this.text(172, y, item.icon, 24, '#ffffff').setOrigin(0.5).setAlpha(owned && !equipped ? 0.45 : 1);
+      this.add(scene.add.image(176, y, gearIconKey(id, owned ? owned.rarity : 0))).setAlpha(owned && !equipped ? 0.45 : 1);
       this.text(196, y - 20, item.name, 15, owned ? RARITIES[owned.rarity].text : '#f4e9dc');
       let line = statText(item.stat, item.values[owned ? owned.rarity : 0]);
       if (owned) line = `${RARITIES[owned.rarity].name} · ${line}${owned.rarity === 3 ? ' ★' : ''}`;
@@ -143,7 +144,7 @@ export class Shop {
       const y = 175 + i * 54;
       const row = this.add(scene.add.rectangle(950, y, 350, 50, 0x2a2017).setInteractive());
       row.on('pointerover', () => this.showInfo(id));
-      this.text(800, y, p.icon, 22, '#ffffff').setOrigin(0.5);
+      this.add(scene.add.image(800, y, potionIconKey(id)));
       this.text(822, y - 20, p.name, 16, '#f4e9dc');
       this.text(822, y + 2, p.passive ? 'wirkt von selbst' : 'zum Einsetzen', 13, '#bfae9c');
       const can = scene.canAddPotion(id);
@@ -161,17 +162,27 @@ export class Shop {
   showInfo(id) {
     this.infoId = id;
     if (!this.infoText) return;
+    // Bilder aller 4 Seltenheiten oben rechts im Feld
+    for (const icon of this.infoIcons || []) icon.destroy();
+    this.infoIcons = [];
+    if (id && GEAR[id]) {
+      RARITIES.forEach((r, i) => {
+        const icon = this.add(this.scene.add.image(968 + i * 40, 436, gearIconKey(id, i)).setScale(0.9));
+        this.infoIcons.push(icon);
+      });
+    }
     if (!id) {
       this.infoText.setText('Fahre mit der Maus über ein Item, um alles darüber zu sehen.');
       return;
     }
     if (POTIONS[id]) {
       const p = POTIONS[id];
-      this.infoText.setText(`${p.icon} ${p.name}\n\n${p.desc}\n\nBis zu 3 gleiche Tränke passen in ein Fach.`);
+      this.infoIcons.push(this.add(this.scene.add.image(1088, 436, potionIconKey(id))));
+      this.infoText.setText(`${p.name}\n\n${p.desc}\n\nBis zu 3 gleiche Tränke passen in ein Fach.`);
       return;
     }
     const item = GEAR[id];
-    const lines = [`${item.icon} ${item.name}`, ''];
+    const lines = [item.name, ''];
     RARITIES.forEach((r, i) => lines.push(`${r.name}: ${statText(item.stat, item.values[i])}`));
     lines.push('', `★ Legendär zusätzlich: ${item.legendary}`);
     if (item.stat === 'armor') lines.push('Rüstung wehrt diesen Anteil vom Schaden ab.');

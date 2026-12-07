@@ -1,10 +1,14 @@
+import { particles } from '../art/effects.js';
+
 // Ein Geschoss (Pfeil, Magiekugel oder Speer) fliegt seinem Ziel hinterher, bis es trifft.
 // Ist das Ziel schon vorher besiegt (oder liegt am Boden), verschwindet das Geschoss.
 // damageType: 'physical' (wird von Rüstung gebremst) oder 'magic' (von Magie-Schutz).
+// look: { key (Pixel-Bild aus art/effects.js), speed, shape }
 
 export class Projectile {
   // onHit (freiwillig): wird beim Treffer aufgerufen, z. B. damit ein Schwert-Effekt wirkt
   constructor(scene, x, y, target, damage, look, damageType = 'physical', onHit = null) {
+    this.scene = scene;
     this.x = x;
     this.y = y;
     this.target = target;
@@ -13,13 +17,24 @@ export class Projectile {
     this.onHit = onHit;
     this.speed = look.speed;
     this.done = false;
+    this.isOrb = look.shape === 'orb';
 
-    if (look.shape === 'orb') {
-      this.shape = scene.add.circle(x, y, 6, look.color).setStrokeStyle(2, 0xffffff);
-    } else {
-      this.shape = scene.add.rectangle(x, y, 14, 3, look.color);
+    const key = look.key || (this.isOrb ? 'fx-orb' : 'fx-arrow');
+    this.shape = scene.add.image(x, y, key).setDepth(30);
+    if (this.isOrb) {
+      // Magiekugel: zieht einen Schweif aus blauen Funken hinter sich her
+      this.trail = scene.add
+        .particles(0, 0, 'fx-spark', {
+          speed: { min: 2, max: 12 },
+          lifespan: 300,
+          scale: { start: 0.8, end: 0 },
+          alpha: { start: 0.9, end: 0 },
+          tint: [0x8fd3ff, 0xffffff],
+          frequency: 30,
+        })
+        .setDepth(29);
+      this.trail.startFollow(this.shape);
     }
-    this.shape.setDepth(30);
   }
 
   update(delta) {
@@ -40,16 +55,30 @@ export class Projectile {
       t.takeDamage(this.damage, this.damageType);
       if (this.onHit) this.onHit(t);
       this.done = true;
+      // kleine Funken beim Treffer
+      particles(this.scene, t.x, ty - 4, {
+        count: this.isOrb ? 10 : 5,
+        speed: [30, 90],
+        life: 260,
+        tint: this.isOrb ? [0x8fd3ff, 0xffffff] : [0xffffff, 0xd9c08a],
+        scale: [0.8, 0.1],
+      });
       return;
     }
 
     this.x += (dx / dist) * step;
     this.y += (dy / dist) * step;
     this.shape.setPosition(this.x, this.y);
-    this.shape.setRotation(Math.atan2(dy, dx));
+    if (this.isOrb) this.shape.setScale(1 + Math.sin(this.scene.time.now * 0.03) * 0.15);
+    else this.shape.setRotation(Math.atan2(dy, dx));
   }
 
   destroy() {
     this.shape.destroy();
+    if (this.trail) {
+      const trail = this.trail;
+      trail.stop();
+      this.scene.time.delayedCall(350, () => trail.destroy());
+    }
   }
 }

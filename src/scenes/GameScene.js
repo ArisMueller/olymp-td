@@ -17,6 +17,8 @@ import { TowerMenu } from '../ui/TowerMenu.js';
 import { createUnitTextures } from '../art/units.js';
 import { createBuildingTextures } from '../art/buildings.js';
 import { createMap1Background } from '../art/map1Background.js';
+import { createEffectTextures, particles, decal, ringBurst, arcTween } from '../art/effects.js';
+import { createItemTextures, gearIconKey, potionIconKey } from '../art/items.js';
 
 const FONT = 'Georgia, serif';
 const BLOCK_PREVIEW = 75; // Grösse des Kreises, der zeigt, wo Hopliten kämpfen
@@ -160,6 +162,8 @@ export class GameScene extends Phaser.Scene {
   drawMap() {
     createUnitTextures(this);
     createBuildingTextures(this);
+    createEffectTextures(this);
+    createItemTextures(this);
     createMap1Background(this, this.map);
   }
 
@@ -244,6 +248,7 @@ export class GameScene extends Phaser.Scene {
         ? new Barracks(this, type, def, spot.x, spot.y, this.map.path)
         : new Tower(this, type, def, spot.x, spot.y);
     entry.tower = tower;
+    this.dustPuff(spot.x, spot.y + 8);
     circle.disableInteractive();
     circle.clearTint();
     this.towers.push(tower);
@@ -647,7 +652,7 @@ export class GameScene extends Phaser.Scene {
         .setStrokeStyle(2, 0x4a3a2c)
         .setInteractive({ useHandCursor: true })
         .setDepth(41);
-      const icon = this.add.text(x, 620, '', { fontSize: '20px' }).setOrigin(0.5).setDepth(42);
+      const icon = this.add.image(x, 620, potionIconKey('nectar')).setDepth(42).setVisible(false);
       const count = this.add
         .text(x + 15, 634, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', stroke: '#000', strokeThickness: 3 })
         .setOrigin(1, 1)
@@ -702,12 +707,14 @@ export class GameScene extends Phaser.Scene {
     const hero = this.hero;
     hero.gear.forEach((g, i) => {
       const slot = this.gearSlots[i];
-      slot.icon.setText(g ? GEAR[g.id].icon : '');
+      if (g) slot.icon.setTexture(gearIconKey(g.id, g.rarity));
+      slot.icon.setVisible(!!g);
       slot.rect.setStrokeStyle(g && g.rarity === 3 ? 3 : 2, g ? RARITIES[g.rarity].color : 0x4a3a2c);
     });
     hero.potions.forEach((p, i) => {
       const slot = this.potionSlots[i];
-      slot.icon.setText(p ? POTIONS[p.id].icon : '');
+      if (p) slot.icon.setTexture(potionIconKey(p.id));
+      slot.icon.setVisible(!!p);
       slot.count.setText(p && p.count > 1 ? `${p.count}` : '');
       const aimingHere = this.aiming && this.aiming.kind === 'item' && this.aiming.index === i;
       slot.rect.setStrokeStyle(2, aimingHere ? 0xffffff : p ? 0x5b9bd8 : 0x4a3a2c);
@@ -878,27 +885,71 @@ export class GameScene extends Phaser.Scene {
     const y = hero.y + (ty - hero.y) * k;
     this.consumePotion(slot);
 
-    const pot = this.add.circle(hero.x, hero.y, 7, 0x8d4a1f).setStrokeStyle(2, 0xffa040).setDepth(31);
-    this.tweens.add({
-      targets: pot,
-      x,
-      y,
-      duration: 380,
+    // Der Topf fliegt im Bogen und dreht sich dabei
+    const pot = this.add.image(hero.x, hero.y - 12, 'fx-pot').setDepth(31);
+    arcTween(this, pot, hero.x, hero.y - 12, x, y, {
+      height: 70,
+      duration: 420,
+      spin: 540,
       onComplete: () => {
         pot.destroy();
-        const gfx = this.add.circle(x, y, def.radius, 0xff6a1f, 0.3).setStrokeStyle(3, 0xffa040).setDepth(8);
-        this.fireZones.push({ x, y, def, timer: def.duration, tick: 0, gfx });
+        this.fireZones.push({ x, y, def, timer: def.duration, tick: 0, gfx: this.makeFireZone(x, y, def.radius) });
         this.burst(x, y, def.radius, 0xffa040);
+        particles(this, x, y, { texture: 'fx-pebble', count: 10, speed: [60, 160], gravity: 300, life: 500, tint: 0xa0522d });
       },
     });
     return true;
+  }
+
+  // Brennender Boden: Brandfleck, flackernde Flammen und aufsteigende Glut
+  makeFireZone(x, y, radius) {
+    const group = this.add.container(x, y).setDepth(8);
+    group.add(this.add.image(0, 0, 'fx-scorch').setScale(radius / 36));
+    const count = Math.round(radius / 9);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const r = Math.sqrt(Math.random()) * radius * 0.85;
+      const flame = this.add.image(Math.cos(a) * r, Math.sin(a) * r, `fx-flame-${i % 2}`).setOrigin(0.5, 1);
+      flame.setScale(0.9 + Math.random() * 0.5);
+      group.add(flame);
+      // Flackern: Bild wechseln und leicht strecken
+      this.time.addEvent({
+        delay: 110 + Math.random() * 60,
+        loop: true,
+        callback: () => {
+          if (!flame.active) return;
+          flame.setTexture(flame.texture.key === 'fx-flame-0' ? 'fx-flame-1' : 'fx-flame-0');
+          flame.setScale(flame.scaleX, flame.scaleX * (0.85 + Math.random() * 0.35));
+        },
+      });
+    }
+    const embers = this.add
+      .particles(x, y, 'fx-spark', {
+        x: { min: -radius * 0.8, max: radius * 0.8 },
+        y: { min: -radius * 0.5, max: radius * 0.5 },
+        speedY: { min: -70, max: -30 },
+        speedX: { min: -10, max: 10 },
+        lifespan: 700,
+        scale: { start: 0.7, end: 0 },
+        tint: [0xff8a1f, 0xffd060, 0xff4a1f],
+        frequency: 60,
+      })
+      .setDepth(27);
+    return { group, embers };
+  }
+
+  // Feuer ausgehen lassen: Flammen verblassen, Glut hört auf
+  endFireZone(z) {
+    z.gfx.embers.stop();
+    this.time.delayedCall(800, () => z.gfx.embers.destroy());
+    this.tweens.add({ targets: z.gfx.group, alpha: 0, duration: 300, onComplete: () => z.gfx.group.destroy() });
   }
 
   updateFireZones(delta, time) {
     this.fireZones = this.fireZones.filter((z) => {
       z.timer -= delta;
       if (z.timer <= 0) {
-        z.gfx.destroy();
+        this.endFireZone(z);
         return false;
       }
       z.tick -= delta;
@@ -910,7 +961,6 @@ export class GameScene extends Phaser.Scene {
           }
         }
       }
-      z.gfx.setAlpha(0.6 + 0.4 * Math.sin(time / 70));
       return true;
     });
   }
@@ -1002,6 +1052,17 @@ export class GameScene extends Phaser.Scene {
       }
       case 'fear': {
         this.burst(x, y, power.radius, 0x8b1a1a);
+        // dunkler Rauch, der nach aussen quillt
+        particles(this, x, y, {
+          texture: 'fx-smoke',
+          count: 26,
+          speed: [40, power.radius * 1.4],
+          life: 900,
+          tint: [0x3a0a0a, 0x5a1010, 0x1c130d],
+          scale: [1.4, 2.6],
+          alpha: [0.8, 0],
+          depth: 28,
+        });
         const hit = inArea(power.radius);
         for (const e of hit) e.fear(e.stats.boss ? power.duration / 2 : power.duration);
         this.floatText(x - 30, y - 20, 'Phobos!', '#ff7a5c');
@@ -1012,15 +1073,37 @@ export class GameScene extends Phaser.Scene {
         const p = nearestPointOnPath(this.map.path, x, y);
         this.warBands.push(new WarBand(this, power, p));
         this.burst(p.x, p.y, power.radius + 20, this.god.color);
+        // Die Krieger erscheinen in einer Staubwolke mit roten Funken
+        particles(this, p.x, p.y + 6, {
+          texture: 'fx-smoke',
+          count: 18,
+          speed: [30, 110],
+          life: 700,
+          tint: [0xc9b08a, 0xa08a6a],
+          scale: [1, 2],
+          alpha: [0.7, 0],
+          depth: 14,
+        });
+        particles(this, p.x, p.y, { count: 14, speed: [60, 160], tint: [0xe0563b, 0xffb08a], life: 500 });
         this.floatText(p.x, p.y - 34, 'Für Ares!', '#ff7a5c');
         break;
       }
       case 'wrath': {
-        const gfx = this.add
-          .circle(x, y, power.radius, 0x6a1b9a, 0.22)
-          .setStrokeStyle(3, 0xb36ad8, 0.9)
-          .setDepth(8);
-        this.curseZones.push({ x, y, power, timer: power.duration, gfx });
+        // Violetter Kreis mit Pfauenaugen, der sich langsam dreht, dazu aufsteigende Funken
+        const gfx = this.add.image(x, y, 'fx-zone-wrath').setDepth(8).setScale(power.radius / 60);
+        this.tweens.add({ targets: gfx, angle: 360, duration: 12000, repeat: -1 });
+        const glow = this.add
+          .particles(x, y, 'fx-spark', {
+            x: { min: -power.radius * 0.8, max: power.radius * 0.8 },
+            y: { min: -power.radius * 0.8, max: power.radius * 0.8 },
+            speedY: { min: -40, max: -15 },
+            lifespan: 900,
+            scale: { start: 0.8, end: 0 },
+            tint: [0xb36ad8, 0xe0a0ff, 0x2f6fd8],
+            frequency: 70,
+          })
+          .setDepth(27);
+        this.curseZones.push({ x, y, power, timer: power.duration, gfx, glow });
         this.burst(x, y, power.radius, 0xb36ad8);
         break;
       }
@@ -1032,6 +1115,16 @@ export class GameScene extends Phaser.Scene {
             e.slow(power.duration, 0.5);
           } else {
             e.turnIntoCow(power.duration);
+            // Puff! Eine weisse Wolke bei der Verwandlung
+            particles(this, e.x, e.drawY, {
+              texture: 'fx-smoke',
+              count: 10,
+              speed: [20, 70],
+              life: 500,
+              tint: 0xffffff,
+              scale: [1, 1.8],
+              alpha: [0.9, 0],
+            });
             if (moo < 4) this.floatText(e.x, e.drawY - 26, 'Muh!', '#ffffff');
             moo += 1;
           }
@@ -1062,6 +1155,8 @@ export class GameScene extends Phaser.Scene {
       zone.timer -= delta;
       if (zone.timer <= 0) {
         zone.gfx.destroy();
+        zone.glow.stop();
+        this.time.delayedCall(1000, () => zone.glow.destroy());
         return false;
       }
       for (const e of this.enemies) {
@@ -1080,32 +1175,28 @@ export class GameScene extends Phaser.Scene {
 
   // Zeus' Blitz: gezackte Linie vom Himmel, Wackeln, Lichtblitz
   lightning(x, y) {
-    const g = this.add.graphics().setDepth(48);
-    const points = [];
-    let px = x + Phaser.Math.Between(-60, 60);
-    for (let py = 44; py < y; py += 40) {
-      points.push({ x: px, y: py });
-      px += Phaser.Math.Between(-25, 25) + (x - px) * 0.25;
-    }
-    points.push({ x, y });
-    for (const [width, color] of [
-      [10, 0xf2d35b],
-      [4, 0xffffff],
-    ]) {
-      g.lineStyle(width, color, 1);
-      g.beginPath();
-      g.moveTo(points[0].x, points[0].y);
-      for (const p of points) g.lineTo(p.x, p.y);
-      g.strokePath();
-    }
-    this.tweens.add({ targets: g, alpha: 0, duration: 350, onComplete: () => g.destroy() });
+    // Pixel-Blitz vom oberen Rand bis zum Ziel, kurz zweimal aufflackernd
+    const bolt = this.add.image(x, y, `fx-bolt-${Phaser.Math.Between(0, 2)}`).setOrigin(0.5, 1).setDepth(48);
+    bolt.setScale(Phaser.Math.FloatBetween(0.9, 1.2), Math.max(0.3, (y - 30) / bolt.height));
+    this.tweens.add({ targets: bolt, alpha: { from: 1, to: 0.2 }, duration: 60, yoyo: true, repeat: 1 });
+    this.tweens.add({ targets: bolt, alpha: 0, delay: 260, duration: 200, onComplete: () => bolt.destroy() });
+    // heller Blitz über dem ganzen Bild
+    const flash = this.add.rectangle(640, 360, 1280, 720, 0xfff6c8, 0.35).setDepth(47);
+    this.tweens.add({ targets: flash, alpha: 0, duration: 250, onComplete: () => flash.destroy() });
+    decal(this, x, y + 4, 'fx-scorch', { scale: 1, life: 3000 });
+    decal(this, x, y + 2, 'fx-crack', { scale: 0.9, life: 3000 });
+    particles(this, x, y, { count: 26, speed: [80, 260], life: 500, tint: [0xf2d35b, 0xffffff, 0x8fd3ff] });
+    particles(this, x, y, { texture: 'fx-pebble', count: 8, speed: [60, 150], gravity: 320, life: 600 });
     this.burst(x, y, 70, 0xf2d35b);
     this.cameras.main.shake(180, 0.006);
   }
 
   spawnEagle(power) {
-    const body = this.add.text(640, 60, '🦅', { fontSize: '34px' }).setOrigin(0.5).setDepth(34);
-    this.eagles.push({ power, body, x: 640, y: 60, angle: -Math.PI / 2, timer: power.duration, cooldown: 400, prey: null });
+    const body = this.add.image(640, 60, 'fx-eagle-0').setDepth(34);
+    // Schatten auf dem Boden, damit man sieht, dass der Adler hoch fliegt
+    const shadow = this.add.ellipse(640, 120, 30, 9, 0x000000, 0.22).setDepth(9);
+    particles(this, 640, 60, { texture: 'fx-feather', count: 8, speed: [30, 90], gravity: 60, life: 900, rotate: [0, 360] });
+    this.eagles.push({ power, body, shadow, flap: 0, x: 640, y: 60, angle: -Math.PI / 2, timer: power.duration, cooldown: 400, prey: null });
   }
 
   // Gibt false zurück, wenn der Adler wieder verschwindet
@@ -1114,7 +1205,15 @@ export class GameScene extends Phaser.Scene {
     eagle.timer -= delta;
     if (eagle.timer <= 0) {
       this.tweens.add({ targets: eagle.body, alpha: 0, y: eagle.y - 60, duration: 600, onComplete: () => eagle.body.destroy() });
+      this.tweens.add({ targets: eagle.shadow, alpha: 0, duration: 600, onComplete: () => eagle.shadow.destroy() });
       return false;
+    }
+    // Flügelschlag (beim Sturzflug angelegte Flügel)
+    eagle.flap += delta;
+    if (eagle.prey) eagle.body.setTexture('fx-eagle-0');
+    else if (eagle.flap > 140) {
+      eagle.flap = 0;
+      eagle.body.setTexture(eagle.body.texture.key === 'fx-eagle-0' ? 'fx-eagle-1' : 'fx-eagle-0');
     }
     const moveTo = (tx, ty, speed) => {
       const dx = tx - eagle.x;
@@ -1138,6 +1237,7 @@ export class GameScene extends Phaser.Scene {
       if (moveTo(eagle.prey.x, eagle.prey.drawY, 650)) {
         eagle.prey.takeDamage(power.damage, 'physical');
         this.burst(eagle.x, eagle.y, 26, 0xf2d35b);
+        particles(this, eagle.x, eagle.y, { texture: 'fx-feather', count: 6, speed: [40, 100], gravity: 80, life: 700, rotate: [0, 360] });
         eagle.prey = null;
         eagle.cooldown = power.diveDelay;
       }
@@ -1155,6 +1255,8 @@ export class GameScene extends Phaser.Scene {
       }
     }
     eagle.body.setPosition(eagle.x, eagle.y);
+    // Beim Sturzflug kommt der Adler dem Schatten näher
+    eagle.shadow.setPosition(eagle.x, eagle.y + (eagle.prey ? 20 : 60));
     return true;
   }
 
@@ -1219,13 +1321,15 @@ export class GameScene extends Phaser.Scene {
   fireProjectile(tower, target) {
     const look = tower.def.projectile;
     const type = tower.def.magic ? 'magic' : 'physical';
-    this.projectiles.push(new Projectile(this, tower.x, tower.y, target, tower.stats.damage, look, type));
+    // Pfeile fliegen oben vom Schützen los, Magiekugeln aus der Flamme im Tempel
+    const fromY = tower.y + (tower.archer ? -44 - tower.level * 4 : -20);
+    this.projectiles.push(new Projectile(this, tower.x, fromY, target, tower.stats.damage, look, type));
   }
 
   // Athenes Speerwurf (Auto-Angriff)
   fireHeroProjectile(hero, target, damage, onHit) {
-    const look = { shape: 'arrow', color: 0xdfe6ee, speed: 600 };
-    this.projectiles.push(new Projectile(this, hero.x, hero.y, target, damage, look, 'physical', onHit));
+    const look = { shape: 'arrow', key: 'fx-hero-spear', speed: 600 };
+    this.projectiles.push(new Projectile(this, hero.x, hero.y - 12, target, damage, look, 'physical', onHit));
   }
 
   // Athenes durchbohrender Speer (jeder dritte Wurf): fliegt durch das Ziel hindurch
@@ -1242,7 +1346,7 @@ export class GameScene extends Phaser.Scene {
 
   // Zentauren werfen Speere auf Hopliten und den Helden
   fireEnemySpear(enemy, soldier, damage) {
-    const look = { shape: 'arrow', color: 0x2b1a0e, speed: 450 };
+    const look = { shape: 'arrow', key: 'fx-javelin', speed: 450 };
     this.projectiles.push(new Projectile(this, enemy.x, enemy.drawY, soldier, damage, look));
   }
 
@@ -1259,27 +1363,48 @@ export class GameScene extends Phaser.Scene {
 
   // Herkules' Felsbrocken: fliegt zur Stelle und trifft dort alle Gegner am Boden
   throwBoulder(fromX, fromY, x, y, radius, damage) {
-    const rock = this.add.circle(fromX, fromY, 12, 0x7f7f7f).setStrokeStyle(2, 0x3a3a3a).setDepth(31);
-    const mark = this.add.circle(x, y, radius).setStrokeStyle(2, 0xffffff, 0.5).setDepth(8);
-    this.tweens.add({
-      targets: rock,
-      x,
-      y,
+    // Der Fels fliegt hoch im Bogen und dreht sich, sein Schatten wandert am Boden mit
+    const rock = this.add.image(fromX, fromY - 20, 'fx-boulder').setDepth(31);
+    const mark = this.add.image(x, y, 'fx-target').setDepth(8).setScale(radius / 32).setAlpha(0.6);
+    const shadow = this.add.ellipse(fromX, fromY, 26, 9, 0x000000, 0.3).setDepth(9);
+    this.tweens.add({ targets: shadow, x, y, duration: 450 });
+    arcTween(this, rock, fromX, fromY - 20, x, y - 8, {
+      height: 110,
       duration: 450,
+      spin: 420,
       onComplete: () => {
         rock.destroy();
         mark.destroy();
+        shadow.destroy();
         for (const e of this.enemies) {
           if (e.targetable && !e.flying && Math.hypot(e.x - x, e.y - y) <= radius) e.takeDamage(damage, 'physical');
         }
-        this.burst(x, y, radius, 0x9e9e9e);
+        this.impact(x, y, radius, 0x9e9e9e);
       },
     });
   }
 
+  // Aufprall am Boden: Risse, Staubwolke, fliegende Steinchen, leichtes Wackeln
+  impact(x, y, radius, color) {
+    decal(this, x, y + 2, 'fx-crack', { scale: radius / 48, life: 2500 });
+    particles(this, x, y, {
+      texture: 'fx-smoke',
+      count: 16,
+      speed: [radius * 0.6, radius * 1.6],
+      angle: [180, 360],
+      life: 650,
+      tint: [0xc9b08a, 0xa08a6a],
+      scale: [1, 2.2],
+      alpha: [0.75, 0],
+    });
+    particles(this, x, y, { texture: 'fx-pebble', count: 12, speed: [70, 180], angle: [200, 340], gravity: 380, life: 650 });
+    this.burst(x, y, radius, color);
+    this.cameras.main.shake(120, 0.004);
+  }
+
   // Athenes Speerhagel: mehrere Wellen von Speeren fallen auf die Stelle (treffen auch Flieger)
   spearRain(x, y, radius, damage, volleys) {
-    const mark = this.add.circle(x, y, radius, 0xdfe6ee, 0.12).setStrokeStyle(2, 0xdfe6ee, 0.6).setDepth(8);
+    const mark = this.add.image(x, y, 'fx-target').setDepth(8).setScale(radius / 32).setAlpha(0.7);
     for (let v = 0; v < volleys; v++) {
       const last = v === volleys - 1;
       for (let i = 0; i < 7; i++) {
@@ -1288,15 +1413,19 @@ export class GameScene extends Phaser.Scene {
         const r = Math.sqrt(Math.random()) * radius * 0.9;
         const sx = x + Math.cos(a) * r;
         const sy = y + Math.sin(a) * r;
-        const spear = this.add.rectangle(sx, sy - 90, 3, 22, 0xdfe6ee).setStrokeStyle(1, 0x5a5a5a).setDepth(31);
+        // Speer fällt schräg vom Himmel und bleibt kurz im Boden stecken
+        const spear = this.add.image(sx - 30, sy - 110, 'fx-hero-spear').setDepth(31).setAngle(75).setAlpha(0);
         const hits = i === 0; // nur ein Speer pro Welle löst den Schaden aus
         this.tweens.add({
           targets: spear,
-          y: sy,
+          x: sx,
+          y: sy - 8,
+          alpha: 1,
           duration: 220,
           delay: 150 + v * 300 + i * 25,
           onComplete: () => {
-            spear.destroy();
+            particles(this, sx, sy, { texture: 'fx-smoke', count: 3, speed: [10, 30], life: 300, tint: 0xd9c08a, scale: [0.6, 1] });
+            this.tweens.add({ targets: spear, alpha: 0, delay: 250, duration: 250, onComplete: () => spear.destroy() });
             if (!hits) return;
             for (const e of this.enemies) {
               if (e.targetable && Math.hypot(e.x - x, e.drawY - y) <= radius + e.stats.size / 2) {
@@ -1315,9 +1444,12 @@ export class GameScene extends Phaser.Scene {
   shieldBubble(unit, size) {
     const old = this.bubbles.find((b) => b.unit === unit);
     if (old) return;
-    const b = this.add.circle(unit.x, unit.y, size, 0x5b9bd8, 0.25).setStrokeStyle(2, 0x9fd0ff).setDepth(17);
+    const b = this.add.image(unit.x, unit.y - 6, 'fx-bubble').setDepth(17).setScale(0.2);
+    // Blase springt auf
+    this.tweens.add({ targets: b, scale: size / 24, duration: 220, ease: 'Back.easeOut' });
     b.unit = unit;
     this.bubbles.push(b);
+    particles(this, unit.x, unit.y - 6, { texture: 'fx-star', count: 5, speed: [20, 50], tint: [0x9fd0ff, 0xffffff], life: 500, scale: [0.8, 0] });
   }
 
   // Athenes Speer der Weisheit: trifft alle Gegner auf einer Linie (auch Flieger).
@@ -1334,22 +1466,128 @@ export class GameScene extends Phaser.Scene {
       const d = Math.hypot(x1 + dx * t - e.x, y1 + dy * t - ey);
       if (d <= width / 2 + e.stats.size / 2) e.takeDamage(damage, type);
     }
-    const line = this.add.graphics().setDepth(31);
-    line.lineStyle(width / 2, color, 0.8);
-    line.lineBetween(x1, y1, x2, y2);
-    this.tweens.add({ targets: line, alpha: 0, duration: 400, onComplete: () => line.destroy() });
+    // Der Speer fliegt sichtbar die Linie entlang und hinterlässt eine Lichtspur
+    const magic = type === 'magic';
+    const sy1 = y1 - 12;
+    const angle = Math.atan2(y2 - sy1, x2 - x1);
+    const trail = this.add.graphics().setDepth(30);
+    trail.lineStyle(magic ? width / 2 : 3, color, magic ? 0.45 : 0.35);
+    trail.lineBetween(x1, sy1, x2, y2);
+    this.tweens.add({ targets: trail, alpha: 0, delay: 150, duration: 400, onComplete: () => trail.destroy() });
+    const spear = this.add.image(x1, sy1, magic ? 'fx-wisdom-spear' : 'fx-hero-spear').setDepth(31).setRotation(angle);
+    this.tweens.add({
+      targets: spear,
+      x: x2,
+      y: y2,
+      duration: 200,
+      onComplete: () => this.tweens.add({ targets: spear, alpha: 0, duration: 150, onComplete: () => spear.destroy() }),
+    });
+    // Funken entlang der Linie
+    const steps = Math.max(2, Math.round(Math.sqrt(len2) / 40));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      this.time.delayedCall(200 * t, () =>
+        particles(this, x1 + dx * t, sy1 + (y2 - sy1) * t, {
+          texture: magic ? 'fx-star' : 'fx-spark',
+          count: magic ? 4 : 2,
+          speed: [10, 50],
+          life: 450,
+          tint: magic ? [0xfff3c0, 0xe9c25a, 0xffffff] : [0xe9c25a, 0xffffff],
+          scale: [0.9, 0],
+        })
+      );
+    }
   }
 
   // Kleiner Kreis, der zeigt, wohin geklickt wurde
   clickMarker(x, y, color) {
-    const m = this.add.circle(x, y, 14).setStrokeStyle(3, color).setDepth(14);
-    this.tweens.add({ targets: m, scale: 0.3, alpha: 0, duration: 500, onComplete: () => m.destroy() });
+    const m = this.add.image(x, y, 'fx-ring').setTint(color).setDepth(14).setScale(14 / 64);
+    this.tweens.add({ targets: m, scale: 4 / 64, alpha: 0, duration: 450, onComplete: () => m.destroy() });
   }
 
-  // Ein Ring, der sich ausbreitet: zeigt, wo eine Fähigkeit wirkt
+  // Ein Ring, der sich ausbreitet, mit Funken: zeigt, wo eine Fähigkeit wirkt
   burst(x, y, radius, color) {
-    const c = this.add.circle(x, y, radius, color, 0.25).setStrokeStyle(3, color).setDepth(29).setScale(0.2);
-    this.tweens.add({ targets: c, scale: 1, alpha: 0, duration: 500, onComplete: () => c.destroy() });
+    ringBurst(this, x, y, radius, color);
+  }
+
+  // ----- Effekte der Heldenfähigkeiten (von Hero.js aufgerufen) -----
+
+  // Herkules' Keulenwirbel: ein Bogen kreist um ihn herum
+  clubSpin(hero, radius) {
+    const swoosh = this.add.image(hero.x, hero.y - 6, 'fx-swoosh').setDepth(18).setScale(radius / 30);
+    this.tweens.add({
+      targets: swoosh,
+      angle: 720,
+      duration: 380,
+      onUpdate: () => swoosh.setPosition(hero.x, hero.y - 6),
+      onComplete: () => this.tweens.add({ targets: swoosh, alpha: 0, duration: 120, onComplete: () => swoosh.destroy() }),
+    });
+    particles(this, hero.x, hero.y, { texture: 'fx-smoke', count: 10, speed: [40, 100], life: 500, tint: 0xc9b08a, scale: [0.8, 1.6], alpha: [0.6, 0] });
+    this.burst(hero.x, hero.y, radius, 0xd35400);
+  }
+
+  // Herkules' Erdstampfer: Boden bricht auf, Steine fliegen
+  groundStomp(x, y, radius) {
+    this.impact(x, y, radius, 0x8d6e63);
+  }
+
+  // Yannicks Verwirrung: Sterne und Spiralen fliegen umher
+  confuseBurst(x, y, radius) {
+    particles(this, x, y, { texture: 'fx-star', count: 22, speed: [radius * 0.6, radius * 1.4], life: 700, tint: [0xb36ad8, 0xf2d35b, 0xffffff], rotate: [0, 360] });
+    this.burst(x, y, radius, 0x9b59b6);
+  }
+
+  // Yannick hält fest: grüne Funken ziehen sich um den Gegner zusammen
+  holdEffect(enemy) {
+    const ring = this.add.image(enemy.x, enemy.drawY, 'fx-ring').setTint(0x7dcea0).setDepth(29).setScale(0.7);
+    this.tweens.add({ targets: ring, scale: 0.25, alpha: { from: 1, to: 0 }, duration: 350, onComplete: () => ring.destroy() });
+    particles(this, enemy.x, enemy.drawY, { count: 10, speed: [20, 60], tint: [0x7dcea0, 0xffffff], life: 400 });
+  }
+
+  // Kempa-Trick: Schatten am Boden während des Sprungs, Landung mit Staub
+  kempaLand(x, y, radius) {
+    this.impact(x, y, radius, 0x16a085);
+  }
+
+  // Nachbild während eines Sprungs
+  afterimage(sprite) {
+    const ghost = this.add
+      .image(sprite.x, sprite.y, sprite.texture.key)
+      .setFlipX(sprite.flipX)
+      .setScale(sprite.scaleX)
+      .setDepth(sprite.depth - 0.5)
+      .setTint(0x7fe0c0)
+      .setAlpha(0.5);
+    this.tweens.add({ targets: ghost, alpha: 0, duration: 250, onComplete: () => ghost.destroy() });
+  }
+
+  // Stufenaufstieg: goldene Funken steigen auf
+  levelUpFx(hero) {
+    particles(this, hero.x, hero.y, {
+      texture: 'fx-star',
+      count: 16,
+      speed: [30, 80],
+      angle: [240, 300],
+      gravity: -60,
+      life: 900,
+      tint: [0xe9c25a, 0xfff3c0],
+    });
+    this.burst(hero.x, hero.y, 40, 0xe9c25a);
+  }
+
+  // Staubwolke (z. B. beim Bauen eines Turms)
+  dustPuff(x, y) {
+    particles(this, x, y, {
+      texture: 'fx-smoke',
+      count: 14,
+      speed: [30, 90],
+      angle: [160, 380],
+      life: 600,
+      tint: [0xd9c08a, 0xb8ae98],
+      scale: [1, 2],
+      alpha: [0.8, 0],
+      depth: 7,
+    });
   }
 
   // ---------- Spielablauf (läuft viele Male pro Sekunde) ----------
@@ -1384,7 +1622,7 @@ export class GameScene extends Phaser.Scene {
         b.destroy();
         return false;
       }
-      b.setPosition(b.unit.x, b.unit.y);
+      b.setPosition(b.unit.x, b.unit.y - 6);
       b.setAlpha(b.unit.shieldTimer < 1000 ? 0.5 + 0.5 * Math.sin(time / 60) : 1); // blinkt kurz vor dem Ende
       return true;
     });
@@ -1496,7 +1734,30 @@ export class GameScene extends Phaser.Scene {
   // Adresse mit ?autotest&hero=herkules (oder athene, yannick) öffnen: Ein «Computerspieler»
   // baut in der Bauphase, startet die Wellen und steuert im Kampf den Helden wie ein Spieler
   // (Gegner angreifen, Fähigkeiten einsetzen, Fähigkeitspunkte verteilen), auf 4-fachem Tempo.
+  // Nur zum Testen (?fxdemo): alle Effekte immer wieder gleichzeitig abspielen
+  fxDemo() {
+    const run = () => {
+      this.lightning(160, 300);
+      this.burst(420, 300, 90, 0x8b1a1a);
+      particles(this, 420, 300, { texture: 'fx-smoke', count: 20, speed: [40, 120], life: 900, tint: [0x3a0a0a, 0x5a1010], scale: [1.4, 2.6], alpha: [0.8, 0] });
+      this.throwBoulder(560, 470, 760, 330, 70, 0);
+      this.spearRain(1060, 330, 85, 0, 3);
+      this.spearLine(640, 600, 1000, 560, 30, 0);
+      this.clubSpin({ x: 820, y: 130 }, 80);
+      this.confuseBurst(1100, 130, 90);
+      this.dustPuff(300, 560);
+      this.shieldBubble({ x: 640, y: 450, shieldTimer: 99999 }, 24);
+    };
+    const fire = this.makeFireZone(250, 450, 70);
+    const wrath = this.add.image(560, 160, 'fx-zone-wrath').setDepth(8).setScale(2);
+    this.spawnEagle(GODS.zeus.powers[1]);
+    run();
+    this.time.addEvent({ delay: 1400, loop: true, callback: run });
+    return { fire, wrath };
+  }
+
   startAutotest() {
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('fxdemo')) this.fxDemo();
     if (!import.meta.env.DEV || !new URLSearchParams(window.location.search).has('autotest')) return;
 
     // Bauplätze (Nummern aus map1.js): 0 links, 13 Mitte-links, 15 Mitte, 4 oben Mitte,

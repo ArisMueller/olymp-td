@@ -12,7 +12,7 @@ export class HeroSelectScene extends Phaser.Scene {
   create() {
     // Testmodus: Heldenwahl überspringen (z. B. ?autotest&hero=yannick)
     const params = new URLSearchParams(window.location.search);
-    if (import.meta.env.DEV && params.has('autotest')) {
+    if (import.meta.env.DEV && (params.has('autotest') || params.has('fxdemo'))) {
       this.scene.start('GameScene', { heroId: params.get('hero') || 'herkules', godId: params.get('god') || 'zeus' });
       return;
     }

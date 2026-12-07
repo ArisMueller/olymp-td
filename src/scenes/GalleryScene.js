@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { createUnitTextures } from '../art/units.js';
 import { createBuildingTextures } from '../art/buildings.js';
+import { createEffectTextures } from '../art/effects.js';
+import { createItemTextures, gearIconKey, potionIconKey } from '../art/items.js';
+import { GEAR_ORDER, POTION_ORDER } from '../data/items.js';
 
 // Nur zum Testen auf dem eigenen PC (?gallery): zeigt alle Pixel-Bilder gross nebeneinander.
 export class GalleryScene extends Phaser.Scene {
@@ -12,6 +15,41 @@ export class GalleryScene extends Phaser.Scene {
     createUnitTextures(this);
     createBuildingTextures(this);
     this.add.rectangle(640, 360, 1280, 720, 0x6a9a3e);
+    const mode = new URLSearchParams(window.location.search).get('gallery');
+    // ?gallery=items: alle Items in allen Seltenheiten und die Effekt-Bilder
+    if (mode === 'items') {
+      createEffectTextures(this);
+      createItemTextures(this);
+      GEAR_ORDER.forEach((id, row) => {
+        for (let t = 0; t < 4; t++) {
+          const key = gearIconKey(id, t);
+          this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+          this.add.image(60 + t * 70, 40 + row * 80, key).setScale(2);
+        }
+      });
+      POTION_ORDER.forEach((id, i) => this.add.image(380, 40 + i * 80, potionIconKey(id)).setScale(2));
+      const fx = ['fx-arrow', 'fx-javelin', 'fx-hero-spear', 'fx-wisdom-spear', 'fx-orb', 'fx-boulder', 'fx-pot',
+        'fx-eagle-0', 'fx-eagle-1', 'fx-flame-0', 'fx-flame-1', 'fx-bubble', 'fx-swoosh', 'fx-crack', 'fx-scorch',
+        'fx-zone-wrath', 'fx-bolt-0', 'fx-target'];
+      fx.forEach((key, i) => {
+        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        const big = ['fx-zone-wrath', 'fx-bolt-0', 'fx-scorch', 'fx-crack', 'fx-target', 'fx-bubble', 'fx-swoosh'].includes(key);
+        this.add.image(520 + (i % 6) * 125, 90 + Math.floor(i / 6) * 220, key).setScale(big ? 1 : 2.5);
+      });
+      return;
+    }
+    // ?gallery=zoom: Figuren 4-fach vergrössert, scharf gezeichnet
+    if (mode === 'zoom') {
+      const keys = ['enemy-soldier', 'enemy-satyr', 'enemy-skeleton', 'enemy-hoplite', 'enemy-harpy', 'enemy-centaur', 'enemy-cow',
+        'hero-herkules', 'hero-athene', 'hero-yannick', 'unit-hoplite', 'unit-ares', 'tower-archer-man', 'enemy-crab'];
+      keys.forEach((key, i) => {
+        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        const col = i % 7;
+        const row = Math.floor(i / 7);
+        this.add.image(95 + col * 180, 190 + row * 330, key).setScale(key === 'enemy-crab' ? 2 : 4);
+      });
+      return;
+    }
     const groups = [
       ['enemy-soldier', 'enemy-satyr', 'enemy-skeleton', 'enemy-hoplite', 'enemy-harpy', 'enemy-centaur', 'enemy-cow', 'enemy-crab'],
       ['hero-herkules', 'hero-athene', 'hero-yannick', 'unit-hoplite', 'unit-ares', 'tower-archer-man', 'rally-flag', 'build-spot'],

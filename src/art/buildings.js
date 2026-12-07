@@ -51,19 +51,6 @@ function skewBox(p, x, y, w, h, d, front, top, side) {
   }
 }
 
-// Kleiner Bogenschütze, der oben auf dem Turm steht
-const ARCHER_ROWS = [
-  '..hhh..',
-  '.hhhhhb',
-  '.hsse.b',
-  '..ss..b',
-  '.gggggb',
-  's.ggg.b',
-  '..ggg..',
-  '..l.l..',
-];
-const ARCHER_PAL = { h: '#d9a63a', s: '#e0a878', e: '#1c130d', g: '#3f6fb5', b: '#8a5a2e', l: '#5a3a1e' };
-
 function archerTower(level) {
   return (p) => {
     const cx = 18;
@@ -380,7 +367,6 @@ export function createBuildingTextures(scene) {
     makeTexture(scene, `tower-temple-${level}`, TOWER_W, TOWER_H, templeTower(level), { outline: OUTLINE });
     makeTexture(scene, `tower-barracks-${level}`, TOWER_W, TOWER_H, barracksTower(level), { outline: OUTLINE });
   }
-  spriteFromRows(scene, 'tower-archer-man', ARCHER_ROWS, ARCHER_PAL);
   makeTexture(scene, 'build-spot', 32, 22, drawSpot);
   spriteFromRows(scene, 'rally-flag', FLAG_ROWS, FLAG_PAL);
 

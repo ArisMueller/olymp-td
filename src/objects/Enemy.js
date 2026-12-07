@@ -393,21 +393,25 @@ export class Enemy {
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
     if (this.nameText) this.nameText.setPosition(this.x, barY - 14);
 
-    // Zeichen über dem Kopf: ✊ festgehalten, 💫 betäubt, ❓ verwirrt, 😱 Angst, 🐄 Kuh, 💢 verflucht, 🐌 langsam
+    // Pixel-Zeichen über dem Kopf (art/effects.js): festgehalten, betäubt, Angst, verwirrt,
+    // verflucht, langsam, brennt. Kühe brauchen kein Zeichen, man sieht sie ja.
     let icon = '';
-    if (this.stunTimer > 0) icon = this.stunKind === 'held' ? '✊' : '💫';
-    else if (this.cowTimer > 0) icon = '🐄';
-    else if (this.fearTimer > 0) icon = '😱';
-    else if (this.confuseTimer > 0) icon = '❓';
-    else if (this.curseTimer > 0) icon = '💢';
-    else if (this.slowTimer > 0) icon = '🐌';
-    else if (this.burnTimer > 0) icon = '🔥';
-    if (icon && !this.statusText) {
-      this.statusText = this.scene.add.text(0, 0, '', { fontSize: '18px' }).setOrigin(0.5).setDepth(35);
+    if (this.stunTimer > 0) icon = this.stunKind === 'held' ? 'held' : 'stun';
+    else if (this.cowTimer > 0) icon = '';
+    else if (this.fearTimer > 0) icon = 'fear';
+    else if (this.confuseTimer > 0) icon = 'confuse';
+    else if (this.curseTimer > 0) icon = 'curse';
+    else if (this.slowTimer > 0) icon = 'slow';
+    else if (this.burnTimer > 0) icon = 'burn';
+    if (icon && !this.statusIcon) {
+      this.statusIcon = this.scene.add.image(0, 0, `st-${icon}`).setDepth(35);
     }
-    if (this.statusText) {
-      if (this.statusText.text !== icon) this.statusText.setText(icon);
-      this.statusText.setPosition(this.x + size / 2 + 6, barY - 4);
+    if (this.statusIcon) {
+      this.statusIcon.setVisible(!!icon);
+      if (icon && this.statusIcon.texture.key !== `st-${icon}`) this.statusIcon.setTexture(`st-${icon}`);
+      // leichtes Schweben; betäubt: Sterne drehen sich
+      this.statusIcon.setPosition(this.x + size / 2 + 8, barY - 6 + Math.sin(now * 0.006) * 1.5);
+      this.statusIcon.setAngle(icon === 'stun' ? (now * 0.2) % 360 : 0);
     }
   }
 
@@ -436,6 +440,6 @@ export class Enemy {
     this.bar.destroy();
     if (this.shadow) this.shadow.destroy();
     if (this.nameText) this.nameText.destroy();
-    if (this.statusText) this.statusText.destroy();
+    if (this.statusIcon) this.statusIcon.destroy();
   }
 }

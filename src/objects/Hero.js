@@ -364,7 +364,10 @@ export class Hero {
       this.level += 1;
       this.skillPoints += 1;
       this.health = this.maxHealth * ratio;
-      if (!this.dead) this.scene.floatText(this.x, this.y - 34, `Stufe ${this.level}!`, '#e9c25a');
+      if (!this.dead) {
+        this.scene.floatText(this.x, this.y - 34, `Stufe ${this.level}!`, '#e9c25a');
+        this.scene.levelUpFx(this);
+      }
     }
     if (this.level >= HERO_MAX_LEVEL) this.xp = 0;
   }
@@ -406,7 +409,7 @@ export class Hero {
         const hit = near(ground, this.x, this.y, ab.radius);
         for (const e of hit) e.takeDamage(dmg, 'physical');
         used = hit.length > 0;
-        if (used) scene.burst(this.x, this.y, ab.radius, 0xd35400);
+        if (used) scene.clubSpin(this, ab.radius);
         break;
       }
       case 'stomp': {
@@ -416,7 +419,7 @@ export class Hero {
           e.stun(dur);
         }
         used = hit.length > 0;
-        if (used) scene.burst(this.x, this.y, ab.radius, 0x8d6e63);
+        if (used) scene.groundStomp(this.x, this.y, ab.radius);
         break;
       }
       case 'boulder': {
@@ -472,6 +475,7 @@ export class Hero {
           const ms = best.stats.boss ? this.power(index, ab.bossDuration) : dur;
           best.stun(ms, 'held');
           scene.floatText(best.x, best.drawY - 40, 'Festgehalten!', '#7dcea0');
+          scene.holdEffect(best);
           used = true;
         }
         break;
@@ -480,7 +484,7 @@ export class Hero {
         const hit = near(ground.filter((e) => !e.stats.boss), this.x, this.y, ab.radius);
         for (const e of hit) e.confuse(dur);
         used = hit.length > 0;
-        if (used) scene.burst(this.x, this.y, ab.radius, 0x9b59b6);
+        if (used) scene.confuseBurst(this.x, this.y, ab.radius);
         break;
       }
       case 'kempa': {
@@ -491,7 +495,7 @@ export class Hero {
             e.takeDamage(dmg, 'physical');
             e.stun(ab.duration);
           }
-          scene.burst(this.x, this.y, ab.radius, 0x16a085);
+          scene.kempaLand(this.x, this.y, ab.radius);
         });
         used = true;
         break;
@@ -519,6 +523,7 @@ export class Hero {
     this.moveTarget = null;
     this.leaping = true;
     const pos = { x: this.x, y: this.y, s: 1 };
+    let ghostTimer = 0;
     this.scene.tweens.add({
       targets: pos,
       x,
@@ -527,14 +532,19 @@ export class Hero {
       onUpdate: (tween) => {
         this.x = pos.x;
         this.y = pos.y;
-        // Im Sprung grösser zeichnen, als wäre er in der Luft
+        // Im Sprung grösser und höher zeichnen, als wäre er in der Luft; Schatten bleibt am Boden
         const t = tween.progress;
-        this.body.setScale(1 + Math.sin(t * Math.PI) * 0.6);
+        const air = Math.sin(t * Math.PI);
+        this.body.setScale(1 + air * 0.5);
         this.draw();
+        this.body.y -= air * 40;
+        this.shadow.setScale(1 - air * 0.4);
+        if (++ghostTimer % 3 === 0) this.scene.afterimage(this.body);
       },
       onComplete: () => {
         this.leaping = false;
         this.body.setScale(1);
+        this.shadow.setScale(1);
         this.draw();
         if (!this.dead) onLand();
       },
