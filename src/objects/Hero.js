@@ -15,6 +15,7 @@ const MELEE_ACQUIRE = 110; // so nah müssen Gegner sein, damit ein Nahkämpfer 
 const LEASH = 170; // läuft ein selbst gewähltes Ziel weiter weg, lässt er es los
 const WINDUP = 200; // so lange vor dem Schlag holt er aus (Millisekunden)
 const STRIDE = 28; // so viele Bildpunkte dauert ein ganzer Schritt
+const SCALE = 1.25; // der Held ist grösser als alle anderen, damit man ihn gut erkennt
 
 // Der Held: Der Spieler steuert ihn mit der Maus wie in einem MOBA.
 // - Rechtsklick auf den Boden: hinlaufen. Rechtsklick auf einen Gegner: diesen angreifen.
@@ -60,9 +61,9 @@ export class Hero {
     this.clinch = null; // Yannicks Klammern läuft gerade (Daten der Wand)
 
     // Pixel-Figur mit Schatten und einem farbigen Ring am Boden (so findet man den Helden schnell)
-    this.ring = scene.add.ellipse(this.x, this.y, 34, 13).setStrokeStyle(2, def.color, 0.9).setDepth(15);
-    this.shadow = scene.add.ellipse(this.x, this.y, 22, 8, 0x000000, 0.3).setDepth(15);
-    this.body = scene.add.image(this.x, this.y, `hero-${scene.heroId}`).setDepth(16);
+    this.ring = scene.add.ellipse(this.x, this.y, 40, 15).setStrokeStyle(2, def.color, 0.9).setDepth(15);
+    this.shadow = scene.add.ellipse(this.x, this.y, 27, 9, 0x000000, 0.3).setDepth(15);
+    this.body = scene.add.image(this.x, this.y, `hero-${scene.heroId}`).setDepth(16).setScale(SCALE);
     this.lastX = this.x;
     this.lastY = this.y;
     this.anim = new Animator(this.body, `hero-${scene.heroId}`); // wechselt die Bilder
@@ -264,7 +265,7 @@ export class Hero {
     if (!this.clinch) return;
     this.scene.clinchEnd(this.clinch.fx);
     this.clinch = null;
-    this.body.setScale(1);
+    this.body.setScale(SCALE);
   }
 
   // Nach jedem Treffer des normalen Angriffs (legendäres Schwert: in Brand setzen)
@@ -392,12 +393,12 @@ export class Hero {
     const back = body.flipX ? 1 : -1;
     for (const part of [this.ring, this.nameText, this.barBack, this.bar]) part.setVisible(false);
     scene.tweens.killTweensOf(body);
-    body.setScale(1);
+    body.setScale(SCALE);
     body.setTint(0xff6a5a);
     this.fallTween = scene.tweens.chain({
       targets: body,
       tweens: [
-        { scaleY: 0.85, y: body.y + 3, duration: 220, ease: 'Quad.easeOut' }, // in die Knie
+        { scaleY: 0.85 * SCALE, y: body.y + 3, duration: 220, ease: 'Quad.easeOut' }, // in die Knie
         { angle: back * 80, x: body.x + back * 6, y: body.y + 8, duration: 320, ease: 'Quad.easeIn' }, // kippt um
         {
           alpha: 0,
@@ -423,7 +424,7 @@ export class Hero {
     if (this.fallTween) this.fallTween.stop();
     this.fallTween = null;
     this.scene.tweens.killTweensOf(this.body);
-    this.body.setAngle(0).setAlpha(1).setScale(1).clearTint();
+    this.body.setAngle(0).setAlpha(1).setScale(SCALE).clearTint();
     this.lastX = this.x;
     this.lastY = this.y;
     this.setVisible(true);
@@ -564,7 +565,7 @@ export class Hero {
         };
         scene.floatText(this.x, this.y - 44, 'Klammern!', '#7dcea0');
         this.clinch.fx = scene.clinchStart(this, ab.radius);
-        this.body.setScale(1.15, 0.95); // macht sich breit
+        this.body.setScale(1.15 * SCALE, 0.95 * SCALE); // macht sich breit
         used = true;
         break;
       }
@@ -626,7 +627,7 @@ export class Hero {
         // Im Sprung grösser und höher zeichnen, als wäre er in der Luft; Schatten bleibt am Boden
         const t = tween.progress;
         const air = Math.sin(t * Math.PI);
-        this.body.setScale(1 + air * 0.5);
+        this.body.setScale(SCALE * (1 + air * 0.5));
         this.draw();
         this.body.y -= air * 40;
         this.shadow.setScale(1 - air * 0.4);
@@ -634,7 +635,7 @@ export class Hero {
       },
       onComplete: () => {
         this.leaping = false;
-        this.body.setScale(1);
+        this.body.setScale(SCALE);
         this.shadow.setScale(1);
         this.draw();
         if (!this.dead) onLand();
@@ -672,12 +673,12 @@ export class Hero {
     this.kickX *= 0.8;
     if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
 
-    this.body.setPosition(this.x + this.kickX, this.y - 8 + bob);
+    this.body.setPosition(this.x + this.kickX, this.y - 12 + bob); // Füsse ungefähr auf der Höhe des Rings
     this.shadow.setPosition(this.x, this.y + 10);
     this.ring.setPosition(this.x, this.y + 10);
     this.nameText.setPosition(this.x, this.y + 26);
-    this.barBack.setPosition(this.x - 17, this.y - 34);
-    this.bar.setPosition(this.x - 17, this.y - 34);
+    this.barBack.setPosition(this.x - 17, this.y - 40);
+    this.bar.setPosition(this.x - 17, this.y - 40);
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
   }
 

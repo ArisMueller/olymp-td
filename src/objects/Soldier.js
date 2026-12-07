@@ -7,6 +7,7 @@ const SPEED = 110; // Bildpunkte pro Sekunde
 const REACH = 24; // so nah muss er am Gegner sein, um zuzuschlagen
 const WINDUP = 180; // so lange vor dem Stoss holt er aus (Millisekunden)
 const STRIDE = 24; // so viele Bildpunkte dauert ein ganzer Schritt
+const SCALE = 0.88; // etwas kleiner als Helden und Gegner, damit der Held auffällt
 
 // Aufstellung am Sammelplatz (drei Plätze im Dreieck)
 const POSTS = [
@@ -34,7 +35,7 @@ export class Soldier {
 
     // Pixel-Figur: Hoplit der Kaserne oder (bei soldierColor) roter Krieger des Ares
     this.shadow = scene.add.ellipse(this.x, this.y + 9, 16, 6, 0x000000, 0.25).setDepth(12);
-    this.body = scene.add.image(this.x, this.y, this.lookKey()).setDepth(13);
+    this.body = scene.add.image(this.x, this.y, this.lookKey()).setDepth(13).setScale(SCALE);
     this.lastX = this.x;
     this.lastY = this.y;
     this.anim = new Animator(this.body, this.body.texture.key);
@@ -196,10 +197,10 @@ export class Soldier {
     this.anim.show({ moving, phase: this.walkDist / STRIDE, windup: this.windingUp });
     this.kickX *= 0.8;
     if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
-    this.body.setPosition(this.x + this.kickX, this.y - 4 + bob);
+    this.body.setPosition(this.x + this.kickX, this.y - 2 + bob); // Füsse bleiben auf dem Boden
     this.shadow.setPosition(this.x, this.y + 10);
-    this.barBack.setPosition(this.x - 11, this.y - 22);
-    this.bar.setPosition(this.x - 11, this.y - 22);
+    this.barBack.setPosition(this.x - 11, this.y - 19);
+    this.bar.setPosition(this.x - 11, this.y - 19);
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
   }
 
