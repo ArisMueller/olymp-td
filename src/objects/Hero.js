@@ -16,6 +16,8 @@ const LEASH = 170; // läuft ein selbst gewähltes Ziel weiter weg, lässt er es
 const WINDUP = 200; // so lange vor dem Schlag holt er aus (Millisekunden)
 const STRIDE = 28; // so viele Bildpunkte dauert ein ganzer Schritt
 const SCALE = 1.25; // der Held ist grösser als alle anderen, damit man ihn gut erkennt
+const FEET_Y = 11; // so weit unter seiner Position stehen die Füsse (auf dem Ring)
+const FEET_ORIGIN = 35 / 36; // im Bild liegt die Sohle in der zweitletzten Zeile
 
 // Der Held: Der Spieler steuert ihn mit der Maus wie in einem MOBA.
 // - Rechtsklick auf den Boden: hinlaufen. Rechtsklick auf einen Gegner: diesen angreifen.
@@ -65,7 +67,7 @@ export class Hero {
     // Pixel-Figur mit Schatten und einem farbigen Ring am Boden (so findet man den Helden schnell)
     this.ring = scene.add.ellipse(this.x, this.y, 40, 15).setStrokeStyle(2, def.color, 0.9).setDepth(15);
     this.shadow = scene.add.ellipse(this.x, this.y, 27, 9, 0x000000, 0.3).setDepth(15);
-    this.body = scene.add.image(this.x, this.y, `hero-${scene.heroId}`).setDepth(16).setScale(this.W, this.S);
+    this.body = scene.add.image(this.x, this.y, `hero-${scene.heroId}`).setDepth(16).setScale(this.W, this.S).setOrigin(0.5, FEET_ORIGIN);
     this.lastX = this.x;
     this.lastY = this.y;
     this.anim = new Animator(this.body, `hero-${scene.heroId}`); // wechselt die Bilder
@@ -404,8 +406,8 @@ export class Hero {
     this.fallTween = scene.tweens.chain({
       targets: body,
       tweens: [
-        { scaleY: 0.85 * this.S, y: body.y + 3, duration: 220, ease: 'Quad.easeOut' }, // in die Knie
-        { angle: back * 80, x: body.x + back * 6, y: body.y + 8, duration: 320, ease: 'Quad.easeIn' }, // kippt um
+        { scaleY: 0.85 * this.S, duration: 220, ease: 'Quad.easeOut' }, // in die Knie
+        { angle: back * 80, x: body.x + back * 6, y: body.y + 2, duration: 320, ease: 'Quad.easeIn' }, // kippt um
         {
           alpha: 0,
           delay: 600,
@@ -671,20 +673,18 @@ export class Hero {
     if (moving) this.walkDist += step;
     this.lastX = this.x;
     this.lastY = this.y;
-    const now = this.scene.time.now;
-    const bob = moving
-      ? -Math.abs(Math.sin((this.walkDist * Math.PI * 2) / STRIDE)) * 1.5
-      : Math.sin(now * 0.003) * 0.8;
     this.anim.show({ moving, phase: this.walkDist / STRIDE, windup: this.windingUp });
     this.kickX *= 0.8;
     if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
 
-    this.body.setPosition(this.x + this.kickX, this.y - 12 + bob); // Füsse ungefähr auf der Höhe des Rings
+    // Die Füsse stehen fest auf dem Boden (Mitte des Rings), ohne Wippen, damit er nicht schwebt
+    this.body.setPosition(this.x + this.kickX, this.y + FEET_Y);
     this.shadow.setPosition(this.x, this.y + 10);
     this.ring.setPosition(this.x, this.y + 10);
     this.nameText.setPosition(this.x, this.y + 26);
-    this.barBack.setPosition(this.x - 17, this.y - 40);
-    this.bar.setPosition(this.x - 17, this.y - 40);
+    const barY = this.y + FEET_Y - this.body.displayHeight - 3; // knapp über dem Kopf
+    this.barBack.setPosition(this.x - 17, barY);
+    this.bar.setPosition(this.x - 17, barY);
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
   }
 
