@@ -42,8 +42,8 @@ const FAR = P(['#4e2a4a', '#643654', '#7e4458', '#9c545c', '#c06c5e']);
 const ROCK = P(['#22141e', '#33202b', '#482a33', '#603439', '#7c4642', '#9a5c4c', '#b8745a', '#d48e62', '#eaaa70', '#f6c682']);
 const GRASS = P(['#363230', '#44422f', '#535234', '#626038', '#726c3c', '#847840', '#988646', '#b0964e']);
 const SOIL = P(['#3e302e', '#4c3a34', '#5c463a', '#6c5240', '#7c5e46', '#8e6a4c', '#a27a54']);
-const PATH_C = P(['#7a5c48', '#93735a', '#aa8868', '#c09c76', '#d2b086', '#e2c496']);
-const SLAB = P(['#9e8a78', '#b29e8a', '#c4b09a', '#d6c2aa']);
+const PATH_C = P(['#9a7e66', '#b0957a', '#c4aa8a', '#d4bc9a', '#e2cca8', '#eed9b6']);
+const SLAB = P(['#b4a290', '#c6b4a0', '#d6c4ae', '#e4d4bc']);
 const WATER = P(['#2a4068', '#38588a', '#5078aa', '#7ea4c8']);
 const FALLS = P(['#4a74a8', '#8ab2d6', '#c8dcec', '#f4f0ea']);
 const FLOOR = P(['#7e6e70', '#9c8c86', '#b8a898', '#d2c2ae']);
@@ -409,7 +409,7 @@ function paintGround(map) {
             const paved = fbm(x / 120, y / 120, 41) + dither * 0.04 > 0.55;
             const f = paved ? flagstone(x, y, 16, 13, 84) : null;
             if (f && hash(f.id, 0, 86) > 0.2) {
-              if (f.edge < 1.3) col = hexToRgb('#6e5446');
+              if (f.edge < 1.3) col = hexToRgb('#8a7060');
               else {
                 let v = 0.1 + hash(f.id, 1, 85) * 0.6 + dither * 0.1;
                 if (f.edge < 2.6) v += x - f.px + (y - f.py) < 0 ? 0.25 : -0.2;
