@@ -278,25 +278,6 @@ function drawDistance(p) {
   ]) deadTree(p, x, y, h, seed, riftLight(x, y) > 0.2 ? '#a8401c' : '#4a160e');
 }
 
-// Rauchfahnen über den brennenden Häusern, nach links geweht
-function drawPlumes(p) {
-  for (const [hx, hy, w, burning] of HOUSES) {
-    if (!burning) continue;
-    for (let k = 0; k < 40; k++) {
-      const t = k / 40;
-      const x = hx + w / 2 - t * 60 + Math.sin(t * 9 + hx) * 3;
-      const y = hy - 14 - t * 90;
-      const r = 3 + t * 12;
-      for (let dy = -r; dy <= r; dy++)
-        for (let dx = -r; dx <= r; dx++) {
-          const px = Math.floor(x + dx);
-          const py = Math.floor(y + dy);
-          if (dx * dx + dy * dy <= r * r && fbm(px * 0.12, py * 0.12, 8) > 0.3 + t * 0.3) p.px(px, py, ramp(SMOKE, 0.55 - t * 0.45 - (dy / r) * 0.15 + (hx % 3) * 0.04, px, py));
-        }
-    }
-  }
-}
-
 // ---------- Der Erdspalt ----------
 
 function drawRift(p) {
@@ -496,7 +477,6 @@ function drawHill(p) {
 function drawTitle(p) {
   drawSky(p);
   drawDistance(p);
-  drawPlumes(p);
   drawRift(p);
   drawVillage(p);
   drawHill(p);
