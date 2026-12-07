@@ -26,34 +26,34 @@ export const MAP2 = {
   pathWidth: 56,
 
   // Hier steht der Held am Anfang (mittlere Terrasse)
-  heroStart: { x: 640, y: 385 },
+  heroStart: { x: 555, y: 400 },
   // Hier kommt er nach einer Niederlage zurück (beim Tor)
-  heroRespawn: { x: 575, y: 545 },
+  heroRespawn: { x: 525, y: 550 },
 
   // Hier zeigt sich Medusa als Vorbote (Welle 5): vor ihrem Tempel auf dem Felsen rechts
   medusaPerch: { x: 1180, y: 296 },
 
-  // Bauplätze für Türme (vorläufig, der Spieler setzt sie noch mit dem Bauplatz-Werkzeug)
+  // Bauplätze für Türme, gesetzt vom Spieler mit dem Bauplatz-Werkzeug (07.12.)
   buildSpots: [
     // zwischen Kehre 1 und 2
-    { x: 330, y: 205 },
-    { x: 470, y: 205 },
-    { x: 610, y: 205 },
-    { x: 750, y: 205 },
-    { x: 890, y: 205 },
+    { x: 975, y: 195 },
+    { x: 790, y: 195 },
+    { x: 605, y: 195 },
+    { x: 445, y: 195 },
+    { x: 320, y: 210 },
     // zwischen Kehre 2 und 3
-    { x: 360, y: 375 },
-    { x: 520, y: 375 },
-    { x: 780, y: 375 },
-    { x: 930, y: 375 },
+    { x: 315, y: 365 },
+    { x: 485, y: 365 },
+    { x: 625, y: 365 },
+    { x: 850, y: 365 },
+    { x: 975, y: 365 },
+    // links neben der ersten Rampe
+    { x: 150, y: 300 },
     // unter Kehre 3, beim Tor
-    { x: 600, y: 540 },
-    { x: 760, y: 540 },
-    { x: 920, y: 540 },
-    { x: 360, y: 540 },
-    // links neben der ersten Rampe und rechts neben der zweiten
-    { x: 150, y: 215 },
-    { x: 1130, y: 380 },
+    { x: 995, y: 540 },
+    { x: 840, y: 540 },
+    { x: 610, y: 535 },
+    { x: 400, y: 500 },
   ],
   // Das Aussehen (Felsen, Tempel, Wasserfall, Tor) steht in art/map2Background.js
 };
