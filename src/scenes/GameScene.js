@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { MAP1 } from '../data/map1.js';
 import { MAP2 } from '../data/map2.js';
+import { MAP3 } from '../data/map3.js';
 import { TOWERS, BUILD_ORDER } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { WAVES_MAP1, WAVES_MAP2, WAVE_HEALTH_GROWTH } from '../data/waves.js';
+import { WAVES_MAP1, WAVES_MAP2, WAVES_MAP3, WAVE_HEALTH_GROWTH } from '../data/waves.js';
 import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { GODS } from '../data/gods.js';
 import { DIFFICULTIES, loadDifficulty } from '../data/difficulty.js';
@@ -24,6 +25,7 @@ import { createUnitTextures } from '../art/units.js';
 import { createBuildingTextures } from '../art/buildings.js';
 import { createMap1Background } from '../art/map1Background.js';
 import { createMap2Background } from '../art/map2Background.js';
+import { createMap3Background } from '../art/map3Background.js';
 import { createEffectTextures, particles, decal, ringBurst, arcTween } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey, trophyIconKey } from '../art/items.js';
 import { stoneCrumble } from '../art/stone.js';
@@ -33,6 +35,7 @@ const FONT = 'Georgia, serif';
 export const MAPS = {
   map1: { number: 1, data: MAP1, waves: WAVES_MAP1, background: createMap1Background },
   map2: { number: 2, data: MAP2, waves: WAVES_MAP2, background: createMap2Background },
+  map3: { number: 3, data: MAP3, waves: WAVES_MAP3, background: createMap3Background },
 };
 
 const BLOCK_PREVIEW = 75; // Grösse des Kreises, der zeigt, wo Hopliten kämpfen
@@ -59,6 +62,9 @@ export class GameScene extends Phaser.Scene {
     this.mapId = (resume && MAPS[resume.map] && resume.map) || (data && data.mapId) || (MAPS[`map${testMap}`] ? `map${testMap}` : 'map1');
     const mapDef = MAPS[this.mapId];
     this.map = mapDef.data;
+    // Karten mit zwei Wegen (ab Karte 3): die Gegner kommen abwechselnd auf beiden
+    this.paths = this.map.paths || [this.map.path];
+    this.spawnSide = 0;
     this.mapNumber = mapDef.number; // welche Karte (für Items, die erst ab einer Karte zu haben sind)
     this.waves = mapDef.waves;
     // Testlink (auch online, für den Nutzer zum Ausprobieren): ?medusa holt Medusa auf Karte 1 (Vorbote in Welle 5, Boss in Welle 10 statt des Krebses)
@@ -292,7 +298,7 @@ export class GameScene extends Phaser.Scene {
     this.gold -= cost;
     const tower =
       def.kind === 'barracks'
-        ? new Barracks(this, type, def, spot.x, spot.y, this.map.path)
+        ? new Barracks(this, type, def, spot.x, spot.y, this.nearestOnPaths(spot.x, spot.y).path)
         : new Tower(this, type, def, spot.x, spot.y);
     entry.tower = tower;
     this.dustPuff(spot.x, spot.y + 8);
@@ -391,7 +397,7 @@ export class GameScene extends Phaser.Scene {
 
   placeRally(x, y) {
     const barracks = this.rallyMode;
-    const p = nearestPointOnPath(this.map.path, x, y);
+    const p = this.nearestOnPaths(x, y);
     if (Math.hypot(p.x - x, p.y - y) > this.map.pathWidth) {
       this.floatText(x, y - 20, 'Bitte auf den Weg klicken', '#ff8a7a');
       return;
@@ -700,7 +706,7 @@ export class GameScene extends Phaser.Scene {
     if (this.aiming.kind === 'god') {
       const power = this.god.powers[this.aiming.index];
       let { worldX: tx, worldY: ty } = p;
-      if (power.target === 'path') ({ x: tx, y: ty } = nearestPointOnPath(this.map.path, tx, ty));
+      if (power.target === 'path') ({ x: tx, y: ty } = this.nearestOnPaths(tx, ty));
       g.fillStyle(this.god.color, 0.2).fillCircle(tx, ty, power.radius);
       g.lineStyle(3, this.god.color, 0.95).strokeCircle(tx, ty, power.radius);
       return;
@@ -1258,7 +1264,7 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'warriors': {
-        const p = nearestPointOnPath(this.map.path, x, y);
+        const p = this.nearestOnPaths(x, y);
         this.warBands.push(new WarBand(this, power, p));
         this.burst(p.x, p.y, power.radius + 20, this.god.color);
         // Die Krieger erscheinen in einer Staubwolke mit roten Funken
@@ -1475,7 +1481,7 @@ export class GameScene extends Phaser.Scene {
       // Schwierigkeit: mehr Gegner pro Gruppe (Bosse bleiben einzeln)
       const count = ENEMIES[group.type].boss ? group.count : Math.max(1, Math.round(group.count * this.diff.count));
       for (let i = 0; i < count; i++) {
-        this.spawnQueue.push({ type: group.type, wait: group.gap * (this.diff.gap || 1) });
+        this.spawnQueue.push({ type: group.type, wait: group.gap * (this.diff.gap || 1), path: group.path });
       }
     }
     this.spawnTimer = 0;
@@ -1497,7 +1503,9 @@ export class GameScene extends Phaser.Scene {
     }
     const stats = this.scaledStats(next.type);
     const Kind = stats.kind === 'medusa' ? Medusa : Enemy;
-    this.enemies.push(new Kind(this, stats, this.map.path, this.healthFactorNow()));
+    // welcher Weg: in der Welle festgelegt, sonst abwechselnd
+    const path = this.paths[next.path ?? this.spawnSide++ % this.paths.length];
+    this.enemies.push(new Kind(this, stats, path, this.healthFactorNow()));
     if (!this.seenTypes.has(next.type)) {
       this.seenTypes.add(next.type);
       if (stats.intro) this.announce(stats.intro, stats.boss);
@@ -1521,11 +1529,22 @@ export class GameScene extends Phaser.Scene {
     return (1 + (this.diff.growth ?? WAVE_HEALTH_GROWTH) * (this.waveIndex - 1)) * this.diff.health * (this.map.healthBase || 1);
   }
 
+  // Der nächste Punkt auf einem der Wege (bei zwei Wegen der nähere), mit dem Weg dazu
+  nearestOnPaths(x, y) {
+    let best = null;
+    for (const path of this.paths) {
+      const p = nearestPointOnPath(path, x, y);
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (!best || d < best.d) best = { x: p.x, y: p.y, d, path };
+    }
+    return best;
+  }
+
   // Zusätzliche Gegner mitten auf dem Weg, z. B. Schlangen aus Medusas Haar
   spawnMinions(type, from, count) {
     const stats = this.scaledStats(type);
     for (let i = 0; i < count; i++) {
-      const e = new Enemy(this, stats, this.map.path, this.healthFactorNow());
+      const e = new Enemy(this, stats, from.path || this.map.path, this.healthFactorNow());
       e.placeAt(from, 14 + i * 12);
       this.enemies.push(e);
     }

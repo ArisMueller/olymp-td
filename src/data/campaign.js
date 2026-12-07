@@ -31,7 +31,14 @@ export const CAMPAIGN = [
     id: 'map3',
     name: 'Das Labyrinth',
     at: { x: 790, y: 610 },
-    ready: false,
+    won: 'Das Tor nach Knossos hält!',
+    // VORLÄUFIG (T1): im Februar mit Insider-Witzen fertig schreiben
+    story:
+      'Medusa ist besiegt! Mit ihrem letzten Atem zischt sie: «Ihr kommt zu spät. ' +
+      'Der Weg aus der Unterwelt führt durch das Labyrinth.»\n\n' +
+      'Auf Kreta, tief unter dem Palast von Knossos, liegen die Gänge des Minotaurus. ' +
+      'Sie reichen hinab bis zur Unterwelt, und von dort steigt das Heer herauf, ' +
+      'durch zwei Eingänge zugleich. Haltet das Tor zum Palast!',
   },
   {
     id: 'map4',

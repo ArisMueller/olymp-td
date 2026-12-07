@@ -68,6 +68,57 @@ export const WAVES_MAP1 = [
 // Die Wellen der Karte 2 (Bergpass), 10 Wellen.
 // Neue Gegner: Schatten-Hopliten (Welle 2), Stymphalische Vögel (Welle 3), Steinwächter (Welle 4).
 // In Welle 5 zeigt sich Medusa kurz als Vorbote, in Welle 10 kommt sie selbst.
+// Karte 3 (Labyrinth): VORLÄUFIG mit bekannten Gegnern. Die neuen Gegner (Stierkrieger, Höhlenspinnen,
+// Bronzekäfer) und der Minotaurus kommen, wenn ihr Aussehen und ihre Fähigkeiten gewählt sind.
+// Die Gegner kommen abwechselnd durch den oberen und den unteren Eingang.
+export const WAVES_MAP3 = [
+  [
+    { type: 'soldier', count: 12, gap: 600 },
+    { type: 'satyr', count: 10, gap: 400 },
+  ],
+  [
+    { type: 'shade', count: 8, gap: 900 },
+    { type: 'skeleton', count: 10, gap: 500 },
+  ],
+  [
+    { type: 'crane', count: 14, gap: 220 },
+    { type: 'hoplite', count: 6, gap: 1000 },
+  ],
+  [
+    { type: 'golem', count: 4, gap: 1800 },
+    { type: 'satyr', count: 14, gap: 350 },
+  ],
+  [
+    { type: 'centaur', count: 8, gap: 900 },
+    { type: 'shade', count: 10, gap: 700 },
+  ],
+  [
+    { type: 'harpy', count: 10, gap: 600 },
+    { type: 'golem', count: 4, gap: 1600 },
+    { type: 'skeleton', count: 12, gap: 450 },
+  ],
+  [
+    { type: 'hoplite', count: 10, gap: 800 },
+    { type: 'crane', count: 16, gap: 200 },
+  ],
+  [
+    { type: 'shade', count: 14, gap: 550 },
+    { type: 'centaur', count: 8, gap: 800 },
+    { type: 'golem', count: 4, gap: 1400 },
+  ],
+  [
+    { type: 'golem', count: 6, gap: 1200 },
+    { type: 'harpy', count: 12, gap: 500 },
+    { type: 'satyr', count: 16, gap: 300 },
+  ],
+  [
+    { type: 'shade', count: 12, gap: 550 },
+    { type: 'golem', count: 6, gap: 1200 },
+    { type: 'centaur', count: 10, gap: 700 },
+    { type: 'crane', count: 16, gap: 200 },
+  ],
+];
+
 export const WAVES_MAP2 = [
   // 1: Aufwärmen
   [
