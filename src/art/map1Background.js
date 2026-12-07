@@ -4,7 +4,7 @@ import { createMap1Textures, HOUSE_SPECS } from './map1Art.js';
 // Die Landschaft von Karte 1 (Küstendorf) im Mittagslicht (Entscheide T1 H1 M2 P1 L1 D1 D5 D12).
 // Fein gemalt wie Karte 2: jedes Bildschirm-Pixel einzeln.
 //
-//   - sanfte Hügel, Felder mit Trockenmauern dazwischen, Olivenhaine in Reihen
+//   - sanfte Hügel mit Wiesen, Olivenhaine in Reihen (Trockenmauern und Stoppelfelder auf Wunsch weg: zu unruhig)
 //   - unten links Felsklippen mit Brandung statt Strand
 //   - ein Sandweg mit Karrenspuren und Kieseln
 //   - drei Bauernhöfe mit Garten und Hof, drei weisse Windmühlen
@@ -27,7 +27,6 @@ const P = (list) => list.map(hexToRgb);
 
 const GRASS = P(['#3a7428', '#468430', '#539436', '#61a23c', '#70b044', '#82bc4c', '#96c858', '#acd468']);
 const DRY = P(['#76783a', '#8a8840', '#9e9848', '#b2aa54', '#c4bc62', '#d4cc76']);
-const WHEAT = P(['#a08a3a', '#b49a42', '#c6ac4e', '#d6bc5e', '#e4cc70', '#f0dc8a']);
 const SAND = P(['#a48256', '#b49262', '#c4a26e', '#d2b07a', '#dec088', '#e8ce98', '#f2dcaa']);
 const SOIL = P(['#5a3e28', '#6c4c30', '#7e5a3a', '#906a44']);
 const SEA = P(['#0e3a74', '#124a88', '#18599c', '#1f6cb0', '#2884c2', '#33a0d0', '#4cbad8', '#72d0e0']);
@@ -154,7 +153,7 @@ const VILLAGE_GREEN = [
   { key: 'm1-bush', x: 1244, y: 150 },
 ];
 
-export const KIND = { LAND: 1, SEA: 2, CLIFF: 3, PATH: 4, WALL: 5, VILLAGE: 6, FIELDWALL: 7, FARM: 8, TRACK: 9 };
+export const KIND = { LAND: 1, SEA: 2, CLIFF: 3, PATH: 4, WALL: 5, VILLAGE: 6, FARM: 8, TRACK: 9 };
 
 // Unregelmässige Steinplatten (wie auf Karte 2)
 function flagstone(x, y, sx, sy, seed) {
@@ -184,50 +183,6 @@ function flagstone(x, y, sx, sy, seed) {
   return { id, px, py, edge: d2 - d1 };
 }
 
-// Felder: grosse unregelmässige Flächen. Gibt das Feld (a), das Nachbarfeld (b)
-// und den Abstand zur Grenze zurück. (Ein Objekt für alles, damit es schnell bleibt.)
-const FIELD = { ax: 0, ay: 0, bx: 0, by: 0, bpx: 0, bpy: 0, edge: 0 };
-function fieldAt(x, y) {
-  const sx = 150;
-  const sy = 115;
-  const gx = Math.floor(x / sx);
-  const gy = Math.floor(y / sy);
-  let d1 = Infinity;
-  let d2 = Infinity;
-  let apx = 0;
-  let apy = 0;
-  for (let j = -1; j <= 1; j++) {
-    for (let i = -1; i <= 1; i++) {
-      const cx = gx + i;
-      const cy = gy + j;
-      const qx = (cx + 0.2 + hash(cx, cy, 92) * 0.6) * sx;
-      const qy = (cy + 0.2 + hash(cx, cy, 93) * 0.6) * sy;
-      const d = (x - qx) ** 2 + (y - qy) ** 2;
-      if (d < d1) {
-        d2 = d1;
-        FIELD.bx = FIELD.ax;
-        FIELD.by = FIELD.ay;
-        FIELD.bpx = apx;
-        FIELD.bpy = apy;
-        d1 = d;
-        FIELD.ax = cx;
-        FIELD.ay = cy;
-        apx = qx;
-        apy = qy;
-      } else if (d < d2) {
-        d2 = d;
-        FIELD.bx = cx;
-        FIELD.by = cy;
-        FIELD.bpx = qx;
-        FIELD.bpy = qy;
-      }
-    }
-  }
-  // Abstand zur geraden Grenze zwischen den beiden Feldern
-  FIELD.edge = (d2 - d1) / (2 * Math.hypot(apx - FIELD.bpx, apy - FIELD.bpy));
-  return FIELD;
-}
-
 // ---------- Malen ----------
 
 function paintGround(map) {
@@ -255,26 +210,6 @@ function paintGround(map) {
   const seaAt = (x, y) => (x >= 0 && x < SW && y >= SY ? SEA_V[(y - SY) * SW + x] : 9);
   const FACE = new Float32Array(SW); // Höhe der Klippe
   for (let x = 0; x < SW; x++) FACE[x] = 30 + fbm(x / 36, 5, 23) * 14;
-
-  const nearSpot = (x, y) => {
-    for (const s of map.buildSpots) if (((x - s.x) / 46) ** 2 + ((y - s.y + 8) / 36) ** 2 < 1) return true;
-    return false;
-  };
-  const farmZone = (x, y) => {
-    for (const f of FARMS) if (inRect(x, y, f.yard, 10) || inRect(x, y, f.garden, 10) || inRect(x, y, houseRect(f), 10)) return true;
-    for (const m of MILLS) if (Math.hypot(x - m.x, y - m.y + 12) < 28) return true;
-    return false;
-  };
-  // Boden der Olivenhaine (mit unregelmässigem Rand)
-  const inGrove = (x, y) => {
-    for (const g of GROVES) {
-      const dx = Math.max(g.x0 - 12 - x, 0, x - g.x1 - 12);
-      const dy = Math.max(g.y0 - 26 - y, 0, y - g.y1 - 8);
-      if (dx > 30 || dy > 30) continue;
-      if (Math.hypot(dx, dy) < 4 + (fbm(x / 16, y / 16, 50) - 0.5) * 26) return true;
-    }
-    return false;
-  };
 
   // Garten: Beete mit Salat, Kohl und Tomaten, rundherum ein Holzzaun
   const garden = (lx, ly, w, h, x, y) => {
@@ -396,26 +331,10 @@ function paintGround(map) {
           }
         }
       } else {
-        // Wiese, Felder, Haine
-        const f = fieldAt(x, y);
-        const ft = hash(f.ax, f.ay, 94);
-        let v = 0.5 + (e(x - 4, y - 4) - e(x + 4, y + 4)) * 5 + (e(x, y) - 0.5) * 0.4 + dither * 0.12 + (hash(x >> 1, y >> 1, 9) - 0.5) * 0.08;
-        let pal = GRASS;
-        let flowers = fbm(x / 30, y / 30, 47) > 0.64 ? 0.03 : 0.0012;
-        if (inGrove(x, y)) {
-          pal = DRY;
-          v += 0.1;
-          if ((y + 3) % 7 === 0 && hash(x >> 2, y, 39) < 0.6) v -= 0.18; // gepflügte Linien
-        } else if (ft < 0.2) {
-          // Stoppelfeld nach der Ernte, in Reihen
-          pal = WHEAT;
-          const a = hash(f.ax, f.ay, 98) * Math.PI;
-          const s = (((x * Math.cos(a) + y * Math.sin(a)) % 6) + 6) % 6;
-          if (s < 1.3) v -= 0.2;
-          else if (s < 2.3) v += 0.08;
-        } else if (ft < 0.36) v -= 0.12; // satte Weide
-        else if (ft > 0.86) flowers *= 2; // Blumenwiese
-        if (sv < 1.12 && hash(x, y, 2) < (1.12 - sv) * 8) pal = DRY; // trockenes Gras an der Klippe
+        // Wiese auf sanften Hügeln
+        const v = 0.5 + (e(x - 4, y - 4) - e(x + 4, y + 4)) * 5 + (e(x, y) - 0.5) * 0.4 + dither * 0.12 + (hash(x >> 1, y >> 1, 9) - 0.5) * 0.08;
+        const flowers = fbm(x / 30, y / 30, 47) > 0.64 ? 0.03 : 0.0012;
+        const pal = sv < 1.12 && hash(x, y, 2) < (1.12 - sv) * 8 ? DRY : GRASS; // trockenes Gras an der Klippe
         col = pick(pal, v);
         const h = hash(x, y, 1);
         if (h < 0.025) col = pick(pal, v - 0.25); // Grasbüschel
@@ -445,27 +364,6 @@ function paintGround(map) {
             let tv = 0.32 + (fbm(x / 12, y / 12, 41) - 0.5) * 0.4 + dither * 0.12;
             if (Math.abs(dt - 3.5) < 0.9) tv -= 0.25;
             col = pick(SAND, tv);
-          }
-        }
-
-        // Trockenmauern zwischen den Feldern (nicht überall, nicht am Weg und bei den Bauplätzen)
-        if (kind === KIND.LAND && f.edge < 4.8 && x < WALL_X - 18 && y > 46 && sv > 1.16) {
-          const pair = hash(Math.min(f.ax * 50 + f.ay, f.bx * 50 + f.by), Math.max(f.ax * 50 + f.ay, f.bx * 50 + f.by), 99);
-          if (pair > 0.36 && distToPath(map.path, x, y) > hw + 9 && !nearSpot(x, y) && !farmZone(x, y)) {
-            if (f.edge < 2.7) {
-              // aufgeschichtete Feldsteine: oben hell, unten dunkle Fugen
-              kind = KIND.FIELDWALL;
-              const row = Math.floor(y / 3);
-              const sx = x + (row % 2) * 3;
-              const lx = sx % 5;
-              const ly = y % 3;
-              const hv = hash(Math.floor(sx / 5), row, 100);
-              if (lx === 0 || ly === 2) col = STONES[0];
-              else col = pick(STONES, 0.35 + hv * 0.45 + (ly === 0 ? 0.2 : 0) + dither * 0.08);
-              if (hash(x, y, 102) < 0.04) col = GRASS[2]; // Gras zwischen den Steinen
-            } else if (f.bpx - x + (f.bpy - y) < 0) {
-              shade = Math.max(shade, 0.5); // Schatten der Mauer (Sonne links oben)
-            }
           }
         }
       }
@@ -549,7 +447,7 @@ function placeDecorations(scene, map, kinds) {
       [0, -height],
     ]) {
       const k = kindAt(x + dx, y + dy);
-      if (k !== KIND.LAND && k !== KIND.FIELDWALL) return false;
+      if (k !== KIND.LAND) return false;
     }
     if (seaValue(x, y) < 1.2) return false;
     for (let up = 0; up <= height; up += 12) if (distToPath(map.path, x, y - up) < hw + pathGap) return false;
