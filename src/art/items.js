@@ -71,6 +71,20 @@ const DRAW = {
     }
   },
 
+  mirror(p, t, m) {
+    // Runder, blank polierter Schild: heller Spiegel mit Glanzstreifen, Rand aus Metall
+    const glass = ['#b8c4c8', '#d8f0ff', '#e8dcff', '#fff4d0'][t];
+    p.ellipse(8, 8, 7.5, 7.5, m.dark);
+    p.ellipse(7.5, 7.5, 6.8, 6.8, m.metal);
+    p.ellipse(8, 8, 5.4, 5.4, glass);
+    p.ellipse(9, 9, 4, 4, ['#9aa8ae', '#a8d0f0', '#c8b8f0', '#ffe090'][t]);
+    p.line(4, 9, 9, 4, '#ffffff'); // Glanzstreifen
+    p.line(5, 11, 11, 5, '#ffffffaa');
+    p.px(4, 4, m.light);
+    if (m.gem) p.ellipse(8, 8, 1, 1, m.gem);
+    if (t >= 2) for (const [x, y] of [[8, 1], [1, 8], [14, 8], [8, 14]]) p.px(x, y, m.accent);
+  },
+
   hoplon(p, t, m) {
     const field = ['#8a5a2e', '#2f5fa8', '#5a2a8a', '#c0392b'][t];
     p.ellipse(8, 8, 7.5, 7.5, m.dark);
@@ -270,7 +284,23 @@ const POTION_DRAW = {
   },
 };
 
+// Medusenhaupt (Belohnung für den Sieg über Medusa): grünes Gesicht mit Schlangen und leuchtenden Augen
+function drawMedusaHead(p) {
+  p.ellipse(8, 8, 8, 8, 'rgba(157,255,90,0.25)');
+  for (const [x0, y0, x1, y1] of [[5, 5, 1, 1], [8, 4, 8, 0], [11, 5, 15, 1], [4, 8, 0, 7], [12, 8, 15, 8], [5, 11, 1, 14], [11, 11, 15, 14]]) {
+    p.line(x0, y0, x1, y1, '#4e9a3e');
+    p.px(x1, y1, '#2f6a2a');
+  }
+  p.ellipse(8, 9, 4.5, 5, '#2f6a2a');
+  p.ellipse(8, 9, 3.8, 4.3, '#a9c79a');
+  p.rect(6, 8, 1, 1, '#d8ff5a');
+  p.rect(9, 8, 1, 1, '#d8ff5a');
+  p.rect(7, 11, 2, 1, '#5a1010');
+}
+export const trophyIconKey = (id) => `trophy-${id}`;
+
 export function createItemTextures(scene) {
+  makeTexture(scene, trophyIconKey('medusaHead'), 16, 16, drawMedusaHead, { px: 2, outline: OUTLINE });
   for (const id of GEAR_ORDER) {
     TIERS.forEach((m, t) => {
       makeTexture(

@@ -19,6 +19,8 @@ export class Projectile {
     this.done = false;
     this.isOrb = look.shape === 'orb';
     this.src = look.src || null; // 'hero': Schadenszahl anzeigen
+    this.from = look.from || null; // wer geschossen hat (Gegner), für den legendären Spiegelschild
+    this.look = look;
 
     const key = look.key || (this.isOrb ? 'fx-orb' : 'fx-arrow');
     this.shape = scene.add.image(x, y, key).setDepth(30);
@@ -53,6 +55,16 @@ export class Projectile {
     const step = (this.speed * delta) / 1000;
 
     if (dist <= step) {
+      // Legendärer Spiegelschild: Das Geschoss prallt am Helden ab und fliegt zum Schützen zurück
+      if (this.from && t.reflectsMissiles && t.reflectsMissiles()) {
+        this.done = true;
+        if (this.from.targetable) {
+          const back = { ...this.look, from: null, src: 'hero' };
+          this.scene.projectiles.push(new Projectile(this.scene, t.x, ty, this.from, this.damage, back));
+          this.scene.floatText(t.x, ty - 20, 'Abgeprallt!', '#ffa040');
+        }
+        return;
+      }
       t.takeDamage(this.damage, this.damageType, this.src);
       if (this.onHit) this.onHit(t);
       this.done = true;

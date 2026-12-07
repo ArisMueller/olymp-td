@@ -36,6 +36,7 @@ export function saveGame(scene) {
       gear: h.gear,
       chest: h.chest,
       potions: h.potions,
+      trophies: h.trophies,
     },
   };
   try {

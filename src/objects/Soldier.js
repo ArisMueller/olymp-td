@@ -1,4 +1,5 @@
 import { Animator } from './Animator.js';
+import { stoneKey, stoneCrumble } from '../art/stone.js';
 
 // Ein Hoplit aus der Kaserne. Er steht am Sammelplatz, läuft zu Gegnern in der Nähe,
 // hält sie auf und kämpft mit ihnen. Fällt er, kommt nach einer Weile ein neuer.
@@ -32,6 +33,9 @@ export class Soldier {
     this.target = null;
     this.cooldown = 0;
     this.shieldTimer = 0; // Athenes Ägis-Schild: weniger Schaden
+    this.stoneTimer = 0; // von Medusas Blick versteinert
+    this.poisonTimer = 0; // von Medusas Schlangenhaar vergiftet
+    this.poisonDps = 0;
 
     // Pixel-Figur: Hoplit der Kaserne oder (bei soldierColor) roter Krieger des Ares
     this.shadow = scene.add.ellipse(this.x, this.y + 9, 16, 6, 0x000000, 0.25).setDepth(12);
@@ -67,12 +71,26 @@ export class Soldier {
     this.windingUp = false;
     if (this.shieldTimer > 0) {
       this.shieldTimer -= delta;
-      if (this.shieldTimer <= 0) this.body.clearTint();
+      if (this.shieldTimer <= 0) this.refreshTint();
     }
     if (this.dead) {
       this.respawnTimer -= delta;
       if (this.respawnTimer <= 0) this.revive();
       return;
+    }
+    // Versteinert: steht als Statue da
+    if (this.stoneTimer > 0) {
+      this.stoneTimer -= delta;
+      if (this.stoneTimer > 0) return this.draw();
+      stoneCrumble(this.scene, this.x, this.y - 8, 5);
+      this.refreshTint();
+    }
+    // Gift: verliert laufend Leben
+    if (this.poisonTimer > 0) {
+      this.poisonTimer -= delta;
+      this.health -= (this.poisonDps * delta) / 1000;
+      if (this.health <= 0) return this.die();
+      if (this.poisonTimer <= 0) this.refreshTint();
     }
 
     // Ziel loslassen, wenn es besiegt ist oder zu weit weg
@@ -119,13 +137,38 @@ export class Soldier {
     this.y += (dy / dist) * step;
   }
 
+  // Medusas Blick: wird zu Stein, lässt seinen Gegner los
+  petrify(ms) {
+    if (this.dead) return;
+    if (this.target && this.target.blocker === this) this.target.blocker = null;
+    this.target = null;
+    this.stoneTimer = Math.max(this.stoneTimer, ms);
+    this.poisonTimer = 0;
+    this.body.clearTint();
+    stoneCrumble(this.scene, this.x, this.y - 8, 4);
+    this.draw();
+  }
+
+  poison(ms, dps) {
+    if (this.dead || this.stoneTimer > 0) return;
+    this.poisonTimer = Math.max(this.poisonTimer, ms);
+    this.poisonDps = dps;
+    this.refreshTint();
+  }
+
+  refreshTint() {
+    if (this.shieldTimer > 0) this.body.setTint(0x9fd0ff);
+    else if (this.poisonTimer > 0) this.body.setTint(0xa8f090);
+    else this.body.clearTint();
+  }
+
   applyShield(ms) {
     this.shieldTimer = Math.max(this.shieldTimer, ms);
     this.body.setTint(0x9fd0ff);
   }
 
   takeDamage(amount) {
-    if (this.dead) return;
+    if (this.dead || this.stoneTimer > 0) return;
     this.health -= this.shieldTimer > 0 ? amount * 0.3 : amount;
     this.kickX = this.body.flipX ? 2 : -2; // kleiner Ruck nach hinten
     if (this.health <= 0) this.die();
@@ -134,6 +177,9 @@ export class Soldier {
 
   die() {
     this.dead = true;
+    this.stoneTimer = 0;
+    this.poisonTimer = 0;
+    this.body.clearTint();
     this.respawnTimer = this.stats.respawn;
     if (this.target && this.target.blocker === this) this.target.blocker = null;
     this.target = null;
@@ -194,7 +240,10 @@ export class Soldier {
     this.lastX = this.x;
     this.lastY = this.y;
     const bob = moving ? -Math.abs(Math.sin((this.walkDist * Math.PI * 2) / STRIDE)) * 1 : 0;
-    this.anim.show({ moving, phase: this.walkDist / STRIDE, windup: this.windingUp });
+    if (this.stoneTimer > 0) {
+      const k = stoneKey(this.scene, this.anim.key);
+      if (this.body.texture.key !== k) this.body.setTexture(k);
+    } else this.anim.show({ moving, phase: this.walkDist / STRIDE, windup: this.windingUp });
     this.kickX *= 0.8;
     if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
     this.body.setPosition(this.x + this.kickX, this.y - 2 + bob); // Füsse bleiben auf dem Boden

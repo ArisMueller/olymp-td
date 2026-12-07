@@ -1,4 +1,5 @@
 import { Building } from './Building.js';
+import { stoneKey, stoneCrumble } from '../art/stone.js';
 
 // Athenes «Schlachtplan»: so viel schneller und weiter schiessen Türme
 const BUFF_SPEED = 1.5;
@@ -11,6 +12,7 @@ export class Tower extends Building {
     super(scene, type, def, x, y);
     this.cooldown = 0;
     this.buffTimer = 0;
+    this.stoneTimer = 0; // von Medusas Blick versteinert: schiesst nicht
     // Bogenschützen-Turm: kleiner Schütze oben, der sich zum Ziel dreht
     if (type === 'archer') {
       this.archer = scene.add.image(x, 0, 'tower-archer-man').setOrigin(0.5, 1).setDepth(this.base.depth + 0.001);
@@ -46,7 +48,29 @@ export class Tower extends Building {
     this.base.setTint(0xfff0a0);
   }
 
+  // Medusas Blick: Der Turm wird eine Weile zu Stein und schiesst nicht
+  petrify(ms) {
+    this.stoneTimer = Math.max(this.stoneTimer, ms);
+    this.applyStone();
+    stoneCrumble(this.scene, this.x, this.y - 20, 6);
+  }
+
+  applyStone() {
+    const stone = this.stoneTimer > 0;
+    const key = this.textureKey();
+    this.base.setTexture(stone ? stoneKey(this.scene, key) : key);
+    if (this.archer) this.archer.setTexture(stone ? stoneKey(this.scene, 'tower-archer-man') : 'tower-archer-man');
+  }
+
   update(delta, enemies) {
+    if (this.stoneTimer > 0) {
+      this.stoneTimer -= delta;
+      if (this.stoneTimer <= 0) {
+        this.applyStone();
+        stoneCrumble(this.scene, this.x, this.y - 20, 8);
+      }
+      return;
+    }
     if (this.buffTimer > 0) {
       this.buffTimer -= delta;
       if (this.buffTimer <= 0) this.base.clearTint();

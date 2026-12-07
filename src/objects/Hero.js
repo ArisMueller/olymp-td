@@ -9,6 +9,7 @@ import {
 } from '../data/heroes.js';
 import { GEAR, GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS } from '../data/items.js';
 import { Animator } from './Animator.js';
+import { stoneKey, stoneCrumble } from '../art/stone.js';
 
 const FONT = 'Georgia, serif';
 const MELEE_ACQUIRE = 110; // so nah müssen Gegner sein, damit ein Nahkämpfer sie von selbst angreift
@@ -51,6 +52,11 @@ export class Hero {
     this.hitsTaken = 0; // für das legendäre Hoplon
     this.beltUsed = false; // legendärer Gürtel: schon in dieser Welle gerettet?
     this.abilitiesUsed = 0; // für das legendäre Eulenamulett
+    this.trophies = []; // Belohnungen von Bossen (z. B. 'medusaHead'), bleiben über alle Karten
+    this.headUsed = false; // Medusenhaupt in dieser Welle schon eingesetzt?
+    this.stoneTimer = 0; // von Medusas Blick versteinert
+    this.poisonTimer = 0; // von Medusas Schlangenhaar vergiftet
+    this.poisonDps = 0;
 
     this.health = this.maxHealth;
     this.dead = false;
@@ -162,7 +168,7 @@ export class Hero {
     }
     if (this.shieldTimer > 0) {
       this.shieldTimer -= delta;
-      if (this.shieldTimer <= 0) this.body.clearTint();
+      if (this.shieldTimer <= 0) this.refreshTint();
     }
     if (this.hermesTimer > 0) this.hermesTimer -= delta;
     if (this.sprintTimer > 0) this.sprintTimer -= delta;
@@ -183,6 +189,21 @@ export class Hero {
           if (s !== this && this.distTo(s) <= 150) s.health = Math.min(s.maxHealth, s.health + heal);
         }
       }
+    }
+
+    // Versteinert: steht als Statue da, tut nichts, nimmt keinen Schaden
+    if (this.stoneTimer > 0) {
+      this.stoneTimer -= delta;
+      if (this.stoneTimer > 0) return this.draw();
+      stoneCrumble(this.scene, this.x, this.y - 10, 7);
+      this.refreshTint();
+    }
+    // Gift: verliert laufend Leben
+    if (this.poisonTimer > 0) {
+      this.poisonTimer -= delta;
+      this.health -= (this.poisonDps * delta) / 1000;
+      if (this.health <= 0) return this.die();
+      if (this.poisonTimer <= 0) this.refreshTint();
     }
 
     if (this.leaping) return;
@@ -334,6 +355,10 @@ export class Hero {
 
   orderMove(x, y) {
     if (this.dead || this.leaping) return;
+    if (this.stoneTimer > 0) {
+      this.scene.floatText(this.x, this.y - 44, 'Versteinert!', '#d8d4c8');
+      return;
+    }
     if (this.clinch) this.scene.floatText(this.x, this.y - 44, 'Klammert noch …', '#7dcea0');
     this.releaseTarget();
     this.forcedTarget = null;
@@ -342,7 +367,7 @@ export class Hero {
 
   // Gibt false zurück, wenn er diesen Gegner nicht angreifen kann
   orderAttack(enemy) {
-    if (this.dead || this.leaping) return false;
+    if (this.dead || this.leaping || this.stoneTimer > 0) return false;
     if (!this.canAttack(enemy)) return false;
     this.moveTarget = null;
     this.forcedTarget = enemy;
@@ -352,7 +377,7 @@ export class Hero {
   // ---------- Schaden, Niederlage, Rückkehr ----------
 
   takeDamage(amount) {
-    if (this.dead) return;
+    if (this.dead || this.stoneTimer > 0) return;
     // Legendäres Hoplon: jeder 4. Treffer wird abgeblockt
     this.hitsTaken += 1;
     if (this.hasLegendary('hoplon') && this.hitsTaken % 4 === 0) {
@@ -386,6 +411,8 @@ export class Hero {
     }
     this.endClinch();
     this.dead = true;
+    this.stoneTimer = 0;
+    this.poisonTimer = 0;
     this.respawnTimer = respawnTime(this.level);
     this.releaseTarget();
     this.forcedTarget = null;
@@ -439,6 +466,47 @@ export class Hero {
     this.draw();
   }
 
+  // ---------- Medusa: Stein, Gift, Spiegeln ----------
+
+  petrify(ms) {
+    if (this.dead || this.leaping) return;
+    this.endClinch();
+    this.releaseTarget();
+    this.forcedTarget = null;
+    this.moveTarget = null;
+    this.stoneTimer = Math.max(this.stoneTimer, ms);
+    this.poisonTimer = 0;
+    this.body.clearTint();
+    stoneCrumble(this.scene, this.x, this.y - 10, 5);
+    this.scene.floatText(this.x, this.y - 50, 'Versteinert!', '#d8d4c8');
+    this.draw();
+  }
+
+  poison(ms, dps) {
+    if (this.dead || this.stoneTimer > 0) return;
+    this.poisonTimer = Math.max(this.poisonTimer, ms);
+    this.poisonDps = dps;
+    this.refreshTint();
+  }
+
+  refreshTint() {
+    if (this.dead || this.stoneTimer > 0) return;
+    if (this.shieldTimer > 0) this.body.setTint(0x9fd0ff);
+    else if (this.poisonTimer > 0) this.body.setTint(0xa8f090);
+    else this.body.clearTint();
+  }
+
+  // Wirft er Medusas Blick zurück? Mit aktivem Hagges-Schild (Arisienne) oder mit dem Spiegelschild
+  canReflectGaze() {
+    const aegis = this.shieldTimer > 0 && this.def.abilities.some((a) => a.id === 'aegis');
+    return aegis || this.gear.some((g) => g && g.id === 'mirror');
+  }
+
+  // Legendärer Spiegelschild: Geschosse prallen ab
+  reflectsMissiles() {
+    return this.hasLegendary('mirror');
+  }
+
   // Zwischen den Wellen: wieder voll geheilt (und zurück, falls er gefallen war)
   restoreForBuildPhase() {
     if (this.dead) this.revive();
@@ -446,6 +514,9 @@ export class Hero {
     this.health = this.maxHealth;
     this.beltUsed = false;
     this.hermesTimer = 0;
+    this.stoneTimer = 0;
+    this.poisonTimer = 0;
+    this.refreshTint();
     this.releaseTarget();
     this.forcedTarget = null;
     this.draw();
@@ -487,6 +558,10 @@ export class Hero {
   useAbility(index, tx, ty) {
     const ab = this.def.abilities[index];
     if (!ab || this.dead || this.leaping || this.abilityCooldowns[index] > 0) return false;
+    if (this.stoneTimer > 0) {
+      this.scene.floatText(this.x, this.y - 44, 'Versteinert!', '#d8d4c8');
+      return false;
+    }
 
     const scene = this.scene;
     const near = (list, x, y, radius) => list.filter((o) => Math.hypot(o.x - x, o.y - y) <= radius);
@@ -673,7 +748,10 @@ export class Hero {
     if (moving) this.walkDist += step;
     this.lastX = this.x;
     this.lastY = this.y;
-    this.anim.show({ moving, phase: this.walkDist / STRIDE, windup: this.windingUp });
+    if (this.stoneTimer > 0) {
+      const k = stoneKey(this.scene, this.anim.key);
+      if (this.body.texture.key !== k) this.body.setTexture(k);
+    } else this.anim.show({ moving, phase: this.walkDist / STRIDE, windup: this.windingUp });
     this.kickX *= 0.8;
     if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
 

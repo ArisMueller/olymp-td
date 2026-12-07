@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Animator } from './Animator.js';
 import { particles } from '../art/effects.js';
+import { stoneKey, stoneCrumble } from '../art/stone.js';
 
 // Ein Gegner läuft den Weg entlang, bis er besiegt wird oder das Stadttor erreicht.
 // Er ist eine Pixel-Figur (art/units.js) mit Lebensbalken.
@@ -50,6 +51,7 @@ export class Enemy {
     this.cowTimer = 0; // Hera: ist eine Kuh
     this.burnTimer = 0; // brennt (legendäres Schwert): verliert laufend Leben
     this.burnDps = 0;
+    this.stoneTimer = 0; // versteinert (Medusenhaupt oder gespiegelter Blick): steht als Statue da
 
     this.createShapes();
   }
@@ -129,6 +131,10 @@ export class Enemy {
       this.cowTimer -= delta;
       if (this.cowTimer <= 0) this.anim.setKey(this.texKey);
     }
+    if (this.stoneTimer > 0) {
+      this.stoneTimer -= delta;
+      if (this.stoneTimer <= 0) stoneCrumble(this.scene, this.x, this.drawY - 10);
+    }
     if (this.burnTimer > 0) {
       this.burnTimer -= delta;
       this.takeDamage((this.burnDps * delta) / 1000, 'magic');
@@ -156,6 +162,12 @@ export class Enemy {
     // Nach einem harten Treffer friert er einen Augenblick ein
     if (this.hitStop > 0) {
       this.hitStop -= delta;
+      this.draw();
+      return;
+    }
+
+    // Bleibt kurz stehen (Medusa, während ihr Blick sich auflädt)
+    if (this.holdStill) {
       this.draw();
       return;
     }
@@ -197,7 +209,7 @@ export class Enemy {
 
     // Wird er von einem Hopliten oder Helden aufgehalten, bleibt er stehen und kämpft
     // (Kühe kämpfen nicht, sie stehen nur da)
-    if (this.blocker && this.blocker.dead) this.blocker = null;
+    if (this.blocker && (this.blocker.dead || this.blocker.stoneTimer > 0)) this.blocker = null;
     if (this.blocker) {
       const dist = Math.hypot(this.blocker.x - this.x, this.blocker.y - this.y);
       if (dist <= 34 && this.cowTimer <= 0) {
@@ -210,6 +222,7 @@ export class Enemy {
           const blunt = this.stats.boss || this.stats.sprite === 'satyr';
           this.scene.hitFx((this.x + foe.x) / 2, foe.y - 14, blunt ? 'blunt' : 'blade', 0.6);
           foe.takeDamage(this.stats.damage); // danach kann blocker leer sein (falls er fällt)
+          if (this.onMeleeHit) this.onMeleeHit(foe);
           this.attackCooldown = this.stats.attackDelay;
         }
       }
@@ -343,6 +356,34 @@ export class Enemy {
     this.rangedCooldown = delay;
   }
 
+  // Zu Stein: steht still, tut nichts, ist grau. Bosse nur halb so lange.
+  // full: auch Bosse die ganze Zeit (z. B. Medusa, wenn ihr eigener Blick zurückgespiegelt wird)
+  petrify(ms, full = false) {
+    if (!this.targetable) return;
+    const t = this.stats.boss && !full ? ms / 2 : ms;
+    this.stoneTimer = Math.max(this.stoneTimer, t);
+    this.stunTimer = Math.max(this.stunTimer, t);
+    this.stunKind = 'stone';
+    this.fearTimer = 0;
+    this.confuseTimer = 0;
+    stoneCrumble(this.scene, this.x, this.drawY - 10, 5);
+    this.draw();
+  }
+
+  // Auf dieselbe Stelle des Wegs setzen wie ein anderer Gegner (z. B. Schlangen aus Medusas Haar),
+  // offset Bildpunkte weiter vorne (positiv) oder weiter hinten (negativ)
+  placeAt(other, offset = 0) {
+    this.x = other.x;
+    this.y = other.y;
+    this.nextPoint = other.nextPoint;
+    this.traveled = other.traveled;
+    const ms = (Math.abs(offset) * 1000) / Math.max(1, this.speed);
+    if (offset > 0) this.walk(ms);
+    else if (offset < 0) this.walkBack(ms);
+    this.lastX = this.x;
+    this.draw();
+  }
+
   // kind: 'stun' (betäubt) oder 'held' (festgehalten)
   stun(ms, kind = 'stun') {
     if (!this.targetable) return;
@@ -410,7 +451,10 @@ export class Enemy {
     this.lastX = this.x;
 
     // Bild wählen: Schritte beim Laufen (Flieger: Flügelschlag), Ausholen, Zuschlagen
-    if (!this.downed) {
+    if (this.stoneTimer > 0) {
+      const k = stoneKey(this.scene, this.anim.key);
+      if (this.body.texture.key !== k) this.body.setTexture(k);
+    } else if (!this.downed) {
       const stride = this.stats.boss ? 60 : 26; // so viele Bildpunkte dauert ein ganzer Schritt
       this.anim.show({
         moving: this.flying || this.moving,
@@ -421,7 +465,8 @@ export class Enemy {
 
     // Läufer wippen leicht bei jedem Schritt, Flieger schweben auf und ab
     let bob = 0;
-    if (this.flying) bob = Math.sin(now * 0.005 + this.walkPhase) * 3;
+    if (this.stoneTimer > 0) bob = 0;
+    else if (this.flying) bob = Math.sin(now * 0.005 + this.walkPhase) * 3;
     else if (this.moving) bob = -Math.abs(Math.sin(this.traveled * ((Math.PI * 2) / (this.stats.boss ? 60 : 26)))) * 1;
 
     // Rückstoss klingt ab; beim Einfrieren nach hartem Treffer zittert er
@@ -436,7 +481,8 @@ export class Enemy {
 
     // Farbe: weiss beim Treffer, sonst je nach Zustand leicht eingefärbt
     let tint = 'none';
-    if (this.flashTimer > 0) tint = 'flash';
+    if (this.stoneTimer > 0) tint = 'none';
+    else if (this.flashTimer > 0) tint = 'flash';
     else if (this.burnTimer > 0) tint = 'burn';
     else if (this.curseTimer > 0) tint = 'curse';
     else if (this.slowTimer > 0) tint = 'slow';
@@ -457,7 +503,8 @@ export class Enemy {
     // Pixel-Zeichen über dem Kopf (art/effects.js): festgehalten, betäubt, Angst, verwirrt,
     // verflucht, langsam, brennt. Kühe brauchen kein Zeichen, man sieht sie ja.
     let icon = '';
-    if (this.stunTimer > 0) icon = this.stunKind === 'held' ? 'held' : 'stun';
+    if (this.stoneTimer > 0) icon = '';
+    else if (this.stunTimer > 0) icon = this.stunKind === 'held' ? 'held' : 'stun';
     else if (this.cowTimer > 0) icon = '';
     else if (this.fearTimer > 0) icon = 'fear';
     else if (this.confuseTimer > 0) icon = 'confuse';
@@ -548,6 +595,18 @@ export class Enemy {
       dust(this.x + 25, this.y, 10);
       scene.tweens.add({ targets: body, angle: 5, duration: 90, yoyo: true, repeat: 6 });
       fadeOut(1500, 600);
+    } else if (kind === 'medusa') {
+      // Medusa wird selbst zu Stein und zerfällt zu Staub
+      body.clearTint();
+      body.setTexture(stoneKey(scene, 'enemy-medusa'));
+      scene.cameras.main.shake(300, 0.006);
+      scene.time.delayedCall(700, () => {
+        stoneCrumble(scene, this.x, this.y - 30, 16);
+        stoneCrumble(scene, this.x, this.y - 10, 12);
+        dust(this.x, this.y, 14);
+      });
+      scene.tweens.add({ targets: body, scaleY: 0.2, y: body.y + 20, delay: 700, duration: 500, ease: 'Quad.easeIn' });
+      fadeOut(900, 400);
     } else if (kind === 'cow') {
       // Puff! Weg ist die Kuh
       dust(this.x, this.y - 8, 12);

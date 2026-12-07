@@ -98,14 +98,17 @@ export class Shop {
       17,
       '#bfae9c'
     );
-    GEAR_ORDER.forEach((id, i) => {
+    // Manche Teile gibt es erst ab einer späteren Karte; bei mehr als 8 Teilen rücken die Zeilen zusammen
+    const gearList = GEAR_ORDER.filter((id) => scene.gearAvailable(id));
+    const gap = gearList.length > 8 ? 49 : 54;
+    gearList.forEach((id, i) => {
       const item = GEAR[id];
-      const y = 175 + i * 54;
+      const y = 175 + i * gap;
       const where = scene.findOwned(id); // { list, slot } oder null
       const owned = where ? hero[where.list][where.slot] : null;
       const equipped = where && where.list === 'gear';
 
-      const row = this.add(scene.add.rectangle(450, y, 590, 50, 0x2a2017).setInteractive());
+      const row = this.add(scene.add.rectangle(450, y, 590, gap - 4, 0x2a2017).setInteractive());
       row.on('pointerover', () => this.showInfo(id));
       if (owned) row.setStrokeStyle(equipped ? 3 : 1, RARITIES[owned.rarity].color);
 
@@ -184,8 +187,9 @@ export class Shop {
     const item = GEAR[id];
     const lines = [item.name, ''];
     RARITIES.forEach((r, i) => lines.push(`${r.name}: ${statText(item.stat, item.values[i])}`));
+    if (item.special) lines.push('', `Immer: ${item.special}`);
     lines.push('', `★ Legendär zusätzlich: ${item.legendary}`);
-    if (item.stat === 'armor') lines.push('Rüstung wehrt diesen Anteil vom Schaden ab.');
+    if (item.stat === 'armor' && !item.special) lines.push('Rüstung wehrt diesen Anteil vom Schaden ab.');
     lines.push('Abgelegte Teile kommen in die Truhe.');
     this.infoText.setText(lines.join('\n'));
   }

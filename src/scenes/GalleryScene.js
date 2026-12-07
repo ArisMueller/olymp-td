@@ -4,7 +4,7 @@ import { createBuildingTextures } from '../art/buildings.js';
 import { createEffectTextures } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey } from '../art/items.js';
 import { GEAR_ORDER, POTION_ORDER } from '../data/items.js';
-import { createMedusaSketches } from '../art/medusaSketches.js';
+import { stoneKey } from '../art/stone.js';
 
 // Nur zum Testen auf dem eigenen PC (?gallery): zeigt alle Pixel-Bilder gross nebeneinander.
 export class GalleryScene extends Phaser.Scene {
@@ -77,27 +77,26 @@ export class GalleryScene extends Phaser.Scene {
       });
       return;
     }
-    // ?gallery=medusa: drei Skizzen für Medusa, gross und in Spielgrösse neben Held und Hopliten
+    // ?gallery=medusa: Medusa in allen Posen (gross), als Statue, ihre Schlangen und in Spielgrösse neben Held und Hopliten
     if (mode === 'medusa') {
-      createMedusaSketches(this);
       this.add.rectangle(640, 360, 1280, 720, 0x9a8a70); // Felsboden vom Bergpass
-      const style = { fontFamily: 'Georgia, serif', fontSize: '24px', color: '#ffffff', stroke: '#000000', strokeThickness: 5 };
-      ['M1 Schlangenleib', 'M2 Grünes Gewand', 'M3 Goldene Flügel'].forEach((label, i) => {
-        const x = 220 + i * 420;
-        const key = `sketch-medusa-${'abc'[i]}`;
-        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
-        this.add.text(x, 16, label, style).setOrigin(0.5, 0);
-        this.add.image(x, 300, key).setScale(7.5);
-        // in Spielgrösse: Medusa, davor ein Held und ein Hoplit
-        this.add.ellipse(x, 668, 50, 12, 0x000000, 0.25);
-        this.add.image(x, 668, key).setOrigin(0.5, 65 / 67);
-        this.textures.get('hero-athene').setFilter(Phaser.Textures.FilterMode.NEAREST);
-        this.add.image(x + 70, 668, 'hero-athene').setOrigin(0.5, 1).setScale(1.25 * 0.9).setFlipX(true);
-        this.add.image(x - 70, 668, 'unit-hoplite-1').setOrigin(0.5, 1).setScale(0.88);
+      const keys = [...FRAME_NAMES.map((n) => (n ? `enemy-medusa-${n}` : 'enemy-medusa')), stoneKey(this, 'enemy-medusa')];
+      keys.forEach((k, i) => {
+        this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.add.image(110 + i * 210, 220, k).setScale(3.4);
       });
+      FRAME_NAMES.forEach((n, i) => {
+        const k = n ? `enemy-snake-${n}` : 'enemy-snake';
+        this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.add.image(110 + i * 210, 470, k).setScale(4);
+      });
+      this.add.ellipse(640, 668, 50, 12, 0x000000, 0.25);
+      this.add.image(640, 668, 'enemy-medusa').setOrigin(0.5, 65 / 67);
+      this.add.image(710, 668, 'hero-athene').setOrigin(0.5, 1).setScale(1.25 * 0.9).setFlipX(true);
+      this.add.image(570, 668, 'unit-hoplite-1').setOrigin(0.5, 1).setScale(0.88);
+      this.add.image(800, 660, 'enemy-snake');
       return;
-    }
-    // ?gallery=crab: der Riesenkrebs in allen Posen
+    }    // ?gallery=crab: der Riesenkrebs in allen Posen
     if (mode === 'crab') {
       FRAME_NAMES.forEach((name, f) => {
         const k = name ? `enemy-crab-${name}` : 'enemy-crab';

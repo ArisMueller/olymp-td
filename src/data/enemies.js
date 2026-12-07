@@ -115,4 +115,45 @@ export const ENEMIES = {
     boss: true,
     intro: 'BOSS: der Riesenkrebs! Dicker Panzer, nur Magie hilft richtig',
   },
+
+  // Medusa, Boss vom Bergpass (Karte 2). Ihre Fähigkeiten stehen in objects/Medusa.js.
+  medusa: {
+    sprite: 'medusa', // Bild in art/medusa.js
+    kind: 'medusa', // eigenes Verhalten (objects/Medusa.js)
+    name: 'Medusa',
+    health: 2200,
+    speed: 26,
+    reward: 200,
+    damage: 22,
+    attackDelay: 1400,
+    size: 50,
+    color: 0x3f7d3a,
+    armor: 0.4,
+    magicResist: 0.3,
+    livesCost: 10,
+    boss: true,
+    ranged: { damage: 9, range: 150, delay: 1700, key: 'fx-arrow' }, // Bogen (ohne Gift)
+    // Blick: zuerst nach first ms, dann alle every ms, abwechselnd Turm und Kegel; warn = Vorwarnung
+    gaze: { first: 4000, every: 6500, warn: 1500, towerRange: 260, towerStone: 5000, coneRange: 170, coneAngle: 60, coneStone: 3000 },
+    // Schlangenhaar: alle every ms Gift für alle im Umkreis radius (dps Schaden pro Sekunde, duration ms lang)
+    poison: { every: 1000, radius: 48, dps: 5, duration: 3000 },
+    // Schlangenbrut: alle every ms kriechen count Schlangen aus ihrem Haar
+    brood: { first: 6000, every: 10000, count: 3, type: 'snake' },
+    // Wut ab halbem Leben: schneller, Blick und Brut öfter (Faktoren für die Wartezeit)
+    rage: { at: 0.5, speed: 1.4, gaze: 0.6, brood: 0.7 },
+    intro: 'BOSS: Medusa! Wer in ihren Blick gerät, wird zu Stein',
+  },
+
+  snake: {
+    sprite: 'snake', // Bild in art/medusa.js
+    name: 'Schlange',
+    health: 22,
+    speed: 120,
+    reward: 2,
+    damage: 3,
+    attackDelay: 800,
+    size: 14,
+    color: 0x4e9a3e,
+    intro: 'Schlangen aus Medusas Haar: klein und schnell',
+  },
 };

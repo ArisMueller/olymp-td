@@ -7,10 +7,11 @@ import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { GODS } from '../data/gods.js';
 import { DIFFICULTIES, loadDifficulty } from '../data/difficulty.js';
 import { saveGame, clearSave } from '../data/save.js';
-import { RARITIES, GEAR, GEAR_COSTS, GEAR_SELL_REFUND, POTIONS, POTION_STACK } from '../data/items.js';
+import { RARITIES, GEAR, GEAR_COSTS, GEAR_SELL_REFUND, POTIONS, POTION_STACK, TROPHIES } from '../data/items.js';
 import { WarBand } from '../objects/WarBand.js';
 import { Shop } from '../ui/Shop.js';
 import { Enemy } from '../objects/Enemy.js';
+import { Medusa } from '../objects/Medusa.js';
 import { Tower } from '../objects/Tower.js';
 import { Barracks, nearestPointOnPath } from '../objects/Barracks.js';
 import { Projectile } from '../objects/Projectile.js';
@@ -20,7 +21,8 @@ import { createUnitTextures } from '../art/units.js';
 import { createBuildingTextures } from '../art/buildings.js';
 import { createMap1Background } from '../art/map1Background.js';
 import { createEffectTextures, particles, decal, ringBurst, arcTween } from '../art/effects.js';
-import { createItemTextures, gearIconKey, potionIconKey } from '../art/items.js';
+import { createItemTextures, gearIconKey, potionIconKey, trophyIconKey } from '../art/items.js';
+import { stoneCrumble } from '../art/stone.js';
 
 const FONT = 'Georgia, serif';
 const BLOCK_PREVIEW = 75; // Grösse des Kreises, der zeigt, wo Hopliten kämpfen
@@ -41,18 +43,31 @@ export class GameScene extends Phaser.Scene {
     this.godId = (resume && resume.godId) || (data && data.godId) || 'zeus';
     this.god = GODS[this.godId];
     this.map = MAP1;
+    this.mapNumber = 1; // welche Karte (für Items, die erst ab einer Karte zu haben sind)
     this.waves = WAVES_MAP1;
+    // Testlink (auch online, für den Nutzer zum Ausprobieren): ?medusa holt Medusa auf Karte 1 (Vorbote in Welle 5, Boss in Welle 10 statt des Krebses)
+    this.testMedusa = new URLSearchParams(window.location.search).has('medusa');
+    if (this.testMedusa) {
+      this.waves = WAVES_MAP1.map((wave) => wave.map((g) => (g.type === 'crab' ? { ...g, type: 'medusa' } : { ...g })));
+      this.waves[4].unshift({ event: 'medusaOmen', count: 1, gap: 2500 });
+    }
     // Schwierigkeit: auf dem Startbildschirm gewählt; zum Testen auch ?diff=easy|normal|hard
     const testDiff = import.meta.env.DEV && new URLSearchParams(window.location.search).get('diff');
     this.difficultyId = DIFFICULTIES[testDiff] ? testDiff : resume && DIFFICULTIES[resume.difficultyId] ? resume.difficultyId : loadDifficulty();
     this.diff = DIFFICULTIES[this.difficultyId];
 
     this.gold = this.map.startGold;
-    // Nur auf dem eigenen PC zum Testen: ?gold=1000 gibt mehr Startgold
+    // Testlink: ?gold=1000 gibt mehr Startgold
     const testGold = Number(new URLSearchParams(window.location.search).get('gold'));
-    if (import.meta.env.DEV && testGold) this.gold = testGold;
+    if (testGold) this.gold = testGold;
     this.lives = this.map.startLives;
     this.waveIndex = 0; // wie viele Wellen schon gestartet wurden
+    // Testlink: ?startwave=10 beginnt direkt vor dieser Welle
+    const testStart = Number(new URLSearchParams(window.location.search).get('startwave'));
+    if (testStart > 1) this.waveIndex = Math.min(this.waves.length, testStart) - 1;
+    // Testläufe speichern nicht (sonst wäre der echte Spielstand weg)
+    const q = new URLSearchParams(window.location.search);
+    this.testRun = this.testMedusa || testStart > 1 || !!testGold || q.has('trophy');
     this.spawnQueue = []; // Gegner, die in der aktuellen Welle noch kommen
     this.spawnTimer = 0;
     this.state = 'playing'; // 'playing', 'won' oder 'lost'
@@ -83,6 +98,8 @@ export class GameScene extends Phaser.Scene {
     this.createControls();
     this.createHero();
     this.createGodPanel();
+    // Testlink: ?trophy gibt dem Helden das Medusenhaupt
+    if (new URLSearchParams(window.location.search).has('trophy')) this.hero.trophies.push('medusaHead');
     this.createInventory();
     this.updateHud();
 
@@ -92,7 +109,7 @@ export class GameScene extends Phaser.Scene {
       this.restoreSave(resume);
       this.announce(`Weiter geht's: ${this.waveIndex} von ${this.waves.length} Wellen geschafft. Bauphase!`);
     } else {
-      clearSave(); // ein neues Spiel ersetzt den alten Spielstand
+      if (!this.testRun) clearSave(); // ein neues Spiel ersetzt den alten Spielstand
       this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
     }
     this.startAutotest();
@@ -383,6 +400,7 @@ export class GameScene extends Phaser.Scene {
     this.gold = save.gold;
     this.lives = save.lives;
     this.waveIndex = save.waveIndex;
+    this.hero.trophies = [...(save.hero.trophies || [])];
     this.godCooldowns = save.godCooldowns || [0, 0];
     this.seenTypes = new Set(save.seenTypes || []);
 
@@ -690,7 +708,7 @@ export class GameScene extends Phaser.Scene {
     this.shop = new Shop(this);
 
     // Leiste mit den Fächern über der Heldenleiste: 4 Ausrüstung, 2 Tränke
-    this.add.rectangle(355, 620, 254, 42, 0x14100d, 0.85).setStrokeStyle(2, 0x3e2f24).setDepth(40);
+    this.invBack = this.add.rectangle(355, 620, 254, 42, 0x14100d, 0.85).setStrokeStyle(2, 0x3e2f24).setDepth(40);
     const makeSlot = (x, onClick) => {
       const rect = this.add
         .rectangle(x, 620, 34, 34, 0x2a2017)
@@ -732,6 +750,13 @@ export class GameScene extends Phaser.Scene {
     });
     this.input.keyboard.on('keydown-ONE', () => this.usePotion(0));
     this.input.keyboard.on('keydown-TWO', () => this.usePotion(1));
+
+    // Fach für Belohnungen von Bossen (Medusenhaupt, Taste R), erscheint erst, wenn man eines hat
+    this.trophySlot = makeSlot(500, () => this.useMedusaHead());
+    this.trophySlot.key = this.add
+      .text(485, 605, 'R', { fontFamily: FONT, fontSize: '11px', color: '#b8ff80' })
+      .setDepth(43);
+    this.input.keyboard.on('keydown-R', () => this.useMedusaHead());
     this.updateInventory();
   }
 
@@ -764,6 +789,16 @@ export class GameScene extends Phaser.Scene {
       const aimingHere = this.aiming && this.aiming.kind === 'item' && this.aiming.index === i;
       slot.rect.setStrokeStyle(2, aimingHere ? 0xffffff : p ? 0x5b9bd8 : 0x4a3a2c);
     });
+    // Belohnungs-Fach (Medusenhaupt): nur sichtbar, wenn man es hat; blass, wenn in dieser Welle schon benutzt
+    const head = hero.trophies.includes('medusaHead');
+    const ts = this.trophySlot;
+    for (const part of [ts.rect, ts.icon, ts.key]) part.setVisible(head);
+    if (head) {
+      ts.icon.setTexture(trophyIconKey('medusaHead')).setAlpha(hero.headUsed ? 0.35 : 1);
+      ts.rect.setStrokeStyle(2, hero.headUsed ? 0x4a3a2c : 0x9dff5a);
+    }
+    this.invBack.setSize(head ? 300 : 254, 42).setPosition(head ? 378 : 355, 620);
+    this.invBack.setOrigin(0.5);
     const build = this.phase === 'build' && this.state === 'playing';
     this.shopButton.setVisible(build);
     this.shopButtonText.setVisible(build);
@@ -1315,13 +1350,19 @@ export class GameScene extends Phaser.Scene {
     this.shop.close();
     this.rallyMode = null;
     this.hideRange();
-    saveGame(this); // auch die Käufe aus der Bauphase festhalten (verliert man die Welle, geht es hier weiter)
+    if (!this.testRun) saveGame(this); // auch die Käufe aus der Bauphase festhalten (verliert man die Welle, geht es hier weiter)
     this.phase = 'wave';
     this.updateInventory();
 
     // Aus den Gruppen der Welle eine Liste machen: welcher Gegner, nach welcher Wartezeit
     const wave = this.waves[this.waveIndex];
+    this.hero.headUsed = false; // Medusenhaupt: einmal pro Welle
     for (const group of wave) {
+      // Besondere Ereignisse (z. B. Medusa schaut als Vorbote vorbei) statt Gegnern
+      if (group.event) {
+        this.spawnQueue.push({ event: group.event, wait: group.gap });
+        continue;
+      }
       // Schwierigkeit: mehr Gegner pro Gruppe (Bosse bleiben einzeln)
       const count = ENEMIES[group.type].boss ? group.count : Math.max(1, Math.round(group.count * this.diff.count));
       for (let i = 0; i < count; i++) {
@@ -1340,20 +1381,154 @@ export class GameScene extends Phaser.Scene {
     if (this.spawnTimer > 0) return;
 
     const next = this.spawnQueue.shift();
-    const base = ENEMIES[next.type];
-    // Schwierigkeit: mehr Schaden (Nah- und Fernkampf) und mehr Leben
-    const stats = {
-      ...base,
-      damage: base.damage * this.diff.damage,
-      ranged: base.ranged && { ...base.ranged, damage: base.ranged.damage * this.diff.damage },
-    };
-    const healthFactor = (1 + (this.diff.growth ?? WAVE_HEALTH_GROWTH) * (this.waveIndex - 1)) * this.diff.health;
-    this.enemies.push(new Enemy(this, stats, this.map.path, healthFactor));
     this.spawnTimer = next.wait;
+    if (next.event) {
+      this[next.event]();
+      return;
+    }
+    const stats = this.scaledStats(next.type);
+    const Kind = stats.kind === 'medusa' ? Medusa : Enemy;
+    this.enemies.push(new Kind(this, stats, this.map.path, this.healthFactorNow()));
     if (!this.seenTypes.has(next.type)) {
       this.seenTypes.add(next.type);
       if (stats.intro) this.announce(stats.intro, stats.boss);
     }
+  }
+
+  // Werte eines Gegners mit der Schwierigkeit: mehr Schaden (Nah- und Fernkampf, Gift)
+  scaledStats(type) {
+    const base = ENEMIES[type];
+    const dmg = this.diff.damage;
+    return {
+      ...base,
+      damage: base.damage * dmg,
+      ranged: base.ranged && { ...base.ranged, damage: base.ranged.damage * dmg },
+      poison: base.poison && { ...base.poison, dps: base.poison.dps * dmg },
+    };
+  }
+
+  // Wie viel zäher die Gegner in dieser Welle sind (spätere Wellen und Schwierigkeit)
+  healthFactorNow() {
+    return (1 + (this.diff.growth ?? WAVE_HEALTH_GROWTH) * (this.waveIndex - 1)) * this.diff.health;
+  }
+
+  // Zusätzliche Gegner mitten auf dem Weg, z. B. Schlangen aus Medusas Haar
+  spawnMinions(type, from, count) {
+    const stats = this.scaledStats(type);
+    for (let i = 0; i < count; i++) {
+      const e = new Enemy(this, stats, this.map.path, this.healthFactorNow());
+      e.placeAt(from, 14 + i * 12);
+      this.enemies.push(e);
+    }
+    particles(this, from.x, from.y - 40, {
+      texture: 'fx-smoke', count: 8, speed: [20, 60], life: 500, tint: [0x4e9a3e, 0x2f6a2a], alpha: [0.7, 0], depth: 27,
+    });
+    if (!this.seenTypes.has(type)) {
+      this.seenTypes.add(type);
+      if (stats.intro) this.announce(stats.intro);
+    }
+  }
+
+  // Vorbote (Welle 5 auf dem Bergpass): Medusa erscheint kurz oben, versteinert einen Turm und verschwindet
+  medusaOmen() {
+    const perch = this.map.medusaPerch || { x: 640, y: 150 };
+    const g = ENEMIES.medusa.gaze;
+    this.announce('Medusa beobachtet euch …', true);
+    const img = this.add.image(perch.x, perch.y, 'enemy-medusa').setDepth(24).setAlpha(0);
+    const eyes = this.add.circle(perch.x + 2.5, perch.y - 16, 3, 0x9dff5a, 0).setDepth(26).setBlendMode(Phaser.BlendModes.ADD);
+    const smoke = () =>
+      particles(this, perch.x, perch.y + 10, {
+        texture: 'fx-smoke', count: 12, speed: [20, 70], life: 700, tint: [0x4e9a3e, 0x2f6a2a], scale: [1.2, 2.2], alpha: [0.7, 0], depth: 25,
+      });
+    smoke();
+    this.tweens.add({ targets: img, alpha: 1, duration: 600 });
+    // Augen laden sich auf, dann trifft der Blick den nächsten Turm
+    this.tweens.add({ targets: eyes, alpha: 1, radius: 8, delay: 700, duration: g.warn });
+    this.time.delayedCall(700 + g.warn, () => {
+      let best = null;
+      for (const t of this.towers) {
+        if (!t.petrify) continue;
+        if (!best || Math.hypot(t.x - perch.x, t.y - perch.y) < Math.hypot(best.x - perch.x, best.y - perch.y)) best = t;
+      }
+      if (best) {
+        img.setFlipX(best.x < perch.x);
+        best.petrify(8000);
+        this.gazeFlash({ x: eyes.x, y: eyes.y }, { x: best.x, y: best.y - 30 });
+        this.floatText(best.x, best.y - 70, 'Versteinert!', '#d8d4c8');
+      }
+      this.floatText(perch.x, perch.y - 50, 'Hsssss …', '#b8ff80');
+    });
+    this.time.delayedCall(1500 + g.warn + 900, () => {
+      smoke();
+      this.tweens.add({ targets: [img, eyes], alpha: 0, duration: 500, onComplete: () => (img.destroy(), eyes.destroy()) });
+    });
+  }
+
+  // Grüner Strahl des Blicks (beim Spiegeln golden)
+  gazeFlash(from, to, color = 0x9dff5a) {
+    const g = this.add.graphics().setDepth(29);
+    g.lineStyle(6, color, 0.9).lineBetween(from.x, from.y, to.x, to.y);
+    g.lineStyle(2, 0xffffff, 1).lineBetween(from.x, from.y, to.x, to.y);
+    this.tweens.add({ targets: g, alpha: 0, duration: 400, onComplete: () => g.destroy() });
+  }
+
+  // Der Kegel blitzt hell auf, wenn der Blick trifft
+  gazeCone(x, y, angle, range, half, color = 0x9dff5a) {
+    const g = this.add.graphics().setDepth(8);
+    g.fillStyle(color, 0.55).slice(x, y, range, angle - half, angle + half, false).fillPath();
+    this.tweens.add({ targets: g, alpha: 0, duration: 450, onComplete: () => g.destroy() });
+  }
+
+  // Schlangenbiss: kleine grüne Giftbläschen
+  snakeBite(unit) {
+    particles(this, unit.x, unit.y - 12, {
+      texture: 'fx-spark', count: 4, speed: [10, 40], angle: [240, 300], life: 450, tint: [0x9dff5a, 0x4e9a3e], scale: [0.9, 0.2],
+    });
+  }
+
+  // ---------- Belohnungen von Bossen ----------
+
+  grantTrophy(id) {
+    const hero = this.hero;
+    if (hero.trophies.includes(id)) return;
+    hero.trophies.push(id);
+    const t = TROPHIES[id];
+    this.announce(`Du hast das ${t.name} erbeutet! Taste ${t.key}: einmal pro Welle`, true);
+    this.updateInventory();
+  }
+
+  // Medusenhaupt (Taste R): alle Gegner im Kegel vor dem Helden (Richtung Maus) werden zu Stein
+  useMedusaHead() {
+    if (this.state !== 'playing' || this.paused) return;
+    const hero = this.hero;
+    if (!hero.trophies.includes('medusaHead')) return;
+    const x = this.trophySlot.rect.x;
+    if (this.phase !== 'wave') return this.floatText(x, 590, 'Das Medusenhaupt wirkt nur in einer Welle', '#ff8a7a');
+    if (hero.headUsed) return this.floatText(x, 590, 'In dieser Welle schon eingesetzt', '#ff8a7a');
+    if (hero.dead || hero.stoneTimer > 0) return;
+    const t = TROPHIES.medusaHead;
+    const p = this.input.activePointer;
+    const angle = Math.atan2(p.worldY - hero.y, p.worldX - hero.x);
+    const half = Phaser.Math.DegToRad(t.angle / 2);
+    let hit = 0;
+    for (const e of this.enemies) {
+      if (!e.targetable) continue;
+      const d = Math.hypot(e.x - hero.x, e.y - hero.y);
+      const diff = Phaser.Math.Angle.Wrap(Math.atan2(e.y - hero.y, e.x - hero.x) - angle);
+      if (d > t.range || Math.abs(diff) > half) continue;
+      e.petrify(t.stone);
+      hit += 1;
+    }
+    hero.headUsed = true;
+    hero.anim.strike(300);
+    this.gazeCone(hero.x, hero.y, angle, t.range, half);
+    this.floatText(hero.x, hero.y - 50, hit ? `Medusenhaupt! ${hit} zu Stein` : 'Medusenhaupt!', '#b8ff80');
+    this.updateInventory();
+  }
+
+  // Gibt es dieses Ausrüstungsteil schon beim Händler? (manche erst ab einer späteren Karte)
+  gearAvailable(id) {
+    return (GEAR[id].fromMap || 1) <= this.mapNumber || this.testMedusa;
   }
 
   // Alle Gegner der Welle sind besiegt oder durch: zurück in die Bauphase
@@ -1366,7 +1541,7 @@ export class GameScene extends Phaser.Scene {
     this.stopAiming();
     this.hero.restoreForBuildPhase();
     this.announce(`Welle ${this.waveIndex} geschafft! Bauphase: Baue, rüste nach oder besuche den Händler`);
-    saveGame(this); // nach jeder geschafften Welle speichern
+    if (!this.testRun) saveGame(this); // nach jeder geschafften Welle speichern
     this.updateHud();
     this.updateInventory();
   }
@@ -1401,17 +1576,18 @@ export class GameScene extends Phaser.Scene {
 
   // Zentauren werfen Speere auf Hopliten und den Helden
   fireEnemySpear(enemy, soldier, damage) {
-    const look = { shape: 'arrow', key: 'fx-javelin', speed: 450 };
+    const look = { shape: 'arrow', key: enemy.stats.ranged.key || 'fx-javelin', speed: 450, from: enemy };
     this.projectiles.push(new Projectile(this, enemy.x, enemy.drawY, soldier, damage, look));
   }
 
   // Alle Hopliten und der Held, solange sie leben (für Speerwürfe und den Ägis-Schild)
   allSoldiers() {
     const result = [];
-    if (this.hero && !this.hero.dead) result.push(this.hero);
+    // Versteinerte zählen nicht: Sie kämpfen nicht und werden nicht getroffen
+    if (this.hero && !this.hero.dead && !(this.hero.stoneTimer > 0)) result.push(this.hero);
     for (const group of [...this.towers, ...this.warBands]) {
       if (!group.soldiers) continue;
-      for (const s of group.soldiers) if (!s.dead) result.push(s);
+      for (const s of group.soldiers) if (!s.dead && !(s.stoneTimer > 0)) result.push(s);
     }
     return result;
   }
@@ -1758,6 +1934,7 @@ export class GameScene extends Phaser.Scene {
         // Erfahrung für den Helden, wenn er in der Nähe war
         if (dist <= XP_RADIUS) hero.gainXp(enemy.stats.reward * XP_FACTOR);
         if (dist <= 150) hero.onNearbyKill();
+        if (enemy.onDefeat) enemy.onDefeat();
         enemy.destroy();
         return false;
       }
@@ -1790,7 +1967,7 @@ export class GameScene extends Phaser.Scene {
     this.state = won ? 'won' : 'lost';
     // Sieg: Karte fertig, Spielstand weg. Niederlage: der Stand nach der letzten geschafften Welle bleibt,
     // so kann man auf dem Startbildschirm mit «Weiterspielen» die verlorene Welle nochmals versuchen.
-    if (won) clearSave();
+    if (won && !this.testRun) clearSave();
     this.menu.close();
     this.shop.close();
     this.stopAiming();

@@ -78,9 +78,31 @@ export const GEAR = {
     values: [0.1, 0.16, 0.23, 0.3],
     legendary: 'Jeder 4. Angriff macht doppelten Schaden.',
   },
+  // ab Karte 2 beim Händler (fromMap)
+  mirror: {
+    name: 'Spiegelschild',
+    icon: '🪞',
+    stat: 'armor',
+    values: [0.12, 0.17, 0.23, 0.3],
+    fromMap: 2,
+    special: 'Wirft Medusas Blick zurück: Sie wird selbst 3 s zu Stein.',
+    legendary: 'Pfeile und Speere von Gegnern prallen ab und fliegen zum Schützen zurück.',
+  },
 };
 
-export const GEAR_ORDER = ['sword', 'hoplon', 'boots', 'belt', 'amulet', 'fleece', 'laurel', 'string'];
+export const GEAR_ORDER = ['sword', 'hoplon', 'boots', 'belt', 'amulet', 'fleece', 'laurel', 'string', 'mirror'];
+
+// Belohnungen von Bossen: bleiben über alle Karten, eigenes Fach neben den Tränken
+export const TROPHIES = {
+  medusaHead: {
+    name: 'Medusenhaupt',
+    key: 'R',
+    stone: 3000, // so lange werden die Gegner zu Stein (Bosse halb so lange)
+    range: 200,
+    angle: 70, // Öffnung des Kegels in Grad
+    desc: 'Taste R, einmal pro Welle: Alle Gegner vor dem Helden (Richtung Maus) werden 3 s zu Stein.',
+  },
+};
 
 // So wird ein Bonus im Laden angezeigt
 export function statText(stat, v) {
