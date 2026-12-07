@@ -34,7 +34,7 @@ export class Soldier {
 
     // Pixel-Figur: Hoplit der Kaserne oder (bei soldierColor) roter Krieger des Ares
     this.shadow = scene.add.ellipse(this.x, this.y + 9, 16, 6, 0x000000, 0.25).setDepth(12);
-    this.body = scene.add.image(this.x, this.y, barracks.soldierColor ? 'unit-ares' : 'unit-hoplite').setDepth(13);
+    this.body = scene.add.image(this.x, this.y, this.lookKey()).setDepth(13);
     this.lastX = this.x;
     this.lastY = this.y;
     this.anim = new Animator(this.body, this.body.texture.key);
@@ -43,6 +43,12 @@ export class Soldier {
     this.kickX = 0;
     this.barBack = scene.add.rectangle(this.x - 11, this.y - 16, 22, 4, 0x000000).setOrigin(0, 0.5).setDepth(14);
     this.bar = scene.add.rectangle(this.x - 11, this.y - 16, 22, 4, 0x6fd16f).setOrigin(0, 0.5).setDepth(15);
+  }
+
+  // Aussehen: Krieger des Ares, sonst Hoplit je nach Stufe der Kaserne (I Rekrut, II Bronze, III Elite)
+  lookKey() {
+    if (this.barracks.soldierColor) return 'unit-ares';
+    return `unit-hoplite-${Math.min(2, this.barracks.level || 0)}`;
   }
 
   get stats() {
@@ -171,6 +177,7 @@ export class Soldier {
 
   // Beim Ausbauen der Kaserne werden die Hopliten stärker und geheilt
   applyLevel() {
+    this.anim.setKey(this.lookKey());
     this.maxHealth = this.stats.health;
     if (!this.dead) this.health = this.maxHealth;
     this.draw();

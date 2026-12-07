@@ -856,14 +856,18 @@ function drawHoplite(colors) {
       skirt: colors.cloth,
       pteruges: true,
       legs: '#e0a878',
-      greaves: colors.armor,
+      greaves: colors.greaves === false ? null : colors.armor,
       boots: '#5a3a1e',
       behind: (p, pose) => {
+        if (!colors.cape) return;
         const f = pose.step ? -1 : 0; // Umhang weht beim Laufen
         p.rect(6 + f, 14, 4, 12, colors.cape);
         p.rect(6 + f, 14, 1, 12, lighten(colors.cape, 0.2));
       },
-      head: (p) => helmet(p, colors.helmet, colors.crest),
+      head: (p) => {
+        helmet(p, colors.helmet, colors.crest);
+        if (colors.shine) p.px(12, 4, '#fff8d8'); // Glanz auf dem polierten Helm
+      },
       overBody: (p) =>
         roundShield(p, 9, 20, 6.5, colors.shield, (x, y) => {
           p.ellipse(x - 1, y - 1, 2.2, 2.2, colors.emblem);
@@ -873,6 +877,16 @@ function drawHoplite(colors) {
     });
 }
 
+// Hopliten der Kaserne, je nach Stufe der Kaserne prächtiger:
+// Stufe I Rekruten (Leinenpanzer, Lederkappe, Holzschild), II Bronze, III Elite in Gold
+const RECRUIT_COLORS = {
+  armor: '#cdb98e', helmet: '#8a6a3a', crest: null, cloth: '#d8ccb0', belt: '#6a4a2a',
+  cape: null, shield: '#8a5a2e', emblem: '#b07a44', greaves: false,
+};
+const ELITE_COLORS = {
+  armor: '#f0c850', helmet: '#f0c850', crest: '#f4f1ea', cloth: '#f4f1ea', belt: '#2c4f9e',
+  cape: '#2c4f9e', shield: '#f0c850', emblem: '#2c4f9e', shine: true,
+};
 const HOPLITE_COLORS = {
   armor: '#d9a63a', helmet: '#d9a63a', crest: '#c0392b', cloth: '#f4f1ea', belt: '#8a6a3a',
   cape: '#a8261e', shield: '#c9a227', emblem: '#8a1a24',
@@ -933,7 +947,9 @@ export function createUnitTextures(scene) {
   figure(scene, 'hero-athene', drawAthene);
   figure(scene, 'hero-yannick', drawYannick);
 
-  figure(scene, 'unit-hoplite', drawHoplite(HOPLITE_COLORS));
+  figure(scene, 'unit-hoplite-0', drawHoplite(RECRUIT_COLORS));
+  figure(scene, 'unit-hoplite-1', drawHoplite(HOPLITE_COLORS));
+  figure(scene, 'unit-hoplite-2', drawHoplite(ELITE_COLORS));
   figure(scene, 'unit-ares', drawHoplite(ARES_COLORS));
   makeTexture(scene, 'tower-archer-man', 13, 14, drawTowerArcher, FINE);
 }

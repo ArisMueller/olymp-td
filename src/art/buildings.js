@@ -150,53 +150,92 @@ function templeTower(level) {
   };
 }
 
+// Kaserne als flacher Übungsplatz (so stehen die Hopliten dahinter nie auf einem Dach).
+// Stufe I: einfacher Platz mit Holzpfählen und Strohdach, II: Palisade, rotes Dach, Fahne,
+// III: Steinmauer mit Bronzeschilden, goldverziertes Dach, zwei Fahnen.
 function barracksTower(level) {
+  const RED = '#c0392b';
+  const GOLD = '#e9c25a';
+  // Fahne an einem Mast; dir = -1 weht nach links (damit sie am rechten Rand nicht abgeschnitten wird)
+  const flag = (p, x, top, dir = 1) => {
+    const fx = dir > 0 ? x + 1 : x - 6;
+    p.rect(x, top, 1, 34 - top, WOOD.dark);
+    p.rect(fx, top + 1, 6, 4, RED);
+    p.rect(dir > 0 ? fx : fx + 2, top + 5, 4, 1, RED);
+    p.rect(fx, top + 1, 6, 1, lighten(RED, 0.3));
+    if (level === 2) p.px(x, top - 1, GOLD);
+  };
+  const shield = (p, x, y) => {
+    p.ellipse(x, y, 2.5, 2.5, '#c9a227');
+    p.px(x - 1, y - 1, '#f0d77a');
+    p.px(x, y, '#8a1a24');
+  };
   return (p) => {
-    const plaster = level === 2 ? '#b8ae98' : '#e8dcc4';
-    const plasterShade = level === 2 ? '#8a806c' : '#c9b99c';
-    const roof = '#b5523a';
-    const roofLight = '#d0704f';
-    const roofDark = '#7e3424';
-    p.ellipse(18, 40, 16, 4, 'rgba(0,0,0,0.25)');
-    const top = level === 0 ? 22 : 18;
-    // Hauswand mit rechter Seite
-    skewBox(p, 4, top, 26, 39 - top, 5, plaster, roof, plasterShade);
-    if (level === 2) {
-      // Steinfugen
-      for (let y = top + 3; y < 39; y += 4) p.rect(4, y, 26, 1, '#6e6656');
+    p.ellipse(18, 40, 17, 4, 'rgba(0,0,0,0.25)');
+    // Sandplatz
+    p.ellipse(18, 33, 16, 7, '#d9c08a');
+    p.ellipse(18, 32, 14, 5, '#e6d2a0');
+
+    // Einfassung hinten
+    if (level === 0) {
+      // ein paar Holzpfähle mit Seil
+      for (let x = 3; x < 34; x += 5) {
+        const y = 27 + Math.round(Math.abs(x - 18) / 4);
+        p.rect(x, y, 2, 5, WOOD.mid);
+        p.rect(x + 1, y, 1, 5, WOOD.dark);
+      }
+      p.line(3, 29, 33, 29, '#c9b48a');
+    } else if (level === 1) {
+      // Palisade aus spitzen Pfählen
+      for (let x = 2; x < 34; x += 2) {
+        const y = 25 + Math.round(Math.abs(x - 18) / 4);
+        p.rect(x, y, 2, 7, x % 4 ? WOOD.mid : WOOD.light);
+        p.px(x, y - 1, WOOD.mid);
+        p.rect(x + 1, y, 1, 7, WOOD.dark);
+      }
+      p.rect(2, 29, 32, 1, WOOD.dark);
+    } else {
+      // niedrige Steinmauer mit Bronzeschilden
+      p.rect(2, 25, 32, 7, STONE.mid);
+      p.rect(2, 24, 32, 2, STONE.top);
+      p.rect(2, 25, 2, 7, STONE.light);
+      p.rect(32, 25, 2, 7, STONE.dark);
+      for (let y = 28; y < 32; y += 3) p.rect(2, y, 32, 1, STONE.mortar);
+      for (let x = 4; x < 32; x += 4) p.rect(x, 22, 2, 2, STONE.top); // Zinnen
+      shield(p, 18, 28);
+      shield(p, 26, 28);
     }
-    // Ziegeldach (oben)
-    for (let i = 1; i <= 5; i++) {
-      const dx = Math.floor(i / 2);
-      p.rect(4 + dx, top - i, 26, 1, i % 2 ? roofLight : roof);
+
+    // Unterstand links: Schrägdach auf zwei Pfosten
+    const roofA = level === 0 ? '#c9a24a' : RED; // Stroh oder rotes Tuch
+    const roofB = level === 0 ? '#a8843a' : '#a8432e';
+    p.rect(4, 26, 1, 9, WOOD.dark);
+    p.rect(12, 28, 1, 7, WOOD.dark);
+    for (let i = 0; i < 4; i++) p.rect(3 + i, 24 + i, 11, 1, i % 2 ? roofB : roofA);
+    if (level === 2) p.rect(6, 28, 11, 1, GOLD); // goldene Borte
+    p.rect(5, 30, 7, 5, '#4a3424');
+    if (level >= 1) shield(p, 8, 32);
+
+    // Waffenständer mit Speeren (mehr und schönere Speere bei höherer Stufe)
+    const spears = [2, 4, 4][level];
+    p.rect(16, 31, 2 * spears, 1, WOOD.dark);
+    for (let i = 0; i < spears; i++) {
+      const x = 17 + i * 2;
+      p.rect(x, 22, 1, 13, WOOD.mid);
+      p.rect(x, 20, 1, 2, level === 2 ? GOLD : '#cfd4dc');
     }
-    p.rect(4, top - 6, 29, 2, roofDark); // Giebelkante hinten
-    p.rect(3, top, 28, 1, roofDark); // Dachrand vorne
-    // Tür
-    p.rect(14, 30, 7, 9, '#4a2e1a');
-    p.rect(15, 29, 5, 1, '#4a2e1a');
-    p.px(19, 34, '#e9c25a');
-    // Bronzeschilde an der Wand
-    const shields = level === 0 ? [9, 26] : [8, 26];
-    for (const x of shields) {
-      p.ellipse(x, 31, 3, 3, '#c9a227');
-      p.ellipse(x, 31, 1, 1, '#8a1a24');
-    }
-    if (level >= 1) {
-      // Fenster und rote Fahne
-      p.rect(8, top + 4, 3, 3, '#4a2e1a');
-      p.rect(24, top + 4, 3, 3, '#4a2e1a');
-      p.rect(33, 2, 1, top + 2, WOOD.dark);
-      p.rect(28, 3, 5, 5, '#c0392b');
-      p.rect(29, 8, 3, 1, '#c0392b');
-    }
-    if (level === 2) {
-      // Zinnen auf dem Dachrand und zweite Fahne
-      for (let x = 4; x < 30; x += 4) p.rect(x, top - 2, 2, 2, '#cfc6b0');
-      p.rect(2, 2, 1, top + 2, WOOD.dark);
-      p.rect(3, 3, 5, 5, '#c0392b');
-      p.rect(4, 8, 3, 1, '#c0392b');
-    }
+
+    // Strohpuppe zum Üben
+    p.rect(29, 28, 1, 8, WOOD.dark);
+    p.rect(26, 29, 7, 1, WOOD.mid);
+    p.ellipse(29.5, 26, 2.5, 2.5, '#e2c35a');
+    p.ellipse(29.5, 31, 2, 3, '#d4b24a');
+    p.px(29, 31, RED);
+    if (level === 2) p.rect(28, 23, 3, 1, '#9aa0a8'); // Helm auf der Puppe
+
+    // Fahnen
+    if (level >= 1) flag(p, 34, 14, -1);
+    if (level === 2) flag(p, 1, 12);
   };
 }
 
