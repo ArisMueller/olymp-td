@@ -298,15 +298,25 @@ function placeDecorations(scene, map, kinds) {
       .setScale(1.1)
       .setAlpha(0.35)
       .setDepth(1.3);
+    // Die Flamme wechselt ruhig ihr Bild, das Licht pulsiert sanft (kein Blinken)
     let f = Math.floor(rand() * 3);
     scene.time.addEvent({
-      delay: 110 + rand() * 60,
+      delay: 240 + rand() * 80,
       loop: true,
       callback: () => {
-        f = (f + 1 + Math.floor(Math.random() * 2)) % 3;
+        f = (f + 1) % 3;
         torch.setTexture(`m3-torch-${f}`);
-        glow.setAlpha(0.28 + Math.random() * 0.14).setScale(1 + Math.random() * 0.15);
       },
+    });
+    scene.tweens.add({
+      targets: glow,
+      alpha: 0.4,
+      scale: 1.16,
+      duration: 1100 + rand() * 600,
+      delay: rand() * 1000,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
     });
   }
 

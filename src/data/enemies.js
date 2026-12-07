@@ -172,6 +172,61 @@ export const ENEMIES = {
     intro: 'Schattengeister: Magie wirkt kaum, aber Pfeile und Hopliten treffen sie',
   },
 
+  // ---------- Neue Gegner im Labyrinth (Karte 3) ----------
+
+  // Stierkrieger: stürmt auf den ersten Hopliten los und wirft ihn um, dann kämpft er normal
+  bullman: {
+    sprite: 'bullman', // Bild in art/foes3.js
+    name: 'Stierkrieger',
+    health: 210,
+    speed: 50,
+    reward: 24,
+    damage: 12,
+    attackDelay: 1300,
+    size: 28,
+    color: 0x6a4028,
+    armor: 0.35,
+    blunt: true,
+    // Ansturm: sieht er Hopliten näher als range, rennt er boost-mal so schnell los (höchstens time ms);
+    // der erste, den er erreicht, liegt knock ms am Boden. Nach again ms kann er wieder stürmen.
+    charge: { range: 120, boost: 2.6, time: 1600, knock: 2000, again: 7000 },
+    intro: 'Stierkrieger: stürmen los und werfen deine Hopliten um',
+  },
+
+  // Bleiche Höhlenspinne: spinnt Türme ein, die dann langsamer schiessen
+  spider: {
+    sprite: 'spider', // Bild in art/foes3.js
+    name: 'Höhlenspinne',
+    health: 48,
+    speed: 88,
+    reward: 9,
+    damage: 4,
+    attackDelay: 800,
+    size: 20,
+    color: 0xd4cebe,
+    // Netz: bleibt kurz stehen und schiesst auf einen Turm näher als range;
+    // der Turm schiesst duration ms lang nur noch slow-mal so schnell. Erstes Netz nach first ms, dann alle every ms.
+    web: { range: 150, first: 1500, every: 7000, duration: 4000, slow: 0.5 },
+    intro: 'Höhlenspinnen: spinnen deine Türme ein, dann schiessen sie halb so schnell',
+  },
+
+  // Bronzekäfer des Daidalos: schnell, in Gruppen; zerbricht einer, sprühen Funken auf Hopliten
+  beetle: {
+    sprite: 'beetle', // Bild in art/foes3.js
+    name: 'Bronzekäfer',
+    health: 26,
+    speed: 112,
+    reward: 4,
+    damage: 3,
+    attackDelay: 900,
+    size: 14,
+    color: 0xd09850,
+    armor: 0.3,
+    // Funken beim Zerbrechen: damage Schaden für Hopliten und Held näher als radius
+    sparks: { radius: 46, damage: 6 },
+    intro: 'Bronzekäfer: schnell und in Gruppen. Zerbricht einer, sprühen Funken auf deine Hopliten',
+  },
+
   // Medusa, Boss vom Bergpass (Karte 2). Ihre Fähigkeiten stehen in objects/Medusa.js.
   medusa: {
     sprite: 'medusa', // Bild in art/medusa.js

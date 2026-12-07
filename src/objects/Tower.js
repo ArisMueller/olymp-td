@@ -13,6 +13,9 @@ export class Tower extends Building {
     this.cooldown = 0;
     this.buffTimer = 0;
     this.stoneTimer = 0; // von Medusas Blick versteinert: schiesst nicht
+    this.webTimer = 0; // von einer Höhlenspinne eingesponnen: schiesst langsamer
+    this.webSlow = 1;
+    this.webImg = null;
     // Bogenschützen-Turm: kleiner Schütze oben, der sich zum Ziel dreht
     if (type === 'archer') {
       this.archer = scene.add.image(x, 0, 'tower-archer-man').setOrigin(0.5, 1).setDepth(this.base.depth + 0.001);
@@ -33,6 +36,7 @@ export class Tower extends Building {
   destroy() {
     super.destroy();
     if (this.archer) this.archer.destroy();
+    if (this.webImg) this.webImg.destroy();
   }
 
   get range() {
@@ -40,7 +44,19 @@ export class Tower extends Building {
   }
 
   get fireDelay() {
-    return this.stats.fireDelay / (this.buffTimer > 0 ? BUFF_SPEED : 1);
+    return this.stats.fireDelay / (this.buffTimer > 0 ? BUFF_SPEED : 1) / (this.webTimer > 0 ? this.webSlow : 1);
+  }
+
+  // Höhlenspinne: der Turm wird eingesponnen und schiesst ms lang nur slow-mal so schnell
+  web(ms, slow) {
+    this.webTimer = Math.max(this.webTimer, ms);
+    this.webSlow = slow;
+    if (!this.webImg) {
+      this.webImg = this.scene.add.image(this.x, this.y - 22, 'fx-web').setDepth(this.base.depth + 0.002);
+    }
+    this.scene.tweens.killTweensOf(this.webImg);
+    this.webImg.setVisible(true).setAlpha(0).setScale(0.5);
+    this.scene.tweens.add({ targets: this.webImg, alpha: 0.9, scale: 1, duration: 200, ease: 'Back.easeOut' });
   }
 
   applyBuff(ms) {
@@ -63,6 +79,13 @@ export class Tower extends Building {
   }
 
   update(delta, enemies) {
+    if (this.webTimer > 0) {
+      this.webTimer -= delta;
+      if (this.webTimer <= 0 && this.webImg) {
+        const img = this.webImg;
+        this.scene.tweens.add({ targets: img, alpha: 0, duration: 300, onComplete: () => img.setVisible(false) });
+      }
+    }
     if (this.stoneTimer > 0) {
       this.stoneTimer -= delta;
       if (this.stoneTimer <= 0) {

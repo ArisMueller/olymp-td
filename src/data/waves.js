@@ -68,54 +68,78 @@ export const WAVES_MAP1 = [
 // Die Wellen der Karte 2 (Bergpass), 10 Wellen.
 // Neue Gegner: Schatten-Hopliten (Welle 2), Stymphalische Vögel (Welle 3), Steinwächter (Welle 4).
 // In Welle 5 zeigt sich Medusa kurz als Vorbote, in Welle 10 kommt sie selbst.
-// Karte 3 (Labyrinth): VORLÄUFIG mit bekannten Gegnern. Die neuen Gegner (Stierkrieger, Höhlenspinnen,
-// Bronzekäfer) und der Minotaurus kommen, wenn ihr Aussehen und ihre Fähigkeiten gewählt sind.
-// Die Gegner kommen abwechselnd durch den oberen und den unteren Eingang.
+// (WAVES_MAP2 steht weiter unten)
+// Die Wellen der Karte 3 (Labyrinth), 10 Wellen. Gegner kommen abwechselnd durch den oberen und den
+// unteren Eingang; path: 0 (oben) oder 1 (unten) schickt eine ganze Gruppe durch denselben Eingang.
+// Neue Gegner: Höhlenspinnen (Welle 1), Bronzekäfer in Gruppen von 6 bis 8 (Welle 2), Stierkrieger (Welle 3).
+// Der Minotaurus (Welle 10) kommt, wenn seine Fähigkeiten gewählt sind; bis dahin vorläufig ohne Boss.
 export const WAVES_MAP3 = [
+  // 1: Aufwärmen, die ersten Spinnen
   [
-    { type: 'soldier', count: 12, gap: 600 },
-    { type: 'satyr', count: 10, gap: 400 },
+    { type: 'soldier', count: 10, gap: 650 },
+    { type: 'spider', count: 6, gap: 900 },
   ],
+  // 2: Bronzekäfer, je eine Gruppe pro Eingang
   [
-    { type: 'shade', count: 8, gap: 900 },
-    { type: 'skeleton', count: 10, gap: 500 },
+    { type: 'satyr', count: 8, gap: 450 },
+    { type: 'beetle', count: 7, gap: 180, path: 0 },
+    { type: 'skeleton', count: 6, gap: 600 },
+    { type: 'beetle', count: 7, gap: 180, path: 1 },
   ],
+  // 3: Stierkrieger stürmen
   [
-    { type: 'crane', count: 14, gap: 220 },
+    { type: 'soldier', count: 8, gap: 500 },
+    { type: 'bullman', count: 4, gap: 1800 },
+    { type: 'spider', count: 6, gap: 700 },
+  ],
+  // 4
+  [
+    { type: 'shade', count: 8, gap: 800 },
+    { type: 'beetle', count: 8, gap: 170, path: 1 },
+    { type: 'bullman', count: 4, gap: 1500 },
+    { type: 'beetle', count: 8, gap: 170, path: 0 },
+  ],
+  // 5: viele Spinnen, Türme werden eingesponnen
+  [
+    { type: 'spider', count: 12, gap: 550 },
     { type: 'hoplite', count: 6, gap: 1000 },
+    { type: 'harpy', count: 6, gap: 700 },
   ],
+  // 6
   [
-    { type: 'golem', count: 4, gap: 1800 },
-    { type: 'satyr', count: 14, gap: 350 },
+    { type: 'bullman', count: 6, gap: 1300 },
+    { type: 'beetle', count: 7, gap: 170, path: 0 },
+    { type: 'beetle', count: 7, gap: 170, path: 1 },
+    { type: 'centaur', count: 6, gap: 900 },
   ],
+  // 7
   [
-    { type: 'centaur', count: 8, gap: 900 },
-    { type: 'shade', count: 10, gap: 700 },
-  ],
-  [
-    { type: 'harpy', count: 10, gap: 600 },
     { type: 'golem', count: 4, gap: 1600 },
-    { type: 'skeleton', count: 12, gap: 450 },
+    { type: 'spider', count: 10, gap: 500 },
+    { type: 'crane', count: 14, gap: 200 },
   ],
+  // 8
   [
-    { type: 'hoplite', count: 10, gap: 800 },
-    { type: 'crane', count: 16, gap: 200 },
+    { type: 'bullman', count: 8, gap: 1100 },
+    { type: 'shade', count: 10, gap: 600 },
+    { type: 'beetle', count: 8, gap: 160, path: 0 },
+    { type: 'beetle', count: 8, gap: 160, path: 1 },
   ],
+  // 9: die grosse Armee
   [
-    { type: 'shade', count: 14, gap: 550 },
-    { type: 'centaur', count: 8, gap: 800 },
-    { type: 'golem', count: 4, gap: 1400 },
+    { type: 'spider', count: 12, gap: 450 },
+    { type: 'bullman', count: 8, gap: 1000 },
+    { type: 'hoplite', count: 8, gap: 800 },
+    { type: 'beetle', count: 8, gap: 160, path: 1 },
+    { type: 'beetle', count: 8, gap: 160, path: 0 },
   ],
+  // 10: (später mit dem Minotaurus)
   [
+    { type: 'bullman', count: 10, gap: 900 },
+    { type: 'spider', count: 12, gap: 450 },
     { type: 'golem', count: 6, gap: 1200 },
-    { type: 'harpy', count: 12, gap: 500 },
-    { type: 'satyr', count: 16, gap: 300 },
-  ],
-  [
-    { type: 'shade', count: 12, gap: 550 },
-    { type: 'golem', count: 6, gap: 1200 },
-    { type: 'centaur', count: 10, gap: 700 },
-    { type: 'crane', count: 16, gap: 200 },
+    { type: 'beetle', count: 8, gap: 160, path: 0 },
+    { type: 'beetle', count: 8, gap: 160, path: 1 },
   ],
 ];
 

@@ -36,6 +36,7 @@ export class Soldier {
     this.stoneTimer = 0; // von Medusas Blick versteinert
     this.poisonTimer = 0; // von Medusas Schlangenhaar vergiftet
     this.poisonDps = 0;
+    this.knockTimer = 0; // vom Stierkrieger umgeworfen: liegt am Boden
 
     // Pixel-Figur: Hoplit der Kaserne oder (bei soldierColor) roter Krieger des Ares
     this.shadow = scene.add.ellipse(this.x, this.y + 9, 16, 6, 0x000000, 0.25).setDepth(12);
@@ -84,6 +85,12 @@ export class Soldier {
       if (this.stoneTimer > 0) return this.draw();
       stoneCrumble(this.scene, this.x, this.y - 8, 5);
       this.refreshTint();
+    }
+    // Umgeworfen: liegt am Boden und steht dann wieder auf
+    if (this.knockTimer > 0) {
+      this.knockTimer -= delta;
+      if (this.knockTimer <= 0) this.standUp();
+      return;
     }
     // Gift: verliert laufend Leben
     if (this.poisonTimer > 0) {
@@ -144,9 +151,38 @@ export class Soldier {
     this.target = null;
     this.stoneTimer = Math.max(this.stoneTimer, ms);
     this.poisonTimer = 0;
+    if (this.knockTimer > 0) {
+      this.knockTimer = 0;
+      this.scene.tweens.killTweensOf(this.body);
+      this.body.setAngle(0);
+    }
     this.body.clearTint();
     stoneCrumble(this.scene, this.x, this.y - 8, 4);
     this.draw();
+  }
+
+  // Vom Stierkrieger umgeworfen: fliegt weg vom Stier, liegt ms am Boden, lässt seinen Gegner los
+  knockDown(ms, fromX) {
+    if (this.dead || this.stoneTimer > 0) return;
+    if (this.target && this.target.blocker === this) this.target.blocker = null;
+    this.target = null;
+    this.knockTimer = ms;
+    const away = this.x < fromX ? -1 : 1;
+    this.x += away * 10;
+    this.body.setFlipX(away > 0); // schaut zum Stier zurück
+    this.scene.tweens.killTweensOf(this.body);
+    this.body.setAngle(0);
+    this.scene.tweens.add({ targets: this.body, x: this.x, y: this.y + 4, angle: -away * 90, duration: 220, ease: 'Quad.easeOut' });
+    this.shadow.setPosition(this.x, this.y + 10);
+    this.barBack.setPosition(this.x - 11, this.y - 19);
+    this.bar.setPosition(this.x - 11, this.y - 19);
+    this.lastX = this.x;
+  }
+
+  standUp() {
+    this.knockTimer = 0;
+    this.scene.tweens.killTweensOf(this.body);
+    this.scene.tweens.add({ targets: this.body, angle: 0, duration: 180, ease: 'Back.easeOut' });
   }
 
   poison(ms, dps) {
@@ -178,6 +214,7 @@ export class Soldier {
   die() {
     this.dead = true;
     this.stoneTimer = 0;
+    this.knockTimer = 0;
     this.poisonTimer = 0;
     this.body.clearTint();
     this.respawnTimer = this.stats.respawn;

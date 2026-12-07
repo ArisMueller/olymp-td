@@ -54,6 +54,14 @@ export class Enemy {
     this.burnDps = 0;
     this.stoneTimer = 0; // versteinert (Medusenhaupt oder gespiegelter Blick): steht als Statue da
 
+    // Fähigkeiten der Gegner im Labyrinth (Karte 3)
+    this.charging = false; // Stierkrieger stürmt gerade los
+    this.chargeTimer = 0;
+    this.chargeWait = 0; // so lange, bis er wieder stürmen kann
+    this.dustClock = 0;
+    this.webCooldown = stats.web ? stats.web.first : 0; // Spinne: bis zum nächsten Netz
+    this.webPause = 0; // Spinne bleibt kurz stehen, während sie das Netz schiesst
+
     this.createShapes();
   }
 
@@ -114,6 +122,7 @@ export class Enemy {
     let s = this.stats.speed;
     if (this.cowTimer > 0) s *= 0.4;
     if (this.slowTimer > 0) s *= this.slowFactor;
+    if (this.charging) s *= this.stats.charge.boost;
     return s;
   }
 
@@ -210,7 +219,27 @@ export class Enemy {
 
     // Wird er von einem Hopliten oder Helden aufgehalten, bleibt er stehen und kämpft
     // (Kühe kämpfen nicht, sie stehen nur da)
-    if (this.blocker && (this.blocker.dead || this.blocker.stoneTimer > 0)) this.blocker = null;
+    if (this.blocker && (this.blocker.dead || this.blocker.stoneTimer > 0 || this.blocker.knockTimer > 0)) this.blocker = null;
+
+    // Stierkrieger: Ansturm. Er rennt weiter, bis er den ersten Hopliten erreicht, und wirft ihn um.
+    if (this.chargeWait > 0) this.chargeWait -= delta;
+    if (this.charging) {
+      this.chargeTimer -= delta;
+      if (this.chargeTimer <= 0 || this.cowTimer > 0) this.charging = false;
+    }
+    if (this.charging && this.blocker) {
+      const foe = this.blocker;
+      if (Math.hypot(foe.x - this.x, foe.y - this.y) <= 28) {
+        this.ram(foe);
+      } else {
+        this.walk(delta);
+        this.moving = true;
+        this.windingUp = true;
+        this.chargeDust(delta);
+        this.draw();
+        return;
+      }
+    }
     if (this.blocker) {
       const dist = Math.hypot(this.blocker.x - this.x, this.blocker.y - this.y);
       if (dist <= 34 && this.cowTimer <= 0) {
@@ -231,12 +260,136 @@ export class Enemy {
       return;
     }
 
+    // Spinne: bleibt kurz stehen, während das Netz fliegt
+    if (this.webPause > 0) {
+      this.webPause -= delta;
+      this.draw();
+      return;
+    }
+
     // Zentauren werfen im Vorbeilaufen Speere auf Hopliten
     if (this.stats.ranged && this.cowTimer <= 0) this.updateRanged(delta);
+    if (this.stats.web && this.cowTimer <= 0) this.updateWeb(delta);
+    if (this.stats.charge && this.cowTimer <= 0) this.updateCharge(delta);
 
     this.walk(delta);
     this.moving = true;
+    if (this.charging) {
+      this.windingUp = true; // Axt hoch beim Losrennen
+      this.chargeDust(delta);
+    }
     this.draw();
+  }
+
+  // ---------- Stierkrieger ----------
+
+  // Sieht er Hopliten in der Nähe, stürmt er los
+  updateCharge() {
+    if (this.charging || this.chargeWait > 0) return;
+    const { range } = this.stats.charge;
+    const near = this.scene.allSoldiers().some((s) => !(s.knockTimer > 0) && Math.hypot(s.x - this.x, s.y - this.y) <= range);
+    if (!near) return;
+    this.charging = true;
+    this.chargeTimer = this.stats.charge.time;
+    this.chargeWait = this.stats.charge.again;
+    this.scene.floatText(this.x, this.drawY - 40, 'Ansturm!', '#ff9a5a');
+  }
+
+  // Er erreicht den ersten Hopliten: der fliegt um (der Held hält stand, bekommt aber einen harten Stoss)
+  ram(foe) {
+    this.charging = false;
+    this.lunge(foe.x);
+    this.scene.hitFx((this.x + foe.x) / 2, foe.y - 12, 'blunt', 1);
+    this.scene.cameras.main.shake(120, 0.003);
+    if (foe.knockDown) {
+      foe.knockDown(this.stats.charge.knock, this.x);
+      this.blocker = null;
+    } else {
+      foe.takeDamage(this.stats.damage * 2);
+    }
+    this.attackCooldown = this.stats.attackDelay;
+  }
+
+  // Staubwolken hinter den Hufen beim Losrennen
+  chargeDust(delta) {
+    this.dustClock -= delta;
+    if (this.dustClock > 0) return;
+    this.dustClock = 90;
+    particles(this.scene, this.x - (this.body.flipX ? -8 : 8), this.y + 4, {
+      texture: 'fx-smoke', count: 2, speed: [10, 30], angle: [180, 360], life: 450,
+      tint: [0x8a8090, 0x5a5460], scale: [0.8, 1.4], alpha: [0.5, 0], depth: 7,
+    });
+  }
+
+  // ---------- Höhlenspinne ----------
+
+  updateWeb(delta) {
+    this.webCooldown -= delta;
+    if (this.webCooldown > 0) return;
+    const { range } = this.stats.web;
+    let best = null;
+    let bestDist = range;
+    for (const t of this.scene.towers) {
+      if (typeof t.web !== 'function' || t.webTimer > 0 || t.stoneTimer > 0) continue;
+      const d = Math.hypot(t.x - this.x, t.y - this.y);
+      if (d <= bestDist) {
+        best = t;
+        bestDist = d;
+      }
+    }
+    if (!best) {
+      this.webCooldown = 400; // gleich nochmals schauen
+      return;
+    }
+    this.webCooldown = this.stats.web.every;
+    this.webPause = 450;
+    this.shootWeb(best);
+  }
+
+  // Eine Netzkugel fliegt im Bogen zum Turm und spinnt ihn ein
+  shootWeb(tower) {
+    const scene = this.scene;
+    const { duration, slow } = this.stats.web;
+    this.body.setFlipX(tower.x < this.x);
+    this.anim.strike(350);
+    const ball = scene.add.image(this.x, this.drawY - 6, 'fx-webball').setDepth(27);
+    const tx = tower.x;
+    const ty = tower.y - 26;
+    const sx = ball.x;
+    const sy = ball.y;
+    const d = Math.hypot(tx - sx, ty - sy);
+    scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 250 + d * 1.2,
+      onUpdate: (tw) => {
+        const t = tw.getValue();
+        ball.setPosition(sx + (tx - sx) * t, sy + (ty - sy) * t - Math.sin(t * Math.PI) * (20 + d * 0.15));
+        ball.setAngle(t * 300);
+      },
+      onComplete: () => {
+        ball.destroy();
+        if (scene.towers.includes(tower)) tower.web(duration, slow);
+      },
+    });
+  }
+
+  // ---------- Bronzekäfer ----------
+
+  // Zerbricht: Funken sprühen auf Hopliten und Helden in der Nähe
+  sparkBurst() {
+    const { radius, damage } = this.stats.sparks;
+    particles(this.scene, this.x, this.y - 6, {
+      texture: 'fx-spark', count: 14, speed: [60, 150], angle: [0, 360], life: 380,
+      tint: [0xffe0a0, 0xff9a3a], scale: [1, 0.1],
+    });
+    particles(this.scene, this.x, this.y - 4, {
+      texture: 'fx-pebble', count: 5, speed: [40, 100], angle: [200, 340], gravity: 320, life: 450,
+      tint: [0xd09850, 0x9a6428], scale: [1, 0.8], rotate: [0, 360],
+    });
+    for (const s of this.scene.allSoldiers()) {
+      if (Math.hypot(s.x - this.x, s.y - this.y) <= radius) s.takeDamage(damage);
+    }
   }
 
   walk(delta) {
@@ -634,6 +787,15 @@ export class Enemy {
         texture: 'fx-spark', count: 5, speed: [10, 30], angle: [250, 290], life: 600, tint: [0x7af0ff, 0xffffff], scale: [0.7, 0.1],
       });
       scene.tweens.add({ targets: body, y: body.y - 18, alpha: 0, scaleX: 0.5, duration: 650, ease: 'Quad.easeOut', onComplete: () => body.destroy() });
+    } else if (kind === 'beetle') {
+      // Der Bronzekäfer zerspringt (die Funken kommen aus sparkBurst)
+      scene.tweens.add({ targets: body, alpha: 0, scaleX: 1.4, scaleY: 0.4, duration: 180, onComplete: () => body.destroy() });
+    } else if (kind === 'spider') {
+      // Die Spinne kippt auf den Rücken, die Beine zucken
+      body.setFlipY(true);
+      scene.tweens.add({ targets: body, y: body.y + 4, duration: 120 });
+      scene.tweens.add({ targets: body, scaleX: 0.9, duration: 80, yoyo: true, repeat: 3 });
+      fadeOut(500, 350);
     } else if (kind === 'cow') {
       // Puff! Weg ist die Kuh
       dust(this.x, this.y - 8, 12);
@@ -657,6 +819,7 @@ export class Enemy {
 
   destroy() {
     // Besiegt: eigene Niederlage je nach Gegner. Am Tor angekommen: verschwindet einfach.
+    if (this.dead && this.stats.sparks && this.cowTimer <= 0) this.sparkBurst();
     if (this.dead) this.playDeath();
     else this.body.destroy();
     this.barBack.destroy();

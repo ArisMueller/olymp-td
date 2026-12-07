@@ -1,6 +1,7 @@
 import { makeTexture, OUTLINE, lighten, darken } from './pixel.js';
 import { createMedusaTextures } from './medusa.js';
 import { createFoes2Textures } from './foes2.js';
+import { createFoes3Textures } from './foes3.js';
 
 // Alle Figuren als feine Pixel-Kunst (1 Kunst-Pixel = 1 Bildschirm-Pixel).
 // Sie werden aus schattierten Formen zusammengesetzt: Licht kommt von links oben.
@@ -1165,6 +1166,7 @@ export function createUnitTextures(scene) {
   creature(scene, 'enemy-crab', 80, 56, drawCrab, ['', 'w1', 'w2', 'a1', 'a2']);
   createMedusaTextures(scene); // Medusa und ihre Schlangen (art/medusa.js)
   createFoes2Textures(scene); // Steinwächter, Bronze-Kranich, Schatten-Hoplit (art/foes2.js)
+  createFoes3Textures(scene); // Stiermensch, Höhlenspinne, Bronzekäfer (art/foes3.js)
 
   figure(scene, 'hero-herkules', drawBrahm); // Brahm (id bleibt 'herkules')
   figure(scene, 'hero-athene', drawArisienne); // Arisienne (id bleibt 'athene')
