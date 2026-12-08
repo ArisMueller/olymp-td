@@ -307,6 +307,84 @@ const DRAW = {
       p.px(13, 4, '#fff4b0');
     }
   },
+
+  trident(p, t, m) {
+    // Dreizack des Poseidon: senkrechter Schaft, Querstück, drei Zacken mit Widerhaken (legendär: Wasser umspült ihn)
+    const shaft = t === 0 ? WOOD : m.dark;
+    p.rect(7, 7, 1, 9, shaft);
+    p.rect(8, 7, 1, 9, t === 0 ? '#5a3a1e' : m.metal);
+    p.rect(3, 6, 10, 2, m.dark); // Querstück
+    p.rect(3, 6, 10, 1, m.metal);
+    for (const x of [3, 7, 12]) {
+      p.rect(x, 1, x === 7 ? 2 : 1, 5, m.light); // Zacken
+      p.px(x === 12 ? 12 : x, 0, '#ffffff');
+    }
+    p.px(8, 0, '#ffffff');
+    p.px(2, 2, m.light); // Widerhaken
+    p.px(13, 2, m.light);
+    if (m.gem) p.rect(7, 8, 2, 1, m.gem);
+    if (t >= 2) {
+      p.px(1, 7, m.accent);
+      p.px(14, 7, m.accent);
+    }
+    if (t === 3) {
+      // Wellen um den Schaft
+      for (const [x, y] of [[4, 12], [5, 11], [6, 12], [10, 12], [11, 11], [12, 12], [5, 14], [11, 14]]) p.px(x, y, '#5ac8ff');
+      p.px(6, 13, '#bfe6ff');
+      p.px(10, 13, '#bfe6ff');
+    }
+  },
+  lyre(p, t, m) {
+    // Leier des Orpheus: zwei geschwungene Arme, Querholz, Saiten, unten der Klangkörper
+    const arm = t === 0 ? WOOD : m.metal;
+    const armDark = t === 0 ? '#5a3a1e' : m.dark;
+    p.ellipse(8, 12.5, 5, 3, armDark); // Klangkörper
+    p.ellipse(8, 12, 4.2, 2.4, t === 0 ? '#a8763e' : m.light);
+    for (const s of [-1, 1]) {
+      p.line(8 + s * 4, 11, 8 + s * 5, 6, arm);
+      p.line(8 + s * 5, 6, 8 + s * 4, 2, arm);
+      p.px(8 + s * 3, 1, armDark);
+      p.line(8 + s * 5, 11, 8 + s * 6, 6, armDark);
+    }
+    p.line(3, 3, 13, 3, armDark); // Querholz
+    for (let x = 6; x <= 10; x += 2) p.line(x, 4, x, 11, t === 3 ? '#fff4b0' : '#e8e0d0'); // Saiten
+    if (m.gem) p.px(8, 13, m.gem);
+    if (t >= 2) {
+      p.px(2, 8, m.accent);
+      p.px(14, 8, m.accent);
+    }
+    if (t === 3) {
+      p.px(13, 0, '#fff4b0'); // Note
+      p.px(13, 1, '#fff4b0');
+      p.px(12, 2, '#fff4b0');
+    }
+  },
+
+  wings(p, t, m) {
+    // Flügel des Ikarus: zwei Federflügel, die nach oben aussen gespreizt sind, in der Mitte mit Wachs verbunden
+    const feather = ['#e8e4da', '#f4f8fc', '#ece4fa', '#fff8e0'][t];
+    const shade = ['#b8b2a4', '#a8b4c8', '#b0a0d0', '#e0c070'][t];
+    const tip = t === 3 ? '#f0c040' : shade;
+    for (const s of [-1, 1]) {
+      const x = (d) => 8 + s * d - (s < 0 ? 1 : 0);
+      p.ellipse(8 + s * 4.5 - (s < 0 ? 1 : 0) + 0.5, 6, 3.6, 3.4, feather);
+      p.line(x(1), 9, x(7), 1, '#ffffff'); // Vorderkante
+      // Schwungfedern nach unten aussen
+      p.line(x(2), 10, x(7), 6, shade);
+      p.line(x(1), 11, x(6), 9, shade);
+      p.line(x(1), 12, x(4), 12, shade);
+      p.px(x(7), 6, tip);
+      p.px(x(6), 9, tip);
+      p.px(x(4), 12, tip);
+      p.px(x(7), 1, tip);
+    }
+    p.rect(7, 8, 2, 5, t === 0 ? '#c8a040' : m.metal); // Wachs und Riemen in der Mitte
+    if (m.gem) p.rect(7, 9, 2, 1, m.gem);
+    if (t >= 2) {
+      p.px(1, 13, m.accent);
+      p.px(14, 13, m.accent);
+    }
+  },
 };
 
 const POTION_DRAW = {
@@ -371,6 +449,30 @@ const POTION_DRAW = {
       p.line(x, y - 4, x, y + 3, '#c8d0dc');
       p.px(x, y - 4, '#ffffff');
     }
+  },
+  aiolos(p) {
+    // Schlauch des Aiolos: prall gefüllter Lederschlauch, zugebunden, oben pfeift Wind heraus
+    p.ellipse(7, 10, 5.5, 5, '#8a5a2e');
+    p.ellipse(6, 9, 3, 3, '#a8763e');
+    p.rect(9, 4, 3, 3, '#6a4220'); // Hals
+    p.rect(9, 5, 3, 1, '#e9c25a'); // goldene Schnur
+    p.line(12, 3, 15, 1, '#dff2ff'); // Windstreifen
+    p.line(12, 5, 15, 5, '#bfe6ff');
+    p.line(11, 1, 13, 0, '#ffffff');
+    p.px(4, 8, '#c8945a');
+  },
+  artemis(p) {
+    // Pfeile der Artemis: drei silberne Pfeile im Bündel, Mondsichel daneben
+    for (const dx of [0, 2, 4]) {
+      p.line(2 + dx, 14, 9 + dx, 3, '#c8d0dc');
+      p.px(9 + dx, 2, '#ffffff');
+      p.px(10 + dx, 3, '#ffffff');
+      p.px(2 + dx, 14, '#e0dccf');
+      p.px(3 + dx, 14, '#e0dccf');
+    }
+    p.rect(5, 9, 5, 2, '#5b9bd8'); // Band
+    for (const [x, y] of [[2, 0], [1, 1], [0, 2], [0, 3], [0, 4], [1, 5], [2, 6]]) p.px(x, y, '#f4f1d0'); // Mondsichel
+    p.px(1, 2, '#fffbe8');
   },
 };
 

@@ -113,9 +113,39 @@ export const GEAR = {
     fromMap: 2,
     legendary: 'Manchmal wird ein besiegter Gegner zu Gold: Er bringt 5-mal so viel.',
   },
+  // ab Karte 3 beim Händler (Wahl «D1 L1 I1», 08.12.)
+  trident: {
+    name: 'Dreizack des Poseidon',
+    icon: '🔱',
+    stat: 'splash',
+    values: [0.25, 0.35, 0.45, 0.6], // so viel vom Schaden bekommen bis zu 2 Gegner direkt neben dem Ziel
+    fromMap: 3,
+    radius: 55, // so nah müssen sie am Ziel stehen
+    flood: { every: 5, length: 140, width: 60, push: 70, damage: 0.5 }, // legendär: Flutwelle
+    legendary: 'Jeder 5. Angriff löst eine Flutwelle aus, die Gegner vor dem Helden ein Stück zurückspült.',
+  },
+  lyre: {
+    name: 'Leier des Orpheus',
+    icon: '🎵',
+    stat: 'lyre',
+    values: [0.1, 0.15, 0.22, 0.3], // so viel langsamer laufen Gegner rund um den Helden
+    fromMap: 3,
+    radius: 130,
+    heal: 10, // legendär: so viele Leben pro Sekunde für Hopliten und Krieger in der Nähe
+    legendary: 'Hopliten und Krieger in seiner Nähe heilen sich laufend.',
+  },
+  wings: {
+    name: 'Flügel des Ikarus',
+    icon: '🪶',
+    stat: 'speed',
+    values: [0.08, 0.12, 0.18, 0.25],
+    fromMap: 3,
+    special: 'Der Held flattert hoch: Er wird nicht umgeworfen und nicht gepackt (Stierkrieger, Minotaurus).',
+    legendary: 'Der Held schwebt: Brahm und Yanndalf treffen auch Flieger.',
+  },
 };
 
-export const GEAR_ORDER = ['sword', 'hoplon', 'boots', 'belt', 'amulet', 'fleece', 'laurel', 'string', 'mirror', 'lionskin', 'torch', 'midas'];
+export const GEAR_ORDER = ['sword', 'hoplon', 'boots', 'belt', 'amulet', 'fleece', 'laurel', 'string', 'mirror', 'lionskin', 'torch', 'midas', 'trident', 'lyre', 'wings'];
 
 // Belohnungen von Bossen: bleiben über alle Karten, eigenes Fach neben den Tränken
 export const TROPHIES = {
@@ -171,6 +201,10 @@ export function statText(stat, v) {
       return `+${pct} % Feuerschaden`;
     case 'gold':
       return `+${pct} % Gold von jedem Gegner`;
+    case 'splash':
+      return `${pct} % Schaden auch an Gegnern daneben`;
+    case 'lyre':
+      return `Gegner in der Nähe ${pct} % langsamer`;
     default:
       return '';
   }
@@ -236,6 +270,27 @@ export const POTIONS = {
     damage: 5, // pro halbe Sekunde
     desc: 'Eisenspitzen an die Stelle der Maus werfen: Gegner am Boden laufen dort 8 Sekunden lang halb so schnell und verlieren Leben.',
   },
+  // ab Karte 3 beim Händler (Wahl «A1 P1», 08.12.)
+  aiolos: {
+    name: 'Schlauch des Aiolos',
+    icon: '🌬️',
+    cost: 40,
+    fromMap: 3,
+    target: 'cone', // Richtung Maus, wie ein Fächer vor dem Helden
+    castRange: 240, // so weit reicht der Wind
+    angle: 70, // so breit ist der Fächer (Grad)
+    push: 130, // so weit fliegen Gegner den Weg zurück (Flieger 1,5-mal, Bosse ein Viertel)
+    desc: 'Windstoss Richtung Maus: Alle Gegner vor dem Helden werden ein gutes Stück den Weg zurückgeblasen, Flieger noch weiter, Bosse nur ein wenig.',
+  },
+  artemis: {
+    name: 'Pfeile der Artemis',
+    icon: '🏹',
+    cost: 45,
+    fromMap: 3,
+    duration: 10000,
+    speed: 2, // so viel schneller schiessen die Türme
+    desc: 'Alle Türme schiessen 10 Sekunden lang doppelt so schnell. Spinnennetze auf den Türmen fallen sofort ab.',
+  },
 };
 
-export const POTION_ORDER = ['nectar', 'hermes', 'fire', 'obolus', 'pomegranate', 'caltrops'];
+export const POTION_ORDER = ['nectar', 'hermes', 'fire', 'obolus', 'pomegranate', 'caltrops', 'aiolos', 'artemis'];

@@ -98,14 +98,21 @@ export class GalleryScene extends Phaser.Scene {
     if (mode === 'items') {
       createEffectTextures(this);
       createItemTextures(this);
-      GEAR_ORDER.forEach((id, row) => {
+      // Ausrüstung in zwei Spalten (je 9), daneben die Tränke; die Effekt-Bilder zeigt ?gallery=fx
+      GEAR_ORDER.forEach((id, i) => {
+        const col = Math.floor(i / 9);
+        const row = i % 9;
         for (let t = 0; t < 4; t++) {
           const key = gearIconKey(id, t);
           this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
-          this.add.image(60 + t * 70, 40 + row * 80, key).setScale(2);
+          this.add.image(60 + col * 330 + t * 70, 40 + row * 80, key).setScale(2);
         }
       });
-      POTION_ORDER.forEach((id, i) => this.add.image(380, 40 + i * 80, potionIconKey(id)).setScale(2));
+      POTION_ORDER.forEach((id, i) => this.add.image(740 + Math.floor(i / 9) * 90, 40 + (i % 9) * 80, potionIconKey(id)).setScale(2));
+      return;
+    }
+    if (mode === 'fx') {
+      createEffectTextures(this);
       const fx = ['fx-arrow', 'fx-javelin', 'fx-hero-spear', 'fx-wisdom-spear', 'fx-orb', 'fx-boulder', 'fx-pot',
         'fx-eagle-0', 'fx-eagle-1', 'fx-flame-0', 'fx-flame-1', 'fx-bubble', 'fx-swoosh', 'fx-crack', 'fx-scorch',
         'fx-zone-wrath', 'fx-bolt-0', 'fx-target'];

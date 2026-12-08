@@ -115,7 +115,9 @@ export class Shop {
       if (owned) row.setStrokeStyle(equipped ? 3 : 1, RARITIES[owned.rarity].color);
 
       // Teile in der Truhe sind blasser: Sie wirken erst, wenn sie angelegt sind
-      this.add(scene.add.image(176, y, gearIconKey(id, owned ? owned.rarity : 0))).setAlpha(owned && !equipped ? 0.45 : 1);
+      this.add(scene.add.image(176, y, gearIconKey(id, owned ? owned.rarity : 0)))
+        .setAlpha(owned && !equipped ? 0.45 : 1)
+        .setScale(compact ? 0.8 : 1);
       this.text(196, y - (compact ? 17 : 20), item.name, compact ? 14 : 15, owned ? RARITIES[owned.rarity].text : '#f4e9dc');
       let line = statText(item.stat, item.values[owned ? owned.rarity : 0]);
       if (owned) line = `${RARITIES[owned.rarity].name} · ${line}${owned.rarity === 3 ? ' ★' : ''}`;
@@ -146,8 +148,23 @@ export class Shop {
     this.text(780, 132, 'Tränke · Tasten 1 und 2 im Kampf', 17, '#bfae9c');
     const potionList = POTION_ORDER.filter((id) => scene.potionAvailable(id));
     const pgap = potionList.length > 4 ? 44 : 54;
+    // Viele Tränke (ab Karte 3): zwei Spalten, damit das Feld mit den Details frei bleibt
+    const twoCols = potionList.length > 6;
     potionList.forEach((id, i) => {
       const p = POTIONS[id];
+      if (twoCols) {
+        const x0 = 776 + (i % 2) * 176;
+        const y = 178 + Math.floor(i / 2) * 62;
+        const row = this.add(scene.add.rectangle(x0 + 86, y, 170, 58, 0x2a2017).setInteractive());
+        row.on('pointerover', () => this.showInfo(id));
+        this.add(scene.add.image(x0 + 18, y - 4, potionIconKey(id)));
+        const name = this.text(x0 + 38, y - 25, p.name, 13, '#f4e9dc');
+        if (name.width > 128) name.setScale(128 / name.width);
+        const can = scene.canAddPotion(id);
+        const label = can ? `Kaufen ${p.cost}` : 'Kein Platz';
+        this.button(x0 + 118, y + 12, 92, label, 0x5b9bd8, can && gold >= p.cost, () => scene.buyPotion(id));
+        return;
+      }
       const y = 175 + i * pgap;
       const row = this.add(scene.add.rectangle(950, y, 350, pgap - 4, 0x2a2017).setInteractive());
       row.on('pointerover', () => this.showInfo(id));

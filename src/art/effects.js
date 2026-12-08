@@ -376,7 +376,33 @@ const STATUS = {
   },
 };
 
+// Note der Leier des Orpheus (steigt über dem Helden auf)
+function drawNote(p) {
+  p.ellipse(2, 6.5, 2, 1.5, '#fff4b0');
+  p.rect(3, 0, 1, 7, '#fff4b0');
+  p.rect(4, 0, 2, 1, '#fff4b0');
+  p.px(5, 1, '#fff4b0');
+  p.px(5, 2, '#e9c25a');
+}
+
+// Flügel des Ikarus: weisse Federn, mit Wachs zusammengeklebt (goldene Spitzen)
+function drawIcarusWings(p) {
+  for (const s of [-1, 1]) {
+    const x = (d) => 11 + s * d;
+    p.ellipse(x(5.5), 5, 5.5, 3.5, '#f4f1ea');
+    p.line(x(1), 9, x(10), 2, '#ffffff');
+    p.line(x(1), 10, x(10), 5, '#e0dccf');
+    p.line(x(1), 10, x(9), 7, '#d4cfc4');
+    p.line(x(1), 11, x(7), 9, '#c8c2b4');
+    p.px(x(10), 2, '#e9c25a');
+    p.px(x(10), 5, '#e9c25a');
+    p.px(x(9), 7, '#e9c25a');
+  }
+}
+
 export function createEffectTextures(scene) {
+  makeTexture(scene, 'fx-note', 7, 8, drawNote, { px: 2, outline: OUTLINE });
+  makeTexture(scene, 'fx-icarus-wings', 22, 12, drawIcarusWings, FINE);
   for (const [name, draw] of Object.entries(STATUS)) makeTexture(scene, `st-${name}`, 9, 9, draw, { px: 2, outline: OUTLINE });
   makeTexture(scene, 'fx-arrow', 18, 6, drawArrow, FINE);
   makeTexture(scene, 'fx-javelin', 22, 4, drawJavelin, FINE);

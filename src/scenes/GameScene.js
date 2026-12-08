@@ -680,6 +680,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'hero') used = this.hero.useAbility(index, x, y);
     else if (kind === 'god') used = this.useGodPower(index, x, y);
     else if (this.hero.potions[index] && this.hero.potions[index].id === 'caltrops') used = this.throwCaltrops(index, x, y);
+    else if (this.hero.potions[index] && this.hero.potions[index].id === 'aiolos') used = this.blowAiolos(index, x, y);
     else used = this.throwFire(index, x, y);
     if (used) this.stopAiming();
     this.updateHeroPanel();
@@ -700,7 +701,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'god') return this.phase === 'wave' && this.godCooldowns[index] <= 0;
     if (kind === 'item') {
       const p = this.hero.potions[index];
-      return !this.hero.dead && this.phase === 'wave' && p && (p.id === 'fire' || p.id === 'caltrops');
+      return !this.hero.dead && this.phase === 'wave' && p && (p.id === 'fire' || p.id === 'caltrops' || p.id === 'aiolos');
     }
     return !this.hero.dead && this.hero.abilityCooldowns[index] <= 0;
   }
@@ -730,6 +731,14 @@ export class GameScene extends Phaser.Scene {
     const range = ab.castRange || ab.length;
     // Reichweite rund um den Helden
     g.lineStyle(2, 0xffffff, 0.35).strokeCircle(hero.x, hero.y, range);
+    // Fächer vor dem Helden (Schlauch des Aiolos)
+    if (ab.target === 'cone') {
+      const dir = Math.atan2(dy, dx);
+      const half = Phaser.Math.DegToRad(ab.angle / 2);
+      g.fillStyle(0xbfe6ff, 0.18).slice(hero.x, hero.y, range, dir - half, dir + half, false).fillPath();
+      g.lineStyle(2, 0xbfe6ff, 0.9).slice(hero.x, hero.y, range, dir - half, dir + half, false).strokePath();
+      return;
+    }
     if (ab.target === 'line') {
       const ex = hero.x + (dx / d) * ab.length;
       const ey = hero.y + (dy / d) * ab.length;
@@ -1025,7 +1034,11 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'fire':
       case 'caltrops':
+      case 'aiolos':
         this.startAiming('item', slot);
+        break;
+      case 'artemis':
+        this.useArtemis(slot);
         break;
       case 'pomegranate':
         hero.pomTimer = def.duration;
@@ -1034,6 +1047,99 @@ export class GameScene extends Phaser.Scene {
         this.consumePotion(slot);
         break;
     }
+  }
+
+  // Schlauch des Aiolos: ein Windstoss Richtung Maus bläst alle Gegner im Fächer den Weg zurück
+  blowAiolos(slot, tx, ty) {
+    const hero = this.hero;
+    const p = hero.potions[slot];
+    if (!p || p.id !== 'aiolos' || hero.dead) return false;
+    const def = POTIONS.aiolos;
+    const dir = Math.atan2(ty - hero.y, tx - hero.x);
+    const half = Phaser.Math.DegToRad(def.angle / 2);
+    this.consumePotion(slot);
+    let hit = 0;
+    for (const e of this.enemies) {
+      if (!e.targetable) continue;
+      const d = Math.hypot(e.x - hero.x, e.y - hero.y);
+      if (d > def.castRange + e.stats.size / 2) continue;
+      const diff = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(e.y - hero.y, e.x - hero.x) - dir));
+      if (d > 20 && diff > half) continue;
+      e.pushBack(def.push);
+      hit++;
+    }
+    // Windstösse: helle Schwaden und Streifen, die in den Fächer fliegen
+    const deg = Phaser.Math.RadToDeg(dir);
+    particles(this, hero.x, hero.y - 14, {
+      texture: 'fx-smoke', count: 26, speed: [260, 520], angle: [deg - def.angle / 2, deg + def.angle / 2], life: 520,
+      tint: [0xffffff, 0xdff2ff, 0xbfe6ff], scale: [1.2, 3.2], alpha: [0.7, 0],
+    });
+    particles(this, hero.x, hero.y - 14, {
+      count: 18, speed: [380, 640], angle: [deg - def.angle / 2, deg + def.angle / 2], life: 380,
+      tint: [0xffffff, 0xbfe6ff], scale: [1.4, 0.2],
+    });
+    this.cameras.main.shake(120, 0.003);
+    this.floatText(hero.x, hero.y - 50, 'Aiolos!', '#bfe6ff');
+    if (import.meta.env.DEV) console.log(`[item] Aiolos bläst ${hit} Gegner zurück`);
+    return true;
+  }
+
+  // Pfeile der Artemis: alle Türme schiessen eine Weile doppelt so schnell, Netze fallen ab
+  useArtemis(slot) {
+    const def = POTIONS.artemis;
+    this.consumePotion(slot);
+    let n = 0;
+    for (const t of this.towers) {
+      if (typeof t.artemis !== 'function') continue;
+      t.artemis(def.duration, def.speed);
+      particles(this, t.x, t.y - 40, { count: 10, speed: [30, 90], angle: [200, 340], life: 600, tint: [0xffffff, 0xcfe4ff, 0xe9e2ff] });
+      n++;
+    }
+    this.floatText(this.hero.x, this.hero.y - 50, 'Pfeile der Artemis!', '#cfe4ff');
+    if (import.meta.env.DEV) console.log(`[item] Artemis: ${n} Türme schneller`);
+  }
+
+  // Dreizack des Poseidon, legendär: eine Flutwelle rollt vom Helden zum Ziel und spült Gegner zurück
+  floodWave(hero, tx, ty) {
+    const f = GEAR.trident.flood;
+    const dir = Math.atan2(ty - hero.y, tx - hero.x);
+    const cos = Math.cos(dir);
+    const sin = Math.sin(dir);
+    for (const e of this.enemies) {
+      if (!e.targetable) continue;
+      const rx = e.x - hero.x;
+      const ry = e.y - hero.y;
+      const along = rx * cos + ry * sin;
+      const side = Math.abs(-rx * sin + ry * cos);
+      if (along < -10 || along > f.length || side > f.width / 2 + e.stats.size / 2) continue;
+      e.takeDamage(hero.damage * f.damage, 'physical', 'hero');
+      e.pushBack(f.push);
+    }
+    for (let i = 1; i <= 5; i++) {
+      const d = (f.length * i) / 5;
+      this.time.delayedCall(i * 40, () => {
+        particles(this, hero.x + cos * d, hero.y + sin * d - 6, {
+          count: 8, speed: [40, 120], angle: [200, 340], gravity: 260, life: 450,
+          tint: [0x3d8bfd, 0x5ac8ff, 0xbfe6ff, 0xffffff], scale: [1.6, 0.4],
+        });
+      });
+    }
+    this.floatText(hero.x, hero.y - 50, 'Flutwelle!', '#5ac8ff');
+    if (import.meta.env.DEV) console.log('[item] Flutwelle');
+  }
+
+  // Leier des Orpheus: eine kleine goldene Note steigt über dem Helden auf
+  lyreNote(hero) {
+    const note = this.add.image(hero.x + (Math.random() - 0.5) * 24, hero.y - 40, 'fx-note').setDepth(30).setAlpha(0.95);
+    this.tweens.add({
+      targets: note,
+      y: note.y - 34,
+      x: note.x + (Math.random() - 0.5) * 20,
+      alpha: 0,
+      duration: 1100,
+      ease: 'Sine.easeOut',
+      onComplete: () => note.destroy(),
+    });
   }
 
   // Griechisches Feuer: Topf fliegt zur Stelle, dann brennt der Boden
@@ -2495,6 +2601,12 @@ export class GameScene extends Phaser.Scene {
     // ?casual (normaler Spieler: der Held greift an, aber keine Fähigkeiten, Götter oder Items)
     const q = new URLSearchParams(window.location.search);
     if (q.has('notowers')) plan.length = 0;
+    // ?autotest&shop: nur den Händler öffnen (zum Anschauen), der Testspieler spielt nicht
+    if (q.has('shop')) {
+      this.gold = 5000;
+      this.shop.open();
+      return;
+    }
     // Der Plan ist für Karte 1 gemacht: auf anderen Karten nur Plätze, die es dort gibt
     for (let i = plan.length - 1; i >= 0; i--) if (plan[i][1] >= this.spotCircles.length) plan.splice(i, 1);
     let step = 0;
@@ -2572,6 +2684,10 @@ export class GameScene extends Phaser.Scene {
           this.throwCaltrops(spikes, near.x, near.y);
           console.log('[autotest] Fussangeln geworfen');
         }
+        const wind = h.potions.findIndex((p) => p && p.id === 'aiolos');
+        if (wind >= 0 && near && Math.hypot(near.x - h.x, near.y - h.y) < 200) this.blowAiolos(wind, near.x, near.y);
+        const bows = h.potions.findIndex((p) => p && p.id === 'artemis');
+        if (bows >= 0 && this.enemies.filter((e) => e.targetable).length >= 6) this.usePotion(bows);
         let target = null;
         for (const e of this.enemies) {
           if (!h.canAttack(e) || Math.hypot(e.x - h.x, e.y - h.y) > 350) continue;

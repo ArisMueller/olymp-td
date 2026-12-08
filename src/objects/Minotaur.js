@@ -158,7 +158,8 @@ export class Minotaur extends Enemy {
   // Wen er packt: lieber den, der ihn aufhält, sonst den Nächsten in Reichweite
   findVictim() {
     const range = this.stats.grab.range;
-    const ok = (u) => !u.seized && !(u.knockTimer > 0) && !u.leaping && Math.hypot(u.x - this.x, u.y - this.y) <= range;
+    // Mit den Flügeln des Ikarus flattert der Held davon: den packt er nicht
+    const ok = (u) => !u.seized && !u.winged && !(u.knockTimer > 0) && !u.leaping && Math.hypot(u.x - this.x, u.y - this.y) <= range;
     if (this.blocker && ok(this.blocker)) return this.blocker;
     let best = null;
     for (const u of this.scene.allSoldiers()) {

@@ -51,6 +51,8 @@ export class Hero {
     this.hermesTimer = 0; // Trank des Hermes: schneller
     this.pomTimer = 0; // Granatapfel: heilt und rettet, solange er wirkt
     this.torchTick = 0; // legendäre Fackel der Hekate: wann sie wieder Feuer verteilt
+    this.lyreTick = 0; // Leier des Orpheus: wann die Musik wieder wirkt
+    this.lyreNotes = 0; // zählt mit, damit nur ab und zu eine Note aufsteigt
     this.sprintTimer = 0; // legendäre Flügelschuhe: kurz noch schneller
     this.hitsTaken = 0; // für das legendäre Hoplon
     this.beltUsed = false; // legendärer Gürtel: schon in dieser Welle gerettet?
@@ -221,6 +223,7 @@ export class Hero {
       stoneCrumble(this.scene, this.x, this.y - 10, 7);
       this.refreshTint();
     }
+    this.playLyre(delta);
     // Gift: verliert laufend Leben
     if (this.poisonTimer > 0) {
       this.poisonTimer -= delta;
@@ -327,9 +330,51 @@ export class Hero {
     this.body.setScale(this.W, this.S);
   }
 
+  // Leier des Orpheus: Gegner rund um den Helden laufen langsamer (legendär: Hopliten heilen sich)
+  playLyre(delta) {
+    const slow = this.bonus('lyre');
+    if (slow <= 0 || this.scene.phase !== 'wave') return;
+    this.lyreTick -= delta;
+    if (this.lyreTick > 0) return;
+    this.lyreTick = 250;
+    const def = GEAR.lyre;
+    for (const e of this.scene.enemies) {
+      if (e.targetable && this.distTo(e) <= def.radius) e.slow(400, 1 - slow);
+    }
+    if (this.hasLegendary('lyre')) {
+      for (const s of this.scene.allSoldiers()) {
+        if (s !== this && !s.dead && this.distTo(s) <= def.radius + 20) s.health = Math.min(s.maxHealth, s.health + def.heal / 4);
+      }
+    }
+    // ab und zu steigt eine Note auf
+    this.lyreNotes = (this.lyreNotes + 1) % 3;
+    if (this.lyreNotes === 0) this.scene.lyreNote(this);
+  }
+
+  // Flügel des Ikarus: wer sie trägt, wird nicht umgeworfen und nicht gepackt
+  get winged() {
+    return this.gear.some((g) => g && g.id === 'wings');
+  }
+
   // Nach jedem Treffer des normalen Angriffs (legendäres Schwert: in Brand setzen)
   onAttackHit(enemy) {
     if (this.hasLegendary('sword')) enemy.burn(3000, this.damage * 0.3);
+    // Dreizack des Poseidon: Gegner direkt daneben bekommen einen Teil des Schadens
+    const splash = this.bonus('splash');
+    if (splash > 0) {
+      const def = GEAR.trident;
+      let n = 0;
+      for (const e of this.scene.enemies) {
+        if (n >= 2) break;
+        if (e === enemy || !this.canAttack(e) || Math.hypot(e.x - enemy.x, e.y - enemy.y) > def.radius) continue;
+        e.takeDamage(this.damage * splash, 'physical', 'hero');
+        particles(this.scene, e.x, e.drawY - 12, { count: 5, speed: [20, 70], life: 320, tint: [0x5ac8ff, 0xbfe6ff], angle: [200, 340] });
+        n++;
+      }
+      particles(this.scene, enemy.x, enemy.drawY - 12, { count: 6, speed: [30, 80], life: 360, tint: [0x5ac8ff, 0xbfe6ff, 0xffffff], angle: [200, 340] });
+      // legendär: jeder 5. Angriff eine Flutwelle
+      if (this.hasLegendary('trident') && this.attackCount % def.flood.every === 0) this.scene.floodWave(this, enemy.x, enemy.y);
+    }
     // Fackel der Hekate: Zusatzschaden mit Feuer, das durch Rüstung und Magie-Schutz geht
     const fire = this.bonus('fire');
     if (fire > 0 && enemy.targetable) {
@@ -343,9 +388,9 @@ export class Hero {
     if (this.hasLegendary('boots')) this.sprintTimer = 2000;
   }
 
-  // Nahkämpfer erreichen keine Flieger
+  // Nahkämpfer erreichen keine Flieger (ausser mit den legendären Flügeln des Ikarus)
   canAttack(enemy) {
-    return enemy.targetable && (this.ranged || !enemy.flying);
+    return enemy.targetable && (this.ranged || !enemy.flying || this.hasLegendary('wings'));
   }
 
   findEnemy(enemies) {
@@ -486,6 +531,7 @@ export class Hero {
     const body = this.body;
     const back = body.flipX ? 1 : -1;
     for (const part of [this.ring, this.nameText, this.barBack, this.bar]) part.setVisible(false);
+    if (this.wings) this.wings.setVisible(false);
     scene.tweens.killTweensOf(body);
     body.setScale(this.W, this.S);
     body.setTint(0xff6a5a);
@@ -558,8 +604,13 @@ export class Hero {
   // ---------- Minotaurus: umgeworfen, gepackt, geworfen ----------
 
   // Vom Ansturm umgeworfen: fliegt zur Seite (push) oder weg vom Stier, liegt ms am Boden
+  // Gibt false zurück, wenn er nicht umfällt (Flügel des Ikarus)
   knockDown(ms, fromX, push = null) {
-    if (this.dead || this.stoneTimer > 0 || this.leaping || this.seized) return;
+    if (this.dead || this.stoneTimer > 0 || this.leaping || this.seized) return false;
+    if (this.winged) {
+      this.flutter();
+      return false;
+    }
     this.endClinch();
     this.releaseTarget();
     this.forcedTarget = null;
@@ -575,6 +626,13 @@ export class Hero {
     this.scene.tweens.killTweensOf(this.body);
     this.scene.tweens.add({ targets: this.body, angle: -away * 90, duration: 220, ease: 'Quad.easeOut' });
     this.scene.floatText(this.x, this.y - 44, 'Umgeworfen!', '#ff8a7a');
+  }
+
+  // Flügel des Ikarus: flattert kurz hoch, statt umzufallen
+  flutter() {
+    this.scene.floatText(this.x, this.y - 50, 'Flattert davon!', '#bfe6ff');
+    particles(this.scene, this.x, this.y - 20, { texture: 'fx-feather', count: 6, speed: [30, 80], angle: [180, 360], gravity: 60, life: 700, rotate: [0, 360] });
+    this.hop = 1;
   }
 
   standUp() {
@@ -911,8 +969,16 @@ export class Hero {
     this.kickX *= 0.8;
     if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
 
-    // Die Füsse stehen fest auf dem Boden (Mitte des Rings), ohne Wippen, damit er nicht schwebt
-    this.body.setPosition(this.x + this.kickX, this.y + FEET_Y);
+    // Die Füsse stehen fest auf dem Boden (Mitte des Rings), ohne Wippen, damit er nicht schwebt.
+    // Ausnahme: legendäre Flügel des Ikarus (schwebt ein wenig) und das kurze Hochflattern
+    let lift = 0;
+    if (this.hop > 0) {
+      lift = Math.sin(this.hop * Math.PI) * 18;
+      this.hop = Math.max(0, this.hop - 0.06);
+    }
+    if (this.stoneTimer <= 0 && !this.dead && this.hasLegendary('wings')) lift += 6 + Math.sin(this.scene.time.now * 0.004) * 2;
+    this.body.setPosition(this.x + this.kickX, this.y + FEET_Y - lift);
+    this.placeWings();
     this.shadow.setPosition(this.x, this.y + 10);
     this.ring.setPosition(this.x, this.y + 10);
     this.nameText.setPosition(this.x, this.y + 26);
@@ -920,6 +986,24 @@ export class Hero {
     this.barBack.setPosition(this.x - 17, barY);
     this.bar.setPosition(this.x - 17, barY);
     this.bar.setScale(Math.max(0, this.health / this.maxHealth), 1);
+  }
+
+  // Flügel des Ikarus: kleine weisse Flügel hinter den Schultern (schlagen beim Laufen)
+  placeWings() {
+    const on = this.winged && this.body.visible && this.stoneTimer <= 0;
+    if (!on) {
+      if (this.wings) this.wings.setVisible(false);
+      return;
+    }
+    if (!this.wings) this.wings = this.scene.add.image(0, 0, 'fx-icarus-wings').setOrigin(0.5, 0.75);
+    const flap = 1 + Math.sin(this.scene.time.now * 0.012) * 0.12;
+    this.wings
+      .setVisible(true)
+      .setDepth(this.body.depth - 0.01)
+      .setAngle(this.body.angle)
+      .setAlpha(this.body.alpha)
+      .setScale(flap * this.S * 1.25, this.S * 1.25)
+      .setPosition(this.body.x + (this.body.flipX ? 2 : -2), this.body.y - this.body.displayHeight * 0.55);
   }
 
   setVisible(visible) {

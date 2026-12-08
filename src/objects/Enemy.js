@@ -302,8 +302,8 @@ export class Enemy {
     this.scene.hitFx((this.x + foe.x) / 2, foe.y - 12, 'blunt', 1);
     this.scene.cameras.main.shake(120, 0.003);
     if (foe.knockDown) {
-      foe.knockDown(this.stats.charge.knock, this.x);
-      this.blocker = null;
+      // false: er fällt nicht um (Held mit den Flügeln des Ikarus), dann kämpfen sie weiter
+      if (foe.knockDown(this.stats.charge.knock, this.x) !== false) this.blocker = null;
     } else {
       foe.takeDamage(this.stats.damage * 2);
     }
@@ -417,7 +417,33 @@ export class Enemy {
 
   // Den Weg rückwärts laufen (höchstens bis zum Anfang)
   walkBack(delta) {
-    let step = (this.speed * delta) / 1000;
+    this.stepBack((this.speed * delta) / 1000);
+  }
+
+  // Weggeblasen oder weggespült (Schlauch des Aiolos, Dreizack): rutscht px Bildpunkte den Weg zurück.
+  // Wer ihn aufgehalten hat, lässt ihn los. Bosse rutschen nur ein Viertel so weit, Flieger 1,5-mal.
+  pushBack(px) {
+    if (!this.targetable || this.stoneTimer > 0) return;
+    const dist = px * (this.stats.boss ? 0.25 : this.flying ? 1.5 : 1);
+    this.blocker = null;
+    this.charging = false;
+    const state = { d: 0 };
+    let done = 0;
+    this.scene.tweens.add({
+      targets: state,
+      d: dist,
+      duration: 320,
+      ease: 'Quad.easeOut',
+      onUpdate: () => {
+        if (this.dead || this.reachedEnd) return;
+        this.stepBack(state.d - done);
+        done = state.d;
+        this.draw();
+      },
+    });
+  }
+
+  stepBack(step) {
     while (step > 0 && this.nextPoint > 1) {
       const target = this.path[this.nextPoint - 1];
       const dx = target.x - this.x;
