@@ -18,9 +18,11 @@ const SHARED = [
   { x: 1320, y: 400 },
 ];
 
-const PATH_TOP = [{ x: -40, y: 120 }, { x: 240, y: 120 }, { x: 240, y: 250 }, { x: 520, y: 250 }, ...SHARED];
+// Oberer und unterer Weg bleiben lange weit weg vom mittleren und biegen erst bei x 520 zum Treffpunkt ab,
+// damit zwischen den Wegen genug Wiese für Türme bleibt (Wunsch des Spielers 08.12.: «zu eng»).
+const PATH_TOP = [{ x: -40, y: 120 }, { x: 240, y: 120 }, { x: 240, y: 180 }, { x: 520, y: 180 }, ...SHARED];
 const PATH_MID = [{ x: -270, y: 350 }, ...SHARED];
-const PATH_BOTTOM = [{ x: -40, y: 580 }, { x: 240, y: 580 }, { x: 240, y: 450 }, { x: 520, y: 450 }, ...SHARED];
+const PATH_BOTTOM = [{ x: -40, y: 580 }, { x: 240, y: 580 }, { x: 240, y: 520 }, { x: 520, y: 520 }, ...SHARED];
 
 export const MAP4 = {
   name: 'Unterwelt',
@@ -45,10 +47,10 @@ export const MAP4 = {
   buildSpots: [
     { x: 120, y: 235 },
     { x: 120, y: 465 },
-    { x: 330, y: 180 },
-    { x: 440, y: 180 },
-    { x: 330, y: 520 },
-    { x: 440, y: 520 },
+    { x: 330, y: 265 },
+    { x: 440, y: 265 },
+    { x: 330, y: 435 },
+    { x: 440, y: 435 },
     { x: 600, y: 270 },
     { x: 610, y: 440 },
     { x: 610, y: 525 },
