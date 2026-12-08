@@ -494,6 +494,36 @@ function addBats(scene) {
   scene.time.delayedCall(6000 + Math.random() * 6000, fly);
 }
 
+// Kann hier ein Bauplatz hin? (für das Bauplatz-Werkzeug) Die Mitte muss oben auf einem Steinblock liegen,
+// der Platz darf nicht auf den Weg, in den Palast, auf eine Fackel oder ein Wandbild ragen.
+// Den Abstand zum Weg prüft das Werkzeug selbst.
+export function spotGround(scene, x, y) {
+  const painted = scene.registry.get('map3-painted');
+  if (!painted) return false;
+  const kindAt = (px, py) => painted.kinds[Math.round(py) * W + Math.round(px)];
+  if (x < 34 || x > GATE_X - 44 || y < 0 || y >= H) return false;
+  if (kindAt(x, y) !== KIND.BLOCK) return false;
+  for (const [dx, dy] of [
+    [-26, 0],
+    [26, 0],
+    [0, -16],
+    [0, 16],
+    [-20, -12],
+    [20, -12],
+    [-20, 12],
+    [20, 12],
+  ]) {
+    const px = x + dx;
+    const py = y + dy;
+    if (px < 0 || px >= W || py < 0 || py >= H) return false;
+    const k = kindAt(px, py);
+    if (k === KIND.PATH || k === KIND.PALACE) return false;
+  }
+  for (const [tx, ty] of TORCHES) if (Math.hypot(tx - x, ty + OFF - R - 16 - y) < 34) return false;
+  for (const [fx, fy] of FRESCOES) if (Math.hypot(fx - x, fy + OFF - R - FACE / 2 - y) < 34) return false;
+  return true;
+}
+
 export function createMap3Background(scene, map) {
   createMap3Textures(scene);
   const key = 'bg-map3';

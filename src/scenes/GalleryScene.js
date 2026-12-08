@@ -5,8 +5,10 @@ import { createEffectTextures } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey } from '../art/items.js';
 import { GEAR_ORDER, POTION_ORDER } from '../data/items.js';
 import { stoneKey } from '../art/stone.js';
-import { createMap2Background, spotGround } from '../art/map2Background.js';
+import { createMap2Background, spotGround as spotGround2 } from '../art/map2Background.js';
+import { createMap3Background, spotGround as spotGround3 } from '../art/map3Background.js';
 import { MAP2 } from '../data/map2.js';
+import { MAP3 } from '../data/map3.js';
 import { FOES2_KEYS } from '../art/foes2.js';
 import { FOES3_KEYS } from '../art/foes3.js';
 import { MINO_POSES } from '../art/minotaur.js';
@@ -65,10 +67,12 @@ export class GalleryScene extends Phaser.Scene {
       this.add.image(920, base, 'enemy-minotaur-w1').setOrigin(0.5, 1).setTint(0x000000).setTintMode(Phaser.TintModes.FILL).setAlpha(0.55);
       return;
     }
-    // ?gallery=map2: nur die Landschaft von Karte 2, ohne Leisten und ohne Bauplätze (Bild für das Bauplatz-Werkzeug)
-    if (mode === 'map2') {
+    // ?gallery=map2 / map3: nur die Landschaft der Karte, ohne Leisten und ohne Bauplätze (Bild für das Bauplatz-Werkzeug)
+    if (mode === 'map2' || mode === 'map3') {
       createEffectTextures(this);
-      createMap2Background(this, { ...MAP2, buildSpots: [] });
+      if (mode === 'map2') createMap2Background(this, { ...MAP2, buildSpots: [] });
+      else createMap3Background(this, { ...MAP3, buildSpots: [] });
+      const spotGround = mode === 'map2' ? spotGround2 : spotGround3;
       // erlaubte Stellen für Bauplätze (alle 5 Pixel), als Lauflängen pro Zeile, für das Werkzeug
       const rows = [];
       for (let y = 45; y <= 640; y += 5) {
