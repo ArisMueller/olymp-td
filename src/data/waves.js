@@ -147,86 +147,101 @@ export const WAVES_MAP3 = [
 
 // Die Wellen der Karte 4 (Unterwelt), 12 Wellen. Gegner kommen abwechselnd aus den drei Höhlen;
 // path: 0 (oben), 1 (Mitte) oder 2 (unten) schickt eine ganze Gruppe durch dieselbe Höhle.
-// Vorläufig nur mit den bekannten Gegnern. Später kommen: Schatten der Toten, Erinyen, Höllenhunde,
-// in Welle 11 Kerberos und in Welle 12 Hades selbst.
+// Neue Gegner: Seelen der Toten (Welle 1), Höllenhunde im Rudel (Welle 2), Erinyen (Welle 3).
+// Später kommen noch: in Welle 11 Kerberos und in Welle 12 Hades selbst.
 export const WAVES_MAP4 = [
-  // 1: Aufwärmen, man lernt die drei Höhlen kennen
+  // 1: Aufwärmen, die ersten Seelen gehen durch die Hopliten hindurch
   [
     { type: 'soldier', count: 6, gap: 900 },
-    { type: 'skeleton', count: 6, gap: 900 },
+    { type: 'soul', count: 5, gap: 1200 },
+    { type: 'skeleton', count: 5, gap: 900 },
   ],
-  // 2
+  // 2: das erste Rudel Höllenhunde (aus der mittleren Höhle)
   [
-    { type: 'shade', count: 6, gap: 900 },
-    { type: 'satyr', count: 9, gap: 400 },
+    { type: 'soul', count: 5, gap: 900 },
+    { type: 'skeleton', count: 6, gap: 800 },
+    { type: 'hound', count: 4, gap: 300, path: 1 },
   ],
-  // 3: Käfer aus allen drei Höhlen
+  // 3: die ersten Erinyen
   [
-    { type: 'skeleton', count: 6, gap: 700 },
-    { type: 'beetle', count: 5, gap: 240, path: 0 },
-    { type: 'beetle', count: 5, gap: 240, path: 2 },
+    { type: 'erinys', count: 3, gap: 1500 },
+    { type: 'skeleton', count: 8, gap: 600 },
     { type: 'hoplite', count: 3, gap: 1400 },
+    { type: 'soul', count: 6, gap: 800 },
   ],
   // 4
   [
-    { type: 'harpy', count: 6, gap: 800 },
-    { type: 'shade', count: 8, gap: 700 },
+    { type: 'hound', count: 5, gap: 260, path: 0 },
+    { type: 'shade', count: 6, gap: 800 },
+    { type: 'erinys', count: 4, gap: 1200 },
     { type: 'spider', count: 6, gap: 800 },
   ],
   // 5
   [
     { type: 'bullman', count: 3, gap: 1800 },
-    { type: 'skeleton', count: 9, gap: 500 },
+    { type: 'soul', count: 10, gap: 600 },
     { type: 'crane', count: 10, gap: 240 },
+    { type: 'hound', count: 6, gap: 240, path: 0 },
   ],
   // 6
   [
     { type: 'golem', count: 3, gap: 1800 },
-    { type: 'shade', count: 9, gap: 600 },
-    { type: 'beetle', count: 6, gap: 220, path: 1 },
+    { type: 'erinys', count: 5, gap: 1000 },
+    { type: 'hound', count: 6, gap: 240, path: 2 },
+    { type: 'skeleton', count: 10, gap: 500 },
   ],
   // 7
   [
-    { type: 'centaur', count: 6, gap: 1000 },
-    { type: 'harpy', count: 6, gap: 700 },
-    { type: 'hoplite', count: 6, gap: 1000 },
+    { type: 'centaur', count: 5, gap: 1000 },
+    { type: 'soul', count: 10, gap: 500 },
+    { type: 'hound', count: 6, gap: 220, path: 0 },
+    { type: 'hound', count: 6, gap: 220, path: 1 },
+    { type: 'hoplite', count: 5, gap: 1000 },
   ],
   // 8: Käfer aus jeder Höhle
   [
-    { type: 'spider', count: 9, gap: 550 },
+    { type: 'erinys', count: 6, gap: 900 },
+    { type: 'spider', count: 8, gap: 550 },
     { type: 'beetle', count: 6, gap: 200, path: 0 },
     { type: 'beetle', count: 6, gap: 200, path: 1 },
     { type: 'beetle', count: 6, gap: 200, path: 2 },
     { type: 'bullman', count: 4, gap: 1400 },
   ],
-  // 9
+  // 9: drei Rudel zugleich
   [
     { type: 'golem', count: 4, gap: 1500 },
-    { type: 'shade', count: 12, gap: 500 },
-    { type: 'crane', count: 12, gap: 220 },
+    { type: 'soul', count: 12, gap: 450 },
+    { type: 'hound', count: 7, gap: 220, path: 0 },
+    { type: 'hound', count: 7, gap: 220, path: 1 },
+    { type: 'hound', count: 7, gap: 220, path: 2 },
   ],
   // 10: die grosse Armee
   [
     { type: 'hoplite', count: 6, gap: 900 },
     { type: 'bullman', count: 6, gap: 1100 },
-    { type: 'harpy', count: 9, gap: 550 },
-    { type: 'skeleton', count: 12, gap: 400 },
+    { type: 'erinys', count: 8, gap: 700 },
+    { type: 'soul', count: 12, gap: 450 },
+    { type: 'hound', count: 7, gap: 220, path: 1 },
   ],
   // 11: (vorläufig) hier kommt später Kerberos
   [
     { type: 'centaur', count: 6, gap: 900 },
     { type: 'golem', count: 5, gap: 1300 },
-    { type: 'beetle', count: 7, gap: 200, path: 0 },
-    { type: 'beetle', count: 7, gap: 200, path: 2 },
-    { type: 'shade', count: 12, gap: 450 },
+    { type: 'hound', count: 8, gap: 200, path: 0 },
+    { type: 'hound', count: 8, gap: 200, path: 2 },
+    { type: 'soul', count: 14, gap: 400 },
+    { type: 'erinys', count: 6, gap: 800 },
   ],
   // 12: (vorläufig) hier kommt später Hades
   [
     { type: 'bullman', count: 6, gap: 1000 },
-    { type: 'spider', count: 12, gap: 450 },
+    { type: 'erinys', count: 8, gap: 700 },
     { type: 'golem', count: 6, gap: 1200 },
-    { type: 'crane', count: 14, gap: 200 },
-    { type: 'hoplite', count: 9, gap: 700 },
+    { type: 'soul', count: 16, gap: 400 },
+    { type: 'hound', count: 8, gap: 200, path: 0 },
+    { type: 'hound', count: 8, gap: 200, path: 1 },
+    { type: 'hound', count: 8, gap: 200, path: 2 },
+    { type: 'hoplite', count: 8, gap: 700 },
   ],
 ];
 

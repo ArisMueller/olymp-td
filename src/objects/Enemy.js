@@ -62,6 +62,10 @@ export class Enemy {
     this.webCooldown = stats.web ? stats.web.first : 0; // Spinne: bis zum nächsten Netz
     this.webPause = 0; // Spinne bleibt kurz stehen, während sie das Netz schiesst
 
+    // Fähigkeiten der Gegner in der Unterwelt (Karte 4)
+    this.screamCooldown = stats.scream ? stats.scream.first : 0; // Erinye: bis zum nächsten Schrei
+    this.frenzyTimer = 0; // Höllenhund: rast nach dem Tod eines Rudel-Gefährten
+
     this.createShapes();
   }
 
@@ -123,6 +127,7 @@ export class Enemy {
     if (this.cowTimer > 0) s *= 0.4;
     if (this.slowTimer > 0) s *= this.slowFactor;
     if (this.charging) s *= this.stats.charge.boost;
+    if (this.frenzyTimer > 0) s *= this.stats.pack.boost;
     return s;
   }
 
@@ -136,6 +141,7 @@ export class Enemy {
     // Götter-Zustände laufen ab
     if (this.slowTimer > 0) this.slowTimer -= delta;
     if (this.curseTimer > 0) this.curseTimer -= delta;
+    if (this.frenzyTimer > 0) this.frenzyTimer -= delta;
     if (this.flashTimer > 0) this.flashTimer -= delta;
     if (this.cowTimer > 0) {
       this.cowTimer -= delta;
@@ -220,6 +226,8 @@ export class Enemy {
     // Wird er von einem Hopliten oder Helden aufgehalten, bleibt er stehen und kämpft
     // (Kühe kämpfen nicht, sie stehen nur da)
     if (this.blocker && (this.blocker.dead || this.blocker.stoneTimer > 0 || this.blocker.knockTimer > 0)) this.blocker = null;
+    // Seelen der Toten gehen einfach durch Hopliten und Helden hindurch
+    if (this.stats.ghost) this.blocker = null;
 
     // Stierkrieger: Ansturm. Er rennt weiter, bis er den ersten Hopliten erreicht, und wirft ihn um.
     if (this.chargeWait > 0) this.chargeWait -= delta;
@@ -271,6 +279,7 @@ export class Enemy {
     if (this.stats.ranged && this.cowTimer <= 0) this.updateRanged(delta);
     if (this.stats.web && this.cowTimer <= 0) this.updateWeb(delta);
     if (this.stats.charge && this.cowTimer <= 0) this.updateCharge(delta);
+    if (this.stats.scream && this.cowTimer <= 0) this.updateScream(delta);
 
     this.walk(delta);
     this.moving = true;
@@ -372,6 +381,59 @@ export class Enemy {
         if (scene.towers.includes(tower)) tower.web(duration, slow);
       },
     });
+  }
+
+  // ---------- Erinye ----------
+
+  // Schreit, sobald Hopliten unter ihr sind: die fliehen eine Weile zu ihrer Kaserne
+  updateScream(delta) {
+    this.screamCooldown -= delta;
+    if (this.screamCooldown > 0) return;
+    const { radius, flee, every } = this.stats.scream;
+    const scared = this.scene.allSoldiers().filter((s) => typeof s.scare === 'function' && !(s.fleeTimer > 0) && Math.hypot(s.x - this.x, s.y - this.y) <= radius);
+    if (!scared.length) {
+      this.screamCooldown = 300; // gleich nochmals schauen
+      return;
+    }
+    this.screamCooldown = every;
+    this.anim.strike(600);
+    const scene = this.scene;
+    scene.floatText(this.x, this.drawY - 34, 'Schrei!', '#ff6a5a');
+    // Schallringe breiten sich am Boden aus
+    for (let i = 0; i < 3; i++) {
+      const ring = scene.add.ellipse(this.x, this.y, 20, 8).setStrokeStyle(3, 0xff5a4a, 0.9).setDepth(8);
+      scene.tweens.add({
+        targets: ring,
+        scaleX: (radius * 2) / 20,
+        scaleY: (radius * 2 * 0.45) / 8,
+        alpha: 0,
+        delay: i * 140,
+        duration: 520,
+        ease: 'Quad.easeOut',
+        onComplete: () => ring.destroy(),
+      });
+    }
+    for (const s of scared) s.scare(flee);
+    if (import.meta.env.DEV) console.log(`[gegner] Erinye schreit: ${scared.length} Hopliten fliehen`);
+  }
+
+  // ---------- Höllenhund ----------
+
+  // Ein Hund ist gefallen: die anderen in der Nähe heulen auf und rasen los
+  packHowl() {
+    const { radius, time } = this.stats.pack;
+    let angry = 0;
+    for (const e of this.scene.enemies) {
+      if (e === this || e.dead || e.stats.sprite !== 'hound' || e.cowTimer > 0) continue;
+      if (Math.hypot(e.x - this.x, e.y - this.y) > radius) continue;
+      e.frenzyTimer = time;
+      angry++;
+      particles(e.scene, e.x, e.y - 10, {
+        texture: 'fx-spark', count: 6, speed: [20, 60], angle: [220, 320], life: 450, tint: [0xff9a20, 0xffd850], scale: [1, 0.1],
+      });
+    }
+    if (angry) this.scene.floatText(this.x, this.drawY - 26, 'Das Rudel heult!', '#ff8a3a');
+    if (import.meta.env.DEV && angry) console.log(`[gegner] Rudel wütend: ${angry} Hunde rasen los`);
   }
 
   // ---------- Bronzekäfer ----------
@@ -664,6 +726,8 @@ export class Enemy {
     this.shadow.setPosition(this.x, this.y + size * 0.4);
     // Geister flackern leicht (werden etwas blasser und wieder kräftiger)
     if (this.stats.hover) this.body.setAlpha(this.stoneTimer > 0 ? 1 : 0.85 + Math.sin(now * 0.004 + this.walkPhase * 3) * 0.15);
+    // Seelen der Toten sind halb durchsichtig
+    if (this.stats.ghost) this.body.setAlpha(this.stoneTimer > 0 ? 1 : 0.72 + Math.sin(now * 0.003 + this.walkPhase * 3) * 0.08);
 
     // Farbe: weiss beim Treffer, sonst je nach Zustand leicht eingefärbt
     let tint = 'none';
@@ -672,6 +736,7 @@ export class Enemy {
     else if (this.burnTimer > 0) tint = 'burn';
     else if (this.curseTimer > 0) tint = 'curse';
     else if (this.slowTimer > 0) tint = 'slow';
+    else if (this.frenzyTimer > 0) tint = 'frenzy';
     if (tint !== this.tintState) {
       this.tintState = tint;
       if (tint === 'none') {
@@ -680,7 +745,7 @@ export class Enemy {
         else this.body.clearTint();
       }
       else if (tint === 'flash') this.body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-      else this.body.setTint({ burn: 0xffb080, curse: 0xe0a0ff, slow: 0xa8d4ff }[tint]).setTintMode(Phaser.TintModes.MULTIPLY);
+      else this.body.setTint({ burn: 0xffb080, curse: 0xe0a0ff, slow: 0xa8d4ff, frenzy: 0xff9070 }[tint]).setTintMode(Phaser.TintModes.MULTIPLY);
     }
 
     const barW = size + 6;
@@ -840,6 +905,16 @@ export class Enemy {
         texture: 'fx-spark', count: 5, speed: [10, 30], angle: [250, 290], life: 600, tint: [0x7af0ff, 0xffffff], scale: [0.7, 0.1],
       });
       scene.tweens.add({ targets: body, y: body.y - 18, alpha: 0, scaleX: 0.5, duration: 650, ease: 'Quad.easeOut', onComplete: () => body.destroy() });
+    } else if (kind === 'soul') {
+      // Die Seele löst sich in grauen Nebel auf, ihre Münzen fallen klimpernd zu Boden
+      particles(scene, body.x, body.y, {
+        texture: 'fx-smoke', count: 9, speed: [10, 35], angle: [240, 300], life: 800,
+        tint: [0x8a9c88, 0x5e705e], scale: [1, 2], alpha: [0.55, 0], depth: 11,
+      });
+      particles(scene, body.x + 6, body.y - 8, {
+        texture: 'fx-spark', count: 2, speed: [30, 60], angle: [250, 290], gravity: 300, life: 500, tint: [0xf0c850, 0xfff0b0], scale: [1.2, 1],
+      });
+      scene.tweens.add({ targets: body, y: body.y - 16, alpha: 0, scaleX: 0.6, duration: 700, ease: 'Quad.easeOut', onComplete: () => body.destroy() });
     } else if (kind === 'beetle') {
       // Der Bronzekäfer zerspringt (die Funken kommen aus sparkBurst)
       scene.tweens.add({ targets: body, alpha: 0, scaleX: 1.4, scaleY: 0.4, duration: 180, onComplete: () => body.destroy() });
@@ -873,6 +948,7 @@ export class Enemy {
   destroy() {
     // Besiegt: eigene Niederlage je nach Gegner. Am Tor angekommen: verschwindet einfach.
     if (this.dead && this.stats.sparks && this.cowTimer <= 0) this.sparkBurst();
+    if (this.dead && this.stats.pack && this.cowTimer <= 0) this.packHowl();
     if (this.dead) this.playDeath();
     else this.body.destroy();
     this.barBack.destroy();

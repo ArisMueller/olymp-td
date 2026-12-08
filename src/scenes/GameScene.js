@@ -2324,6 +2324,7 @@ export class GameScene extends Phaser.Scene {
       }
       if (enemy.reachedEnd) {
         this.lives -= enemy.stats.livesCost || 1;
+        if (import.meta.env.DEV) console.log(`[tor] ${enemy.stats.sprite} kommt durch (Welle ${this.waveIndex})`);
         enemy.destroy();
         return false;
       }

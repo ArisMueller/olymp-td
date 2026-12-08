@@ -46,7 +46,7 @@ export class WarBand {
     let free = null;
     let busy = null;
     for (const enemy of enemies) {
-      if (!enemy.targetable || enemy.flying) continue;
+      if (!enemy.targetable || enemy.flying || enemy.stats.ghost) continue;
       if (Math.hypot(enemy.x - this.rally.x, enemy.y - this.rally.y) > BLOCK_RANGE) continue;
       if (!enemy.blocker) {
         if (!free || enemy.traveled > free.traveled) free = enemy;

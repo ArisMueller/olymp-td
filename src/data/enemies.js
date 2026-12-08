@@ -227,6 +227,57 @@ export const ENEMIES = {
     intro: 'Bronzekäfer: schnell und in Gruppen. Zerbricht einer, sprühen Funken auf deine Hopliten',
   },
 
+  // ---------- Neue Gegner in der Unterwelt (Karte 4) ----------
+
+  // Seele mit Fährgeld (Schatten der Toten): geht durch Hopliten hindurch, nur Türme und der Held treffen sie
+  soul: {
+    sprite: 'soul', // Bild in art/foes4.js
+    name: 'Seele der Toten',
+    health: 60,
+    speed: 56,
+    reward: 9,
+    damage: 0,
+    attackDelay: 1000,
+    size: 20,
+    color: 0x8a9c88,
+    ghost: true, // Hopliten können sie nicht aufhalten
+    intro: 'Seelen der Toten: gehen durch deine Hopliten hindurch! Nur Türme und der Held treffen sie',
+  },
+
+  // Erinye (Furie mit Schlangenhaar): fliegt, ihr Schrei jagt Hopliten davon
+  erinys: {
+    sprite: 'erinys', // Bild in art/foes4.js
+    name: 'Erinye',
+    health: 85,
+    speed: 72,
+    reward: 15,
+    damage: 0,
+    attackDelay: 1000,
+    size: 22,
+    color: 0x3a2a30,
+    flying: true,
+    featherTint: [0x3a2a30, 0x5a2a34],
+    // Schrei: zuerst nach first ms, dann alle every ms; Hopliten näher als radius fliehen flee ms lang zur Kaserne
+    scream: { first: 2000, every: 6500, radius: 95, flee: 2000 },
+    intro: 'Erinyen: fliegen, und ihr Schrei jagt deine Hopliten 2 Sekunden lang davon',
+  },
+
+  // Flammenhund (Höllenhund): schnell, im Rudel; fällt einer, rasen die anderen kurz los
+  hound: {
+    sprite: 'hound', // Bild in art/foes4.js
+    name: 'Höllenhund',
+    health: 50,
+    speed: 92,
+    reward: 7,
+    damage: 5,
+    attackDelay: 700,
+    size: 20,
+    color: 0x262020,
+    // Wut des Rudels: fällt ein Hund, rennen alle anderen Hunde näher als radius time ms lang boost-mal so schnell
+    pack: { radius: 300, boost: 1.9, time: 3000 },
+    intro: 'Höllenhunde: kommen im Rudel. Fällt einer, rasen die anderen wütend los',
+  },
+
   // Medusa, Boss vom Bergpass (Karte 2). Ihre Fähigkeiten stehen in objects/Medusa.js.
   medusa: {
     sprite: 'medusa', // Bild in art/medusa.js

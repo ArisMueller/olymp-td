@@ -13,6 +13,7 @@ import { createMap4Background, spotGround as spotGround4 } from '../art/map4Back
 import { MAP4 } from '../data/map4.js';
 import { FOES2_KEYS } from '../art/foes2.js';
 import { FOES3_KEYS } from '../art/foes3.js';
+import { FOES4_KEYS } from '../art/foes4.js';
 import { MINO_POSES } from '../art/minotaur.js';
 
 // Nur zum Testen auf dem eigenen PC (?gallery): zeigt alle Pixel-Bilder gross nebeneinander.
@@ -27,9 +28,9 @@ export class GalleryScene extends Phaser.Scene {
     this.add.rectangle(640, 360, 1280, 720, 0x6a9a3e);
     const mode = new URLSearchParams(window.location.search).get('gallery');
     // ?gallery=foes2 / foes3: die neuen Gegner von Karte 2 / 3 in allen Posen (gross), rechts in Spielgrösse neben einem Hopliten
-    if (mode === 'foes2' || mode === 'foes3') {
-      this.add.rectangle(640, 360, 1280, 720, mode === 'foes2' ? 0x9a8a70 : 0x3a3440); // Felsboden vom Bergpass / Labyrinth
-      (mode === 'foes2' ? FOES2_KEYS : FOES3_KEYS).forEach((key, row) => {
+    if (mode === 'foes2' || mode === 'foes3' || mode === 'foes4') {
+      this.add.rectangle(640, 360, 1280, 720, { foes2: 0x9a8a70, foes3: 0x3a3440, foes4: 0x3e4a46 }[mode]); // Boden der Karte
+      ({ foes2: FOES2_KEYS, foes3: FOES3_KEYS, foes4: FOES4_KEYS })[mode].forEach((key, row) => {
         const y = 120 + row * 230;
         FRAME_NAMES.forEach((name, f) => {
           const k = name ? `${key}-${name}` : key;

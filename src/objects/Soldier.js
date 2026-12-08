@@ -40,6 +40,7 @@ export class Soldier {
     this.poisonDps = 0;
     this.knockTimer = 0; // vom Stierkrieger umgeworfen: liegt am Boden
     this.seized = false; // vom Minotaurus gepackt (wird gerade getragen oder geworfen)
+    this.fleeTimer = 0; // vom Schrei einer Erinye erschreckt: läuft zur Kaserne zurück
 
     // Pixel-Figur: Hoplit der Kaserne oder (bei soldierColor) roter Krieger des Ares
     this.shadow = scene.add.ellipse(this.x, this.y + 9, 16, 6, 0x000000, 0.25).setDepth(12);
@@ -94,6 +95,13 @@ export class Soldier {
       this.knockTimer -= delta;
       if (this.knockTimer <= 0) this.standUp();
       return;
+    }
+    // Erschreckt: rennt zur Kaserne zurück und kämpft nicht
+    if (this.fleeTimer > 0) {
+      this.fleeTimer -= delta;
+      this.moveTowards(this.barracks.x, this.barracks.y + 14, delta, 0);
+      if (this.fleeTimer <= 0) this.refreshTint();
+      return this.draw();
     }
     // Gift: verliert laufend Leben
     if (this.poisonTimer > 0) {
@@ -221,6 +229,15 @@ export class Soldier {
     this.placeParts();
   }
 
+  // Der Schrei einer Erinye: lässt seinen Gegner los und flieht ms lang
+  scare(ms) {
+    if (this.dead || this.stoneTimer > 0 || this.seized || this.knockTimer > 0) return;
+    if (this.target && this.target.blocker === this) this.target.blocker = null;
+    this.target = null;
+    this.fleeTimer = Math.max(this.fleeTimer, ms);
+    this.refreshTint();
+  }
+
   poison(ms, dps) {
     if (this.dead || this.stoneTimer > 0) return;
     this.poisonTimer = Math.max(this.poisonTimer, ms);
@@ -230,6 +247,7 @@ export class Soldier {
 
   refreshTint() {
     if (this.shieldTimer > 0) this.body.setTint(0x9fd0ff);
+    else if (this.fleeTimer > 0) this.body.setTint(0xd8c8ff);
     else if (this.poisonTimer > 0) this.body.setTint(0xa8f090);
     else this.body.clearTint();
   }
@@ -253,6 +271,7 @@ export class Soldier {
     this.stoneTimer = 0;
     this.knockTimer = 0;
     this.poisonTimer = 0;
+    this.fleeTimer = 0;
     this.body.clearTint();
     this.respawnTimer = this.stats.respawn;
     if (this.target && this.target.blocker === this) this.target.blocker = null;
