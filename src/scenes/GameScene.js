@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import { MAP1 } from '../data/map1.js';
 import { MAP2 } from '../data/map2.js';
 import { MAP3 } from '../data/map3.js';
+import { MAP4 } from '../data/map4.js';
 import { TOWERS, BUILD_ORDER } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { WAVES_MAP1, WAVES_MAP2, WAVES_MAP3, WAVE_HEALTH_GROWTH } from '../data/waves.js';
+import { WAVES_MAP1, WAVES_MAP2, WAVES_MAP3, WAVES_MAP4, WAVE_HEALTH_GROWTH } from '../data/waves.js';
 import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { GODS } from '../data/gods.js';
 import { DIFFICULTIES, loadDifficulty } from '../data/difficulty.js';
@@ -27,6 +28,7 @@ import { createBuildingTextures } from '../art/buildings.js';
 import { createMap1Background } from '../art/map1Background.js';
 import { createMap2Background } from '../art/map2Background.js';
 import { createMap3Background } from '../art/map3Background.js';
+import { createMap4Background } from '../art/map4Background.js';
 import { createEffectTextures, particles, decal, ringBurst, arcTween } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey, trophyIconKey } from '../art/items.js';
 import { stoneCrumble } from '../art/stone.js';
@@ -37,6 +39,7 @@ export const MAPS = {
   map1: { number: 1, data: MAP1, waves: WAVES_MAP1, background: createMap1Background },
   map2: { number: 2, data: MAP2, waves: WAVES_MAP2, background: createMap2Background },
   map3: { number: 3, data: MAP3, waves: WAVES_MAP3, background: createMap3Background },
+  map4: { number: 4, data: MAP4, waves: WAVES_MAP4, background: createMap4Background },
 };
 
 const BLOCK_PREVIEW = 75; // Grösse des Kreises, der zeigt, wo Hopliten kämpfen
@@ -2361,7 +2364,7 @@ export class GameScene extends Phaser.Scene {
     // (auch mit leichterer Schwierigkeit).
     this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.6).setDepth(50);
     this.add
-      .text(640, 320, this.mapId === 'map3' ? 'Die Unterwelt hat den Palast gestürmt.' : 'Die Unterwelt hat das Dorf erobert.', {
+      .text(640, 320, this.map.lostText || (this.mapId === 'map3' ? 'Die Unterwelt hat den Palast gestürmt.' : 'Die Unterwelt hat das Dorf erobert.'), {
         fontFamily: FONT,
         fontSize: '42px',
         color: '#ff8a7a',
@@ -2567,7 +2570,50 @@ export class GameScene extends Phaser.Scene {
       ['upgrade', 5],
       ['upgrade', 14],
     ];
-    const plan = this.mapId === 'map3' ? plan3 : [
+    // Karte 4 (vorläufige Plätze aus map4.js): zuerst dort, wo sich die drei Wege treffen (6, 7, 8, 10),
+    // dann am gemeinsamen Weg (9, 14, 11, 13, 15), dann vor den Höhlen (2, 4, 3, 5)
+    const plan4 = [
+      ['build', 6, 'archer'],
+      ['build', 7, 'archer'],
+      ['build', 8, 'barracks'],
+      ['build', 10, 'temple'],
+      ['upgrade', 6],
+      ['upgrade', 7],
+      ['build', 9, 'archer'],
+      ['build', 14, 'archer'],
+      ['upgrade', 10],
+      ['upgrade', 8],
+      ['build', 11, 'archer'],
+      ['build', 15, 'temple'],
+      ['upgrade', 9],
+      ['upgrade', 14],
+      ['upgrade', 6],
+      ['upgrade', 7],
+      ['build', 13, 'archer'],
+      ['upgrade', 10],
+      ['upgrade', 15],
+      ['upgrade', 11],
+      ['build', 3, 'archer'],
+      ['build', 5, 'archer'],
+      ['upgrade', 8],
+      ['upgrade', 9],
+      ['upgrade', 14],
+      ['upgrade', 13],
+      ['upgrade', 15],
+      ['upgrade', 11],
+      ['upgrade', 3],
+      ['upgrade', 5],
+      ['build', 2, 'temple'],
+      ['build', 4, 'temple'],
+      ['upgrade', 13],
+      ['upgrade', 3],
+      ['upgrade', 5],
+      ['upgrade', 2],
+      ['upgrade', 4],
+      ['upgrade', 2],
+      ['upgrade', 4],
+    ];
+    const plan = this.mapId === 'map3' ? plan3 : this.mapId === 'map4' ? plan4 : [
       ['build', 0, 'archer'],
       ['build', 13, 'barracks'],
       ['build', 15, 'temple'],

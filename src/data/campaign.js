@@ -44,7 +44,14 @@ export const CAMPAIGN = [
     id: 'map4',
     name: 'Der Eingang zur Unterwelt',
     at: { x: 404, y: 600 },
-    ready: false,
+    won: 'Die Unterwelt ist besiegt!',
+    // VORLÄUFIG (T1): im Februar mit Insider-Witzen fertig schreiben
+    story:
+      'Der Minotaurus ist besiegt! Doch tief unten im Labyrinth geht eine Treppe weiter hinab, ' +
+      'und von dort weht ein kalter Wind herauf.\n\n' +
+      'Am Ende der Treppe fliesst der Styx. Hinter ihm warten Hades und sein dreiköpfiger Hund Kerberos, ' +
+      'und aus drei Höhlen strömt das ganze Heer der Toten zum Tor in die Oberwelt. ' +
+      'Das ist die letzte Schlacht: Haltet das Tor!',
   },
 ];
 

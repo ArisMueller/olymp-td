@@ -145,6 +145,91 @@ export const WAVES_MAP3 = [
   ],
 ];
 
+// Die Wellen der Karte 4 (Unterwelt), 12 Wellen. Gegner kommen abwechselnd aus den drei Höhlen;
+// path: 0 (oben), 1 (Mitte) oder 2 (unten) schickt eine ganze Gruppe durch dieselbe Höhle.
+// Vorläufig nur mit den bekannten Gegnern. Später kommen: Schatten der Toten, Erinyen, Höllenhunde,
+// in Welle 11 Kerberos und in Welle 12 Hades selbst.
+export const WAVES_MAP4 = [
+  // 1: Aufwärmen, man lernt die drei Höhlen kennen
+  [
+    { type: 'soldier', count: 6, gap: 900 },
+    { type: 'skeleton', count: 6, gap: 900 },
+  ],
+  // 2
+  [
+    { type: 'shade', count: 6, gap: 900 },
+    { type: 'satyr', count: 9, gap: 400 },
+  ],
+  // 3: Käfer aus allen drei Höhlen
+  [
+    { type: 'skeleton', count: 6, gap: 700 },
+    { type: 'beetle', count: 5, gap: 240, path: 0 },
+    { type: 'beetle', count: 5, gap: 240, path: 2 },
+    { type: 'hoplite', count: 3, gap: 1400 },
+  ],
+  // 4
+  [
+    { type: 'harpy', count: 6, gap: 800 },
+    { type: 'shade', count: 8, gap: 700 },
+    { type: 'spider', count: 6, gap: 800 },
+  ],
+  // 5
+  [
+    { type: 'bullman', count: 3, gap: 1800 },
+    { type: 'skeleton', count: 9, gap: 500 },
+    { type: 'crane', count: 10, gap: 240 },
+  ],
+  // 6
+  [
+    { type: 'golem', count: 3, gap: 1800 },
+    { type: 'shade', count: 9, gap: 600 },
+    { type: 'beetle', count: 6, gap: 220, path: 1 },
+  ],
+  // 7
+  [
+    { type: 'centaur', count: 6, gap: 1000 },
+    { type: 'harpy', count: 6, gap: 700 },
+    { type: 'hoplite', count: 6, gap: 1000 },
+  ],
+  // 8: Käfer aus jeder Höhle
+  [
+    { type: 'spider', count: 9, gap: 550 },
+    { type: 'beetle', count: 6, gap: 200, path: 0 },
+    { type: 'beetle', count: 6, gap: 200, path: 1 },
+    { type: 'beetle', count: 6, gap: 200, path: 2 },
+    { type: 'bullman', count: 4, gap: 1400 },
+  ],
+  // 9
+  [
+    { type: 'golem', count: 4, gap: 1500 },
+    { type: 'shade', count: 12, gap: 500 },
+    { type: 'crane', count: 12, gap: 220 },
+  ],
+  // 10: die grosse Armee
+  [
+    { type: 'hoplite', count: 6, gap: 900 },
+    { type: 'bullman', count: 6, gap: 1100 },
+    { type: 'harpy', count: 9, gap: 550 },
+    { type: 'skeleton', count: 12, gap: 400 },
+  ],
+  // 11: (vorläufig) hier kommt später Kerberos
+  [
+    { type: 'centaur', count: 6, gap: 900 },
+    { type: 'golem', count: 5, gap: 1300 },
+    { type: 'beetle', count: 7, gap: 200, path: 0 },
+    { type: 'beetle', count: 7, gap: 200, path: 2 },
+    { type: 'shade', count: 12, gap: 450 },
+  ],
+  // 12: (vorläufig) hier kommt später Hades
+  [
+    { type: 'bullman', count: 6, gap: 1000 },
+    { type: 'spider', count: 12, gap: 450 },
+    { type: 'golem', count: 6, gap: 1200 },
+    { type: 'crane', count: 14, gap: 200 },
+    { type: 'hoplite', count: 9, gap: 700 },
+  ],
+];
+
 export const WAVES_MAP2 = [
   // 1: Aufwärmen
   [

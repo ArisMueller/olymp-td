@@ -9,6 +9,8 @@ import { createMap2Background, spotGround as spotGround2 } from '../art/map2Back
 import { createMap3Background, spotGround as spotGround3 } from '../art/map3Background.js';
 import { MAP2 } from '../data/map2.js';
 import { MAP3 } from '../data/map3.js';
+import { createMap4Background, spotGround as spotGround4 } from '../art/map4Background.js';
+import { MAP4 } from '../data/map4.js';
 import { FOES2_KEYS } from '../art/foes2.js';
 import { FOES3_KEYS } from '../art/foes3.js';
 import { MINO_POSES } from '../art/minotaur.js';
@@ -68,11 +70,12 @@ export class GalleryScene extends Phaser.Scene {
       return;
     }
     // ?gallery=map2 / map3: nur die Landschaft der Karte, ohne Leisten und ohne Bauplätze (Bild für das Bauplatz-Werkzeug)
-    if (mode === 'map2' || mode === 'map3') {
+    if (mode === 'map2' || mode === 'map3' || mode === 'map4') {
       createEffectTextures(this);
       if (mode === 'map2') createMap2Background(this, { ...MAP2, buildSpots: [] });
-      else createMap3Background(this, { ...MAP3, buildSpots: [] });
-      const spotGround = mode === 'map2' ? spotGround2 : spotGround3;
+      else if (mode === 'map3') createMap3Background(this, { ...MAP3, buildSpots: [] });
+      else createMap4Background(this, { ...MAP4, buildSpots: [] });
+      const spotGround = { map2: spotGround2, map3: spotGround3, map4: spotGround4 }[mode];
       // erlaubte Stellen für Bauplätze (alle 5 Pixel), als Lauflängen pro Zeile, für das Werkzeug
       const rows = [];
       for (let y = 45; y <= 640; y += 5) {
