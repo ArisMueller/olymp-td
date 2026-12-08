@@ -4,11 +4,14 @@
 //   count  = Faktor für die Anzahl Gegner pro Gruppe (gerundet, mindestens 1; Bosse bleiben einzeln)
 //   gap    = Faktor für den Abstand zwischen zwei Gegnern (kleiner = dichter)
 //   growth = so viel zäher werden die Gegner pro Welle (0.06 = +6 % Leben pro Welle)
-// Ziel bei «Normal»: Welle 1 schafft der Held allein, ab Welle 2 braucht man Türme.
+// Ziele (gemessen am 08.12. mit dem Testspieler auf allen drei Karten, Nutzerwunsch):
+//   Leicht: leicht, wenn man mitspielt; die Türme allein schaffen es fast (nur Türme: 20/20 Leben).
+//   Normal: dazwischen; wer den Helden mitkämpfen lässt, gewinnt mit etwas Verlust (13–20 Leben).
+//   Schwer: nur machbar, wenn man alles optimal macht: Türme, Ausrüstung, alle Fähigkeiten und Götter.
 export const DIFFICULTIES = {
-  easy: { name: 'Leicht', health: 1.3, damage: 1.3, count: 1.2, gap: 0.9, growth: 0.06 },
-  normal: { name: 'Normal', health: 2.3, damage: 2.0, count: 1.5, gap: 0.75, growth: 0.05 },
-  hard: { name: 'Schwer', health: 2.4, damage: 2.3, count: 1.6, gap: 0.7, growth: 0.07 },
+  easy: { name: 'Leicht', health: 1.0, damage: 1.0, count: 1.0, gap: 1.0, growth: 0.06 },
+  normal: { name: 'Normal', health: 1.5, damage: 1.5, count: 1.25, gap: 0.85, growth: 0.06 },
+  hard: { name: 'Schwer', health: 4.0, damage: 2.9, count: 1.95, gap: 0.61, growth: 0.095 },
 };
 export const DIFFICULTY_ORDER = ['easy', 'normal', 'hard'];
 export const DEFAULT_DIFFICULTY = 'normal';

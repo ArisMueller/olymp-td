@@ -1,4 +1,4 @@
-﻿// Karte 1: Küstendorf
+// Karte 1: Küstendorf
 // Alles in Bildpunkten (Pixel). Das Spielfeld ist 1280 breit und 720 hoch.
 // (0, 0) ist oben links.
 
@@ -6,7 +6,7 @@ export const MAP1 = {
   name: 'Küstendorf',
 
   // Startwerte
-  startGold: 220,
+  startGold: 300, // 08.12.: mit 220 reichte es auf Normal nur für 2 Türme, die Satyrn in Welle 2 kamen durch
   startLives: 20,
 
   // Der Weg der Gegner: Sie laufen von Punkt zu Punkt.

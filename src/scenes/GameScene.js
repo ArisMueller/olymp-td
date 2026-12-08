@@ -79,6 +79,12 @@ export class GameScene extends Phaser.Scene {
     const testDiff = import.meta.env.DEV && new URLSearchParams(window.location.search).get('diff');
     this.difficultyId = DIFFICULTIES[testDiff] ? testDiff : loadDifficulty();
     this.diff = DIFFICULTIES[this.difficultyId];
+    // Nur zum Messen der Balance: &dv=Leben,Schaden,Anzahl,Abstand,Wachstum ersetzt die Werte der Stufe
+    const dv = import.meta.env.DEV && new URLSearchParams(window.location.search).get('dv');
+    if (dv) {
+      const [health, damage, count, gap, growth] = dv.split(',').map(Number);
+      this.diff = { ...this.diff, health, damage, count, gap, growth };
+    }
     // Sterne der schon geschafften Karten (für die Landkarte)
     this.stars = { ...((resume && resume.stars) || (campaign && campaign.stars) || {}) };
 
@@ -2484,7 +2490,9 @@ export class GameScene extends Phaser.Scene {
       ['upgrade', 5],
       ['upgrade', 9],
     ];
-    // Testschalter zum Messen der Balance: ?notowers (Held allein), ?nogod, ?noitems
+    // Testschalter zum Messen der Balance: ?notowers (Held allein), ?nogod, ?noitems,
+    // ?nohero (nur Türme: der Held steht herum, keine Fähigkeiten, Götter oder Items),
+    // ?casual (normaler Spieler: der Held greift an, aber keine Fähigkeiten, Götter oder Items)
     const q = new URLSearchParams(window.location.search);
     if (q.has('notowers')) plan.length = 0;
     // Der Plan ist für Karte 1 gemacht: auf anderen Karten nur Plätze, die es dort gibt
@@ -2524,7 +2532,7 @@ export class GameScene extends Phaser.Scene {
             step += 1;
           }
           // Ab Welle 3: auch beim Händler einkaufen (ein Nektar, dann Ausrüstung kaufen und aufwerten)
-          if (this.waveIndex >= 2 && !q.has('noitems')) {
+          if (this.waveIndex >= 2 && !q.has('noitems') && !q.has('nohero') && !q.has('casual')) {
             if (!new URLSearchParams(window.location.search).has('potions') && !h.potions.some((p) => p && p.id === 'nectar') && this.gold >= POTIONS.nectar.cost + 40) {
               this.buyPotion('nectar');
             }
@@ -2553,7 +2561,7 @@ export class GameScene extends Phaser.Scene {
         }
 
         // Kampf: den gefährlichsten Gegner in der Nähe angreifen
-        if (h.dead) return;
+        if (h.dead || q.has('nohero')) return;
         const nectar = h.potions.findIndex((p) => p && p.id === 'nectar');
         if (nectar >= 0 && h.health < h.maxHealth * 0.35) this.usePotion(nectar);
         const pom = h.potions.findIndex((p) => p && p.id === 'pomegranate');
@@ -2571,6 +2579,7 @@ export class GameScene extends Phaser.Scene {
         }
         if (target) {
           if (h.forcedTarget !== target) h.orderAttack(target);
+          if (q.has('casual')) return;
           const d = Math.hypot(target.x - h.x, target.y - h.y);
           h.def.abilities.forEach((ab, i) => {
             if (h.abilityCooldowns[i] > 0) return;
