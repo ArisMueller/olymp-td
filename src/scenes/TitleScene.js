@@ -10,7 +10,9 @@ import { HEROES } from '../data/heroes.js';
 import { WAVES_MAP1, WAVES_MAP2, WAVES_MAP3, WAVES_MAP4 } from '../data/waves.js';
 import { campaignEntry } from '../data/campaign.js';
 import { GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS } from '../data/items.js';
-import { clickSounds } from '../audio/sound.js';
+import { createPeaceTextures, SUN } from '../art/titlePeaceArt.js';
+import { clickSounds, playAmbient, stopAmbient } from '../audio/sound.js';
+import { Settings } from '../ui/Settings.js';
 
 // Nur zum Testen (?landkarte): ein Held nach Karte 1 (oder nach Karte 2) mit ein paar Items
 function testCampaign(heroId, end) {
@@ -67,13 +69,90 @@ export class TitleScene extends Phaser.Scene {
     createUnitTextures(this);
     createScreenTextures(this);
     createTitleTextures(this);
-    this.add.image(0, 0, 'bg-title').setOrigin(0, 0);
     this.figures = [];
+    this.harpies = [];
+    this.gulls = [];
+    // Nach dem Sieg über Hades (Wahl «Extras: T1 W1»): für immer der Morgen danach.
+    // Zum Testen: ?frieden zeigt ihn auch ohne Durchspielen, ?feuer das alte Bild.
+    this.peace = !!loadFinished();
+    if (import.meta.env.DEV && params.has('frieden')) this.peace = true;
+    if (import.meta.env.DEV && params.has('feuer')) this.peace = false;
 
-    this.createFire();
-    this.createHorde();
-    this.createHeroes();
+    if (this.peace) {
+      createPeaceTextures(this);
+      this.add.image(0, 0, 'bg-title-peace').setOrigin(0, 0);
+      this.createMorning();
+      this.createPeaceHeroes();
+    } else {
+      this.add.image(0, 0, 'bg-title').setOrigin(0, 0);
+      this.createFire();
+      this.createHorde();
+      this.createHeroes();
+    }
     this.createTitle();
+    // Zahnrad oben rechts: Einstellungen (Wahl «Extras: S1»)
+    this.settings = new Settings(this, { x: 1244, y: 34, r: 20, depth: 20 });
+    // Geräusche (Wahl «Extras: D4»): vorher Grollen und Knistern, danach Meer und Möwen
+    playAmbient(this.peace ? 'titlePeace' : 'title');
+    this.events.once('shutdown', () => stopAmbient());
+  }
+
+  // Der Morgen danach: Möwen ziehen über Meer und Himmel, die Sonne leuchtet, das Meer glitzert
+  createMorning() {
+    const glow = this.add
+      .image(SUN.x * S, SUN.y * S, 'fx-glow')
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0xffe0a0)
+      .setScale(1.6, 3.2)
+      .setAlpha(0.35)
+      .setDepth(0.5);
+    this.tweens.add({ targets: glow, alpha: 0.5, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // Glitzern auf dem Meer
+    this.add
+      .particles(215, 454, 'fx-ember', {
+        x: { min: -205, max: 205 },
+        y: { min: -16, max: 16 },
+        lifespan: { min: 300, max: 700 },
+        alpha: { start: 0.9, end: 0 },
+        scale: { start: 2, end: 0.5 },
+        tint: [0xffffff, 0xfff0c8],
+        frequency: 90,
+        blendMode: 'ADD',
+      })
+      .setDepth(0.7);
+    // Möwen: fliegen in sanften Wellen quer über das Bild, manche weiter weg (kleiner)
+    for (let i = 0; i < 6; i++) {
+      const far = i >= 3;
+      const img = this.add.image(0, 0, 'title-gull-0').setDepth(far ? 0.8 : 3).setScale(far ? 1 : 2);
+      this.gulls.push({
+        img,
+        x: hash01(i + 10) * 1280,
+        y: far ? 120 + hash01(i + 20) * 200 : 200 + hash01(i + 20) * 230,
+        speed: (far ? 0.018 : 0.035) * (0.8 + hash01(i + 30) * 0.4) * (i % 2 ? -1 : 1),
+        phase: hash01(i + 40) * 10,
+      });
+    }
+  }
+
+  // Die drei Helden in Farbe auf dem Hügelkamm
+  createPeaceHeroes() {
+    this.heroes = [
+      ['herkules', 236],
+      ['yannick', 258],
+      ['athene', 280],
+    ].map(([id, ax]) => {
+      const def = HEROES[id];
+      const size = def.size || 1;
+      const x = ax * S;
+      const y = hillTop(ax) * S + 4;
+      this.add.ellipse(x, y - 2, 34 * size, 8, 0x000000, 0.25).setDepth(4.9);
+      const img = this.add
+        .image(x, y, `hero-${id}`)
+        .setOrigin(0.5, 1)
+        .setScale(2.1 * size * (def.wide || 1), 2.1 * size)
+        .setDepth(5);
+      return { parts: [img] };
+    });
   }
 
   // Pulsierender Schein über dem Spalt, Funken und brennende Häuser
@@ -209,11 +288,17 @@ export class TitleScene extends Phaser.Scene {
   }
   // Titel im Spiel-Stil und der goldene Knopf «Spielen» (auch mit Enter oder Leertaste)
   createTitle() {
-    const logo = goldTitle(this, 430, 88, TITLE);
+    // Mit Lorbeerkranz etwas kleiner und weiter rechts, damit links Platz für den Zweig ist
+    const tx = this.peace ? 452 : 430;
+    const logo = goldTitle(this, tx, 88, TITLE, this.peace ? { size: 60 } : {});
+    if (this.peace) this.addLaurel(logo);
     this.tweens.add({ targets: logo, scale: 1.025, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.tweens.add({ targets: logo.glow, alpha: 0.85, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const subtitle = this.peace
+      ? 'Die Unterwelt ist besiegt. Das Dorf feiert seine Helden.' // Wahl «Extras: D1»
+      : 'Die Unterwelt hat sich geöffnet. Nur die Helden können sie noch aufhalten.';
     this.add
-      .text(430, 156, 'Die Unterwelt hat sich geöffnet. Nur die Helden können sie noch aufhalten.', {
+      .text(tx, 156, subtitle, {
         fontFamily: BUTTON_FONT,
         fontSize: '17px',
         fontStyle: '700',
@@ -260,8 +345,24 @@ export class TitleScene extends Phaser.Scene {
         link.disableInteractive().setColor('#bfe6a0').setText('Hermes erklärt beim nächsten neuen Spiel alles nochmals ✓');
       });
     }
-    this.input.keyboard.once('keydown-ENTER', go);
-    this.input.keyboard.once('keydown-SPACE', go);
+    // Enter/Leertaste: los (nicht, solange die Einstellungen offen sind)
+    let gone = false;
+    const key = () => {
+      if (gone || (this.settings && this.settings.isOpen)) return;
+      gone = true;
+      go();
+    };
+    this.input.keyboard.on('keydown-ENTER', key);
+    this.input.keyboard.on('keydown-SPACE', key);
+  }
+
+  // Goldener Lorbeerkranz um den Spieltitel (Wahl «Extras: D2»): links und rechts je ein Zweig
+  addLaurel(logo) {
+    const face = logo.list[logo.list.length - 1];
+    const half = face.width / 2;
+    const left = this.add.image(-half + 8, 6, 'title-laurel').setScale(0.68);
+    const right = this.add.image(half - 8, 6, 'title-laurel').setScale(0.68).setFlipX(true);
+    logo.addAt([left, right], 0);
   }
   // Knopf «Weiterspielen» mit einer Zeile, wo man steht (Held, Karte, Welle, Schwierigkeit).
   // Die Schwierigkeit ist die gerade gewählte: Sie gilt auch beim Weiterspielen (Entscheid D2).
@@ -331,6 +432,17 @@ export class TitleScene extends Phaser.Scene {
       h.img.setFlipX(Math.sin(a) > 0);
       h.anim.show({ moving: true, phase: time / 380 + h.phase });
     });
+
+    // Möwen: gleiten, schlagen ab und zu mit den Flügeln, kommen am anderen Rand wieder herein
+    for (const g of this.gulls) {
+      g.x += g.speed * delta;
+      if (g.x > 1320) g.x = -40;
+      if (g.x < -40) g.x = 1320;
+      const t = time / 1000 + g.phase;
+      const flapping = Math.sin(t * 0.7) > 0.2;
+      g.img.setTexture(flapping && Math.sin(t * 14) > 0 ? 'title-gull-1' : 'title-gull-0');
+      g.img.setPosition(g.x, g.y + Math.sin(t * 0.9) * 14).setFlipX(g.speed < 0);
+    }
   }
 }
 

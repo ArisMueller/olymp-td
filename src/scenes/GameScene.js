@@ -38,6 +38,8 @@ import { createEffectTextures, particles, decal, ringBurst, arcTween } from '../
 import { createItemTextures, gearIconKey, potionIconKey, trophyIconKey } from '../art/items.js';
 import { stoneCrumble } from '../art/stone.js';
 import { sfx, playAmbient, stopAmbient, clickSounds, toggleMuted, isMuted } from '../audio/sound.js';
+import { getSetting } from '../data/settings.js';
+import { Settings } from '../ui/Settings.js';
 
 const FONT = 'Georgia, serif';
 // Die Karten: Daten, Wellen und Landschaft
@@ -150,6 +152,7 @@ export class GameScene extends Phaser.Scene {
     this.createInventory();
     this.help = new Help(this); // Knopf «?» oben rechts
     this.createSoundButton(); // Lautsprecher daneben (Taste M)
+    this.settings = new Settings(this, { x: 1188, y: 22, inGame: true }); // Zahnrad daneben
     clickSounds(this);
     playAmbient(this.mapId); // leise Umgebung: Meer, Wind, Labyrinth, Unterwelt
     this.events.once('shutdown', () => stopAmbient());
@@ -523,7 +526,7 @@ export class GameScene extends Phaser.Scene {
       .text(16, 10, '', { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc' })
       .setDepth(41);
     this.hintText = this.add
-      .text(1200, 13, '', { fontFamily: FONT, fontSize: '15px', color: '#e9c25a' })
+      .text(1166, 13, '', { fontFamily: FONT, fontSize: '15px', color: '#e9c25a' })
       .setOrigin(1, 0)
       .setDepth(41);
 
@@ -593,7 +596,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   togglePause() {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || (this.settings && this.settings.isOpen)) return;
     this.paused = !this.paused;
     this.pauseLabel.setText(this.paused ? '▶ Weiter' : '⏸ Pause');
     this.pauseOverlay.setVisible(this.paused);
@@ -635,6 +638,7 @@ export class GameScene extends Phaser.Scene {
       }
     };
     draw();
+    this.drawSoundIcon = draw; // auch die Einstellungen schalten den Ton
     const toggle = () => {
       const off = toggleMuted();
       draw();
@@ -895,7 +899,7 @@ export class GameScene extends Phaser.Scene {
     this.leftClick(this.shopButton, () => this.openShop());
 
     this.input.keyboard.on('keydown-H', () => {
-      if (this.help && this.help.isOpen) return;
+      if ((this.help && this.help.isOpen) || (this.settings && this.settings.isOpen)) return;
       if (this.shop.isOpen) this.shop.close();
       else this.openShop();
     });
@@ -1715,9 +1719,11 @@ export class GameScene extends Phaser.Scene {
     bolt.setScale(Phaser.Math.FloatBetween(0.9, 1.2), Math.max(0.3, (y - 30) / bolt.height));
     this.tweens.add({ targets: bolt, alpha: { from: 1, to: 0.2 }, duration: 60, yoyo: true, repeat: 1 });
     this.tweens.add({ targets: bolt, alpha: 0, delay: 260, duration: 200, onComplete: () => bolt.destroy() });
-    // heller Blitz über dem ganzen Bild
-    const flash = this.add.rectangle(640, 360, 1280, 720, 0xfff6c8, 0.35).setDepth(47);
-    this.tweens.add({ targets: flash, alpha: 0, duration: 250, onComplete: () => flash.destroy() });
+    // heller Blitz über dem ganzen Bild (lässt sich in den Einstellungen ausschalten)
+    if (getSetting('flashes')) {
+      const flash = this.add.rectangle(640, 360, 1280, 720, 0xfff6c8, 0.35).setDepth(47);
+      this.tweens.add({ targets: flash, alpha: 0, duration: 250, onComplete: () => flash.destroy() });
+    }
     decal(this, x, y + 4, 'fx-scorch', { scale: 1, life: 3000 });
     decal(this, x, y + 2, 'fx-crack', { scale: 0.9, life: 3000 });
     particles(this, x, y, { count: 26, speed: [80, 260], life: 500, tint: [0xf2d35b, 0xffffff, 0x8fd3ff] });
@@ -2718,7 +2724,7 @@ export class GameScene extends Phaser.Scene {
   // Schadenszahl über einem Gegner (nur bei Treffern des Helden): springt auf, schwebt hoch, verblasst
   damageNumber(x, y, amount) {
     const n = Math.round(amount);
-    if (n < 1) return;
+    if (n < 1 || !getSetting('numbers')) return;
     const big = n >= 40;
     const t = this.add
       .text(x + (Math.random() * 14 - 7), y - 4, String(n), {

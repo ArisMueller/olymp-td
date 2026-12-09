@@ -22,10 +22,10 @@ const BAYER = [
   [3, 11, 1, 9],
   [15, 7, 13, 5],
 ];
-const dither = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+export const dither = (x, y) => (BAYER[y & 3][x & 3] + 0.5) / 16;
 
 // Wählt aus einer Farbreihe (dunkel → hell) die passende Farbe für den Wert v (0 … 1), gerastert
-function ramp(colors, v, x, y) {
+export function ramp(colors, v, x, y) {
   const s = Math.max(0, Math.min(0.9999, v)) * (colors.length - 1);
   const i = Math.floor(s);
   return s - i > dither(x, y) ? colors[Math.min(i + 1, colors.length - 1)] : colors[i];
@@ -89,7 +89,7 @@ function drawSky(p) {
 // ---------- Kleine Zeichen-Helfer für die Landschaft ----------
 
 // Linie mit Dicke w
-function seg(p, x0, y0, x1, y1, w, c) {
+export function seg(p, x0, y0, x1, y1, w, c) {
   const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.5) + 1;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -350,11 +350,11 @@ export const HOUSES = [
   [186, 211, 12, true],
 ];
 
-function cypress(p, x, y, h) {
+export function cypress(p, x, y, h, body = '#120506', rim = '#4a160e') {
   for (let r = 0; r < h; r++) {
     const half = Math.round(Math.sin((r / h) * Math.PI) * 2 + 0.4);
-    p.rect(x - half, y - r, half * 2 + 1, 1, '#120506');
-    p.px(x + half, y - r, '#4a160e');
+    p.rect(x - half, y - r, half * 2 + 1, 1, body);
+    p.px(x + half, y - r, rim);
   }
 }
 

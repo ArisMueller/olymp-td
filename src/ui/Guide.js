@@ -1,6 +1,7 @@
 import { TOWERS } from '../data/towers.js';
 import { tutorialDone, markTutorialDone, tipSeen, markTipSeen } from '../data/save.js';
 import { sfx } from '../audio/sound.js';
+import { getSetting } from '../data/settings.js';
 
 const FONT = 'Georgia, serif';
 const D = 75; // über der Leiste unten und dem Händler, unter der Hilfe
@@ -359,7 +360,7 @@ export class Guide {
   }
 
   tip(id) {
-    if (this.quiet || tipSeen(id) || this.tipQueue.includes(id) || this.tipShowing === id) return;
+    if (this.quiet || !getSetting('tips') || tipSeen(id) || this.tipQueue.includes(id) || this.tipShowing === id) return;
     this.tipQueue.push(id);
   }
 
@@ -396,6 +397,8 @@ export class Guide {
     if (this.tipShowing) {
       if (!s.paused) this.tipTimer -= delta;
       if (this.tipTimer <= 0) this.endTip();
+    } else if (this.tipQueue.length && !getSetting('tips')) {
+      this.tipQueue.length = 0; // Tipps wurden in den Einstellungen ausgeschaltet
     } else if (this.tipQueue.length && !this.active && !s.paused) {
       this.showTip(this.tipQueue.shift());
     }

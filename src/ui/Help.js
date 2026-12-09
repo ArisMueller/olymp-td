@@ -136,6 +136,7 @@ export class Help {
       ['T', 'Tempo 1× oder 2×'],
       ['M', 'Ton aus oder an (auch mit dem Lautsprecher oben rechts)'],
       ['?', 'Diese Hilfe'],
+      ['Zahnrad', 'Einstellungen (oben rechts): Lautstärke, Wackeln, Lichtblitze, Schadenszahlen, Tipps'],
     ];
     this.page.add(s.add.text(130, 130, 'Held und Kampf', { fontFamily: FONT, fontSize: '18px', fontStyle: '700', color: GOLD }));
     this.page.add(s.add.text(660, 130, 'Bauen und Spiel', { fontFamily: FONT, fontSize: '18px', fontStyle: '700', color: GOLD }));

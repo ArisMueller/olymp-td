@@ -12,9 +12,14 @@ const BG = 0.38; // Hintergrund-Geräusche (Türme, Treffer) leiser
 
 let ac = null;
 let master = null;
+let fxBus = null; // Kampf-Geräusche und Bedienung
+let ambBus = null; // Umgebung (Meer, Wind, Feuer …)
+let curBus = null; // wohin der nächste Klang geht (Umgebung schaltet kurz um)
 let echoIn = null;
+let ambEchoIn = null;
 let noiseBuf = null;
-let settings = { muted: false };
+// volume: Gesamt, fx: Kampf-Geräusche, ambient: Umgebung (je 0 … 1, Wahl «Extras: I1 I2»)
+let settings = { muted: false, volume: 1, fx: 1, ambient: 1 };
 try {
   settings = { ...settings, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
 } catch (e) {
@@ -32,18 +37,29 @@ function unlock() {
     if (!AC) return;
     ac = new AC();
     master = ac.createGain();
-    master.gain.value = settings.muted ? 0 : VOLUME;
+    master.gain.value = masterLevel();
     master.connect(ac.destination);
-    // Nachhall: Verzögerung mit Rückkopplung
-    const delay = ac.createDelay();
-    delay.delayTime.value = 0.13;
-    const fb = ac.createGain();
-    fb.gain.value = 0.28;
-    echoIn = ac.createGain();
-    echoIn.connect(delay);
-    delay.connect(fb);
-    fb.connect(delay);
-    delay.connect(master);
+    fxBus = ac.createGain();
+    fxBus.gain.value = settings.fx;
+    fxBus.connect(master);
+    ambBus = ac.createGain();
+    ambBus.gain.value = settings.ambient;
+    ambBus.connect(master);
+    // Nachhall: Verzögerung mit Rückkopplung (je einer für Kampf und Umgebung)
+    const makeEcho = (bus) => {
+      const delay = ac.createDelay();
+      delay.delayTime.value = 0.13;
+      const fb = ac.createGain();
+      fb.gain.value = 0.28;
+      const input = ac.createGain();
+      input.connect(delay);
+      delay.connect(fb);
+      fb.connect(delay);
+      delay.connect(bus);
+      return input;
+    };
+    echoIn = makeEcho(fxBus);
+    ambEchoIn = makeEcho(ambBus);
     // Rauschen für Zischen, Schläge, Wind und Meer
     const n = ac.sampleRate * 2;
     noiseBuf = ac.createBuffer(1, n, ac.sampleRate);
@@ -64,14 +80,37 @@ export function isMuted() {
   return settings.muted;
 }
 
-export function setMuted(m) {
-  settings.muted = m;
+function masterLevel() {
+  return settings.muted ? 0 : VOLUME * settings.volume;
+}
+
+function saveSettings() {
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));
   } catch (e) {
     /* egal */
   }
-  if (master) master.gain.setTargetAtTime(m ? 0 : VOLUME, ac.currentTime, 0.03);
+}
+
+export function setMuted(m) {
+  settings.muted = m;
+  saveSettings();
+  if (master) master.gain.setTargetAtTime(masterLevel(), ac.currentTime, 0.03);
+}
+
+// Lautstärken für die Einstellungen: name = 'volume' (Gesamt), 'fx' (Kampf) oder 'ambient' (Umgebung)
+export function getLevel(name) {
+  return settings[name];
+}
+
+export function setLevel(name, value) {
+  settings[name] = Math.max(0, Math.min(1, value));
+  saveSettings();
+  if (!ac) return;
+  const t = ac.currentTime;
+  if (name === 'volume') master.gain.setTargetAtTime(masterLevel(), t, 0.03);
+  if (name === 'fx') fxBus.gain.setTargetAtTime(settings.fx, t, 0.03);
+  if (name === 'ambient') ambBus.gain.setTargetAtTime(settings.ambient, t, 0.03);
 }
 
 export function toggleMuted() {
@@ -86,12 +125,12 @@ function dest(lp = LP, echo = ECHO) {
   const f = ac.createBiquadFilter();
   f.type = 'lowpass';
   f.frequency.value = lp;
-  f.connect(master);
+  f.connect(curBus || fxBus);
   if (echo > 0) {
     const g = ac.createGain();
     g.gain.value = echo;
     f.connect(g);
-    g.connect(echoIn);
+    g.connect(curBus === ambBus ? ambEchoIn : echoIn);
   }
   return f;
 }
@@ -338,13 +377,27 @@ function startAmbient(kind) {
   const out = ac.createGain();
   out.gain.value = 0;
   out.gain.linearRampToValueAtTime(1, ac.currentTime + 2.5); // sanft einblenden
-  out.connect(master);
+  out.connect(ambBus);
   const nodes = { out, list: [], timer: null };
-  // Einzelne Klänge, die ab und zu dazukommen (Tropfen, Knistern, Möwen …)
+  // Einzelne Klänge, die ab und zu dazukommen (Tropfen, Knistern, Möwen …), laufen auch über die Umgebung
   const every = (ms, fn) => {
     nodes.timer = setInterval(() => {
-      if (ready() && !settings.muted) fn();
+      if (!ready() || settings.muted) return;
+      curBus = ambBus;
+      try {
+        fn();
+      } finally {
+        curBus = null;
+      }
     }, ms);
+  };
+  // Möwe: zwei, drei kurze Rufe, die nach unten kippen
+  const gull = (vol) => {
+    const n = 2 + Math.floor(Math.random() * 2);
+    const base = rnd(1500, 1900);
+    for (let i = 0; i < n; i++) {
+      T({ curve: [[base, 0], [base * 1.3, 0.06], [base * 0.8, 0.22]], d: 0.22, v: vol, w: 'sine', keep: 1, echo: 0.25, t: i * 0.26, vib: [28, 40] }, 1);
+    }
   };
   const v = 1;
   if (kind === 'map1') {
@@ -375,6 +428,18 @@ function startAmbient(kind) {
     o.start();
     nodes.list.push(o);
     every(2200, () => Math.random() < 0.6 && T({ f: rnd(400, 700), f2: rnd(900, 1300), d: 0.09, v: 0.04, w: 'sine', keep: 1, lp: 4000 }, v));
+  } else if (kind === 'title') {
+    // Titelbild vor dem Sieg (D4): die Unterwelt grollt, das Dorf brennt und knistert
+    loopNoise(nodes, { freq: 120, vol: 0.16, lfo: 0.08, lfoDepth: 0.06 });
+    loopNoise(nodes, { freq: 320, vol: 0.04, lfo: 0.5, lfoDepth: 0.015 });
+    every(380, () => {
+      for (let i = 0; i < 2; i++) if (Math.random() < 0.55) N({ d: 0.025, v: 0.03, hp: 2200, t: Math.random() * 0.3, keep: 1, echo: 0 }, v);
+    });
+  } else if (kind === 'titlePeace') {
+    // Titelbild nach dem Sieg (D4): ruhiges Meer und Möwen
+    loopNoise(nodes, { freq: 480, vol: 0.1, lfo: 0.1, lfoDepth: 0.065 });
+    loopNoise(nodes, { type: 'highpass', freq: 3500, vol: 0.012, lfo: 0.1, lfoDepth: 0.01 });
+    every(4200, () => Math.random() < 0.6 && gull(0.03));
   } else if (kind === 'fest') {
     // Nachtfest im Küstendorf: das Feuer knistert, leise Brandung
     loopNoise(nodes, { freq: 300, vol: 0.06, lfo: 0.4, lfoDepth: 0.02 });

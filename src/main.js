@@ -8,6 +8,14 @@ import { GameScene } from './scenes/GameScene.js';
 import { MapScene } from './scenes/MapScene.js';
 import { EndingScene } from './scenes/EndingScene.js';
 import { GalleryScene } from './scenes/GalleryScene.js'; // nur zum Testen (?gallery)
+import { getSetting } from './data/settings.js';
+
+// Einstellung «Bildschirm wackelt» (Wahl «Extras: I3»): ausgeschaltet macht jedes Wackeln nichts
+const originalShake = Phaser.Cameras.Scene2D.Camera.prototype.shake;
+Phaser.Cameras.Scene2D.Camera.prototype.shake = function (...args) {
+  if (!getSetting('shake')) return this;
+  return originalShake.apply(this, args);
+};
 
 // Erst die Schriften laden, dann das Spiel starten (sonst erscheint kurz eine Ersatzschrift)
 const fonts = ['900 40px "Cinzel Decorative"', '700 40px "Cinzel"'].map((f) => document.fonts.load(f));
