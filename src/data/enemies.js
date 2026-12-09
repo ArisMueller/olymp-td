@@ -344,7 +344,7 @@ export const ENEMIES = {
     sprite: 'kerberos', // Bild in art/kerberos.js
     kind: 'kerberos', // eigenes Verhalten (objects/Kerberos.js)
     name: 'Kerberos',
-    health: 2400,
+    health: 2200,
     speed: 27,
     reward: 300,
     damage: 26,
@@ -378,8 +378,8 @@ export const ENEMIES = {
     sprite: 'hades', // Bild in art/hades.js
     kind: 'hades', // eigenes Verhalten (objects/Hades.js)
     name: 'Hades',
-    health: 2700,
-    speed: 24,
+    health: 2400,
+    speed: 21,
     reward: 250,
     damage: 32,
     attackDelay: 1400,
@@ -390,11 +390,11 @@ export const ENEMIES = {
     livesCost: 20, // kommt er durchs Tor, ist alles verloren
     boss: true,
     // Helm der Unsichtbarkeit: zuerst nach first ms, dann alle every ms für time ms unsichtbar (die Türme treffen ihn nicht)
-    helm: { first: 5000, every: 15000, time: 4000 },
+    helm: { first: 5000, every: 18000, time: 3000 },
     // Totenheer: alle every ms stehen die count zuletzt besiegten Gegner als Schatten auf (mit health-mal so viel Leben)
-    army: { first: 8000, every: 14000, count: 5, health: 0.6 },
+    army: { first: 8000, every: 16000, count: 4, health: 0.6 },
     // Schwarze Flammen ab halbem Leben: schneller, Helm und Totenheer öfter (Faktor für die Wartezeit)
-    rage: { at: 0.5, speed: 1.3, often: 0.6 },
+    rage: { at: 0.5, speed: 1.2, often: 0.6 },
     // Licht der Oberwelt: zwischen x from und x to (Tor) nimmt er bis zu (1 + taken)-mal so viel Schaden
     light: { from: 700, to: 1212, taken: 1.2 },
     // Vom Thron aus (Wellen from bis 11): alle every ms lähmt er einen Turm daze ms lang

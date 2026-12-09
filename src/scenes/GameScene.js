@@ -2917,6 +2917,25 @@ export class GameScene extends Phaser.Scene {
     // ?autotest&gold=3000: viel Startgold, um Items bis legendär zu prüfen
     const extraGold = Number(new URLSearchParams(window.location.search).get('gold'));
     if (extraGold) this.gold = extraGold;
+    // ?autotest&carry=10: der Held kommt wie im echten Spiel von der letzten Karte, mit Stufe 10,
+    // epischer Ausrüstung und den Trophäen der früheren Bosse (sonst beginnt er im Test auf Stufe 1 ohne Items)
+    const carry = Number(q.get('carry'));
+    if (carry > 1) {
+      const h = this.hero;
+      Object.assign(h, { level: carry, xp: 0, skillPoints: carry - 1 });
+      const itemParam = q.get('items');
+      const wish = itemParam ? itemParam.split(',') : ['sword', 'belt', 'string', 'hoplon'];
+      wish.slice(0, h.gear.length).forEach((id, i) => {
+        h.gear[i] = { id, rarity: 2, spent: GEAR_COSTS[0] + GEAR_COSTS[1] + GEAR_COSTS[2] };
+      });
+      // Trophäen der Bosse vor dieser Karte (Medusa ab Karte 3, Minotaurus ab Karte 4)
+      const earlier = TROPHY_ORDER.slice(0, Math.max(0, Number(this.mapId.slice(3)) - 2));
+      for (const id of earlier) if (!h.trophies.includes(id)) h.trophies.push(id);
+      h.health = h.maxHealth;
+      this.updateHeroPanel();
+      this.updateInventory();
+      console.log(`[autotest] Held kommt mit Stufe ${carry}, Items ${wish.join(',')} episch, Trophäen ${earlier.join(',') || '-'}`);
+    }
 
     this.time.addEvent({
       delay: 250,

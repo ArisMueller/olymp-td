@@ -173,7 +173,7 @@ export const WAVES_MAP4 = [
   [
     { type: 'hound', count: 5, gap: 260, path: 0 },
     { type: 'shade', count: 6, gap: 800 },
-    { type: 'erinys', count: 4, gap: 1200 },
+    { type: 'erinys', count: 3, gap: 1800 },
     { type: 'spider', count: 6, gap: 800 },
   ],
   // 5
@@ -208,13 +208,15 @@ export const WAVES_MAP4 = [
     { type: 'beetle', count: 6, gap: 200, path: 2 },
     { type: 'bullman', count: 4, gap: 1400 },
   ],
-  // 9: drei Rudel zugleich
+  // 9: drei Rudel nacheinander, dazwischen Seelen und Steinwächter
   [
-    { type: 'golem', count: 4, gap: 1500 },
-    { type: 'soul', count: 12, gap: 450 },
-    { type: 'hound', count: 7, gap: 220, path: 0 },
-    { type: 'hound', count: 7, gap: 220, path: 1 },
-    { type: 'hound', count: 7, gap: 220, path: 2 },
+    { type: 'hound', count: 6, gap: 220, path: 0 },
+    { type: 'soul', count: 6, gap: 450 },
+    { type: 'golem', count: 2, gap: 1500 },
+    { type: 'hound', count: 6, gap: 220, path: 1 },
+    { type: 'soul', count: 6, gap: 450 },
+    { type: 'golem', count: 2, gap: 1500 },
+    { type: 'hound', count: 6, gap: 220, path: 2 },
   ],
   // 10: die grosse Armee
   [
