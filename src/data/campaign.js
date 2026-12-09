@@ -55,6 +55,29 @@ export const CAMPAIGN = [
   },
 ];
 
+// Der Schluss nach dem Sieg über Hades (Wahl «A1 S1 C1 B2 N2», 09.12.):
+// Schlussgeschichte → Fest im Küstendorf → Abspann (Rolltext) → Schriftrolle mit der Geburtstags-Botschaft.
+// {hero} wird durch den Namen des Helden ersetzt.
+export const ENDING = {
+  title: 'Das Ende der Unterwelt',
+  // VORLÄUFIG: im Februar mit Insider-Witzen fertig schreiben
+  story:
+    'Mit einem letzten Schrei zerfällt Hades zu schwarzem Rauch. Sein Helm fällt klirrend auf die Steine, ' +
+    'und hinter ihm stürzen die Höhlen der Unterwelt ein. Das Tor zur Oberwelt ist für immer verschlossen.\n\n' +
+    '{hero} steigt die lange Treppe hinauf ins Licht und wandert heim, durch das Labyrinth, über den Bergpass, ' +
+    'bis ans Meer. Dort, im Küstendorf, wo alles begann, brennen schon die Feuer: ' +
+    'Ganz Griechenland feiert seine Helden!',
+  // Die Geburtstags-Botschaft auf der Schriftrolle (vom Nutzer, 09.12.)
+  greeting: 'Alles Gute zum Geburtstag!',
+  message:
+    'Happy BDAY Dr. Handsome.\n\n' +
+    'Mach witer so, aber lueg, dass au mol chasch chille.\n' +
+    'Bruch di no ganz lang, also muesch uf di ufpasse.\n' +
+    'Uf dass mir viel geili Täg und Öbig\nchönd verbringe zeme.',
+  signature: 'Aris',
+  date: '5. März 2027',
+};
+
 export function campaignEntry(id) {
   return CAMPAIGN.find((m) => m.id === id) || null;
 }

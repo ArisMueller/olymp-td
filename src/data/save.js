@@ -71,6 +71,30 @@ export function loadGame() {
   return null;
 }
 
+// Durchgespielt? Dann gibt es auf dem Startbildschirm den Knopf «Abspann ansehen» (Wahl «N2»).
+// Bleibt auch bei einem neuen Spiel erhalten.
+const FINISHED_KEY = 'olymp-td-finished';
+
+export function markFinished(heroId) {
+  try {
+    const old = loadFinished() || { heroes: [] };
+    if (!old.heroes.includes(heroId)) old.heroes.push(heroId);
+    localStorage.setItem(FINISHED_KEY, JSON.stringify({ ...old, lastHero: heroId, at: Date.now() }));
+  } catch {
+    // nicht schlimm
+  }
+}
+
+export function loadFinished() {
+  try {
+    const data = JSON.parse(localStorage.getItem(FINISHED_KEY));
+    if (data && Array.isArray(data.heroes)) return data;
+  } catch {
+    // nichts gespeichert
+  }
+  return null;
+}
+
 export function clearSave() {
   try {
     localStorage.removeItem(KEY);

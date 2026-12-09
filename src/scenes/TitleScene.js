@@ -5,9 +5,9 @@ import { createTitleTextures, RIFT, HOUSES, hillTop } from '../art/titleArt.js';
 import { Animator } from '../objects/Animator.js';
 import { goldTitle, goldButton, BUTTON_FONT } from '../ui/gameStyle.js';
 import { DIFFICULTIES, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from '../data/difficulty.js';
-import { loadGame } from '../data/save.js';
+import { loadGame, loadFinished } from '../data/save.js';
 import { HEROES } from '../data/heroes.js';
-import { WAVES_MAP1, WAVES_MAP2 } from '../data/waves.js';
+import { WAVES_MAP1, WAVES_MAP2, WAVES_MAP3, WAVES_MAP4 } from '../data/waves.js';
 import { campaignEntry } from '../data/campaign.js';
 import { GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS } from '../data/items.js';
 
@@ -48,6 +48,11 @@ export class TitleScene extends Phaser.Scene {
     }
     if (import.meta.env.DEV && params.has('gallery')) {
       this.scene.start('GalleryScene');
+      return;
+    }
+    // ?abspann: direkt der Schluss (Geschichte, Fest, Abspann, Botschaft), &hero=… wählt den Helden
+    if (import.meta.env.DEV && params.has('abspann')) {
+      this.scene.start('EndingScene', { heroId: params.get('hero') || 'yannick' });
       return;
     }
     // ?landkarte: Landkarte nach Karte 1 (Held wandert zum Bergpass); ?landkarte=ende: nach Karte 2 (Fortsetzung folgt)
@@ -226,6 +231,16 @@ export class TitleScene extends Phaser.Scene {
     const go = save ? resume : start;
     if (save) this.createContinue(save, go);
     goldButton(this, 1100, 650, save ? 'Neues Spiel' : 'Spielen', { pulse: !save, onClick: start }).setDepth(11);
+    // Durchgespielt (Wahl «N2»): Schluss und Botschaft nochmals ansehen
+    const finished = loadFinished();
+    if (finished) {
+      goldButton(this, 1100, 330, 'Abspann ansehen', {
+        width: 250,
+        height: 56,
+        fontSize: 20,
+        onClick: () => this.scene.start('EndingScene', { heroId: finished.lastHero }),
+      }).setDepth(11);
+    }
     this.createDifficultyChoice();
     this.input.keyboard.once('keydown-ENTER', go);
     this.input.keyboard.once('keydown-SPACE', go);
@@ -240,8 +255,9 @@ export class TitleScene extends Phaser.Scene {
         const next = campaignEntry(save.nextMap);
         return `${hero} · Stufe ${save.hero.level} · Landkarte${next && next.ready !== false ? ` → ${next.name}` : ''}`;
       }
-      const waves = save.map === 'map2' ? WAVES_MAP2 : WAVES_MAP1;
-      const mapName = save.map === 'map2' ? 'Bergpass · ' : '';
+      const waves = { map2: WAVES_MAP2, map3: WAVES_MAP3, map4: WAVES_MAP4 }[save.map] || WAVES_MAP1;
+      const entry = save.map && save.map !== 'map1' ? campaignEntry(save.map) : null;
+      const mapName = entry ? `${entry.name.replace(/^(Der|Die|Das) /, '')} · ` : '';
       return `${mapName}${hero} · Welle ${save.waveIndex + 1}/${waves.length} · ${DIFFICULTIES[loadDifficulty()].name}`;
     };
     const info = this.add

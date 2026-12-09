@@ -224,6 +224,20 @@ export class MapScene extends Phaser.Scene {
     const text = (y, str, size, color, extra = {}) =>
       this.add.text(cx, y, str, { fontFamily: FONT, fontSize: `${size}px`, color, align: 'center', ...extra }).setOrigin(0.5).setDepth(21);
 
+    // Alle Karten geschafft: Abspann nochmals ansehen oder zurück
+    if (!this.next) {
+      text(478, 'Geschafft!', 32, '#ffd860', { fontFamily: BUTTON_FONT, fontStyle: '700' });
+      text(530, 'Du hast alle Karten geschafft.\nGriechenland ist gerettet!', 17, '#f4e9dc', { lineSpacing: 4 });
+      goldButton(this, cx, 594, 'Abspann ansehen', {
+        width: 280,
+        height: 60,
+        fontSize: 21,
+        pulse: true,
+        onClick: () => this.scene.start('EndingScene', { heroId: this.campaign.heroId }),
+      }).setDepth(21);
+      goldButton(this, cx, 664, 'Startbildschirm', { width: 280, height: 56, fontSize: 20, onClick: () => this.scene.start('TitleScene') }).setDepth(21);
+      return;
+    }
     if (!this.nextReady) {
       text(480, 'Fortsetzung folgt!', 30, '#ffd860', { fontFamily: BUTTON_FONT, fontStyle: '700' });
       const what = this.next ? `Karte ${CAMPAIGN.indexOf(this.next) + 1} «${this.next.name}» ist noch in Arbeit.` : 'Du hast alle Karten geschafft!';

@@ -2796,9 +2796,12 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+    const last = !campaign.nextMap; // letzte Karte: danach kommt der Schluss
     const info = [
       `${this.lives} von ${this.map.startLives} Leben übrig`,
-      `${HEROES[this.heroId].name} (Stufe ${this.hero.level}) nimmt alle Items mit auf die nächste Karte.`,
+      last
+        ? 'Das Tor zur Unterwelt ist für immer verschlossen.'
+        : `${HEROES[this.heroId].name} (Stufe ${this.hero.level}) nimmt alle Items mit auf die nächste Karte.`,
     ];
     this.add
       .text(640, 410, info.join('\n'), { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc', align: 'center', lineSpacing: 8 })
@@ -2813,10 +2816,13 @@ export class GameScene extends Phaser.Scene {
 
     // Kurz warten, damit ein Klick im Spiel nicht sofort weiterführt
     this.time.delayedCall(900, () => {
-      goldButton(this, 640, 560, 'Zur Landkarte', {
+      goldButton(this, 640, 560, last ? 'Weiter' : 'Zur Landkarte', {
         width: 320,
         pulse: true,
-        onClick: () => this.scene.start('MapScene', { campaign, arrived: true }),
+        onClick: () =>
+          last
+            ? this.scene.start('EndingScene', { heroId: this.heroId, fromGame: !this.testRun })
+            : this.scene.start('MapScene', { campaign, arrived: true }),
       }).setDepth(D + 2);
     });
   }
