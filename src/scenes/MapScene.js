@@ -8,6 +8,7 @@ import { HEROES } from '../data/heroes.js';
 import { DIFFICULTIES, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from '../data/difficulty.js';
 import { goldTitle, goldButton, makeStarTextures, makeSoftGlow, BUTTON_FONT } from '../ui/gameStyle.js';
 import { Animator } from '../objects/Animator.js';
+import { clickSounds } from '../audio/sound.js';
 
 const FONT = 'Georgia, serif';
 
@@ -52,6 +53,7 @@ export class MapScene extends Phaser.Scene {
   }
 
   create(data) {
+    clickSounds(this);
     this.campaign = data.campaign;
     this.storyOpen = false;
     createUnitTextures(this);

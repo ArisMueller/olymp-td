@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Enemy } from './Enemy.js';
 import { MEDUSA_EYES } from '../art/medusa.js';
+import { sfx } from '../audio/sound.js';
 
 // Medusa, der Boss vom Bergpass (Entscheid des Nutzers: B3 F1 F2 G1 P2 A2 R1).
 // Sie gleitet wie ein normaler Gegner den Weg entlang und schiesst mit dem Bogen, dazu:
@@ -113,6 +114,8 @@ export class Medusa extends Enemy {
     const tx = w.mode === 'tower' ? w.tower.x : this.x + Math.cos(w.angle);
     this.body.setFlipX(tx < this.x);
     this.scene.floatText(this.x, this.body.y - this.body.displayHeight / 2 - 26, 'Hsss …', '#b8ff80');
+    sfx('hiss');
+    sfx('warn');
     // Tipp für Arisienne: Der Hagges-Schild spiegelt den Blick
     const hero = this.scene.hero;
     if (w.mode === 'cone' && !this.tipShown && hero.def.abilities.some((a) => a.id === 'aegis')) {
@@ -158,7 +161,9 @@ export class Medusa extends Enemy {
     const scene = this.scene;
     this.endWarn();
     this.anim.strike(300);
+    sfx('gaze');
     if (w.mode === 'tower') {
+      sfx('stone');
       if (!scene.towers.includes(w.tower)) return;
       w.tower.petrify(g.towerStone);
       scene.gazeFlash(this.eyePos(), { x: w.tower.x, y: w.tower.y - 30 });
@@ -215,11 +220,14 @@ export class Medusa extends Enemy {
     this.biteTimer -= delta;
     if (this.biteTimer > 0) return;
     this.biteTimer = p.every;
+    let bit = false;
     for (const u of this.scene.allSoldiers()) {
       if (Math.hypot(u.x - this.x, u.y - this.y) > p.radius) continue;
       u.poison(p.duration, p.dps);
       this.scene.snakeBite(u);
+      bit = true;
     }
+    if (bit) sfx('hiss', { vol: 0.5 });
   }
 
   updateBrood(delta) {
@@ -235,6 +243,7 @@ export class Medusa extends Enemy {
   enrage() {
     this.raging = true;
     this.scene.announce('Medusa ist wütend! Sie wird schneller und blickt öfter', true);
+    sfx('roar');
     this.scene.cameras.main.shake(200, 0.004);
     this.scene.burst(this.x, this.y, 70, 0x9dff5a);
     this.gazeTimer = Math.min(this.gazeTimer, 1500);

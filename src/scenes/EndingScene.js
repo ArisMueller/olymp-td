@@ -9,6 +9,7 @@ import { HEROES, HERO_ORDER } from '../data/heroes.js';
 import { GODS, GOD_ORDER } from '../data/gods.js';
 import { ENEMIES } from '../data/enemies.js';
 import { markFinished } from '../data/save.js';
+import { sfx, playAmbient, stopAmbient, clickSounds } from '../audio/sound.js';
 
 const FONT = 'Georgia, serif';
 
@@ -33,6 +34,9 @@ export class EndingScene extends Phaser.Scene {
     makeSoftGlow(this);
     this.step = 0;
     this.overlay = [];
+    clickSounds(this);
+    playAmbient('fest');
+    this.events.once('shutdown', () => stopAmbient());
     this.buildFest();
     this.showStory();
     this.input.keyboard.on('keydown-ENTER', () => this.next());
@@ -243,6 +247,7 @@ export class EndingScene extends Phaser.Scene {
       [0xb8ff80, 0xffffff],
     ]);
     particles(this, x, y, { count: 34, speed: [60, 190], life: 1100, gravity: 70, tint, scale: [1.4, 0.1], depth: 0.5 });
+    sfx('firework', { vol: 0.7 });
     const flash = this.add.image(x, y, 'fx-soft-glow').setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(120, 120).setAlpha(0.5).setDepth(0.4);
     this.tweens.add({ targets: flash, alpha: 0, duration: 600, onComplete: () => flash.destroy() });
   }

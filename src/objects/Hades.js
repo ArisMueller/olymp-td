@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Enemy } from './Enemy.js';
 import { particles } from '../art/effects.js';
 import { HADES_TIP } from '../art/hades.js';
+import { sfx } from '../audio/sound.js';
 
 // Hades, Herr der Unterwelt: der Endboss in Welle 12 auf Karte 4.
 // Entscheid des Nutzers: HA1 HF1 HF2 HP2 HG3 HE1, Aussehen HL1 HX1.
@@ -136,6 +137,7 @@ export class Hades extends Enemy {
     this.helmTimer = h.every;
     this.hiddenTimer = h.time;
     this.blocker = null; // wer ihn aufgehalten hat, verliert ihn aus den Augen
+    sfx('vanish');
     particles(this.scene, this.x, this.y - 30, {
       texture: 'fx-smoke', count: 12, speed: [20, 60], life: 600, tint: [0x3a2a50, 0x1a1420], scale: [1, 2], alpha: [0.7, 0], depth: 11,
     });
@@ -146,6 +148,7 @@ export class Hades extends Enemy {
 
   reveal() {
     this.hiddenTimer = 0;
+    sfx('reveal');
     particles(this.scene, this.x, this.y - 30, {
       texture: 'fx-smoke', count: 8, speed: [20, 50], life: 500, tint: [0x3a2a50, 0x1a1420], scale: [1, 1.8], alpha: [0.6, 0], depth: 11,
     });
@@ -169,6 +172,7 @@ export class Hades extends Enemy {
     const army = this.stats.army;
     const tip = this.tipPos();
     this.say('Erhebt euch!', '#b89aff');
+    sfx('laugh');
     particles(scene, tip.x, tip.y, {
       texture: 'fx-spark', count: 14, speed: [30, 90], life: 600, tint: [0xd8f4ff, 0x8a6aff], scale: [1.4, 0.2],
     });
@@ -185,6 +189,8 @@ export class Hades extends Enemy {
     this.baseTint = 0xb4a4cc;
     this.tintState = null;
     this.scene.announce('Hades brennt in schwarzen Flammen! Er wird schneller und zaubert öfter', true);
+    sfx('flame');
+    sfx('laugh');
     this.scene.cameras.main.shake(300, 0.006);
     this.scene.burst(this.x, this.y - 30, 80, 0x6a3a9a);
     this.helmTimer = Math.min(this.helmTimer, 2500);

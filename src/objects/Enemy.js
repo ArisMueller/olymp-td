@@ -3,6 +3,7 @@ import { Animator } from './Animator.js';
 import { particles } from '../art/effects.js';
 import { stoneKey, stoneCrumble } from '../art/stone.js';
 import { HADES_HELM } from '../art/hades.js';
+import { sfx } from '../audio/sound.js';
 
 // Ein Gegner läuft den Weg entlang, bis er besiegt wird oder das Stadttor erreicht.
 // Er ist eine Pixel-Figur (art/units.js) mit Lebensbalken.
@@ -260,6 +261,7 @@ export class Enemy {
           // Funken am Schild oder an der Rüstung (Bosse und Satyrn schlagen dumpf zu)
           const blunt = this.stats.boss || this.stats.blunt || this.stats.sprite === 'satyr';
           this.scene.hitFx((this.x + foe.x) / 2, foe.y - 14, blunt ? 'blunt' : 'blade', 0.6);
+          sfx('enemyHit', { vol: this.stats.boss ? 2.5 : 1 });
           foe.takeDamage(this.stats.damage); // danach kann blocker leer sein (falls er fällt)
           if (this.onMeleeHit) this.onMeleeHit(foe);
           this.attackCooldown = this.stats.attackDelay;
@@ -303,6 +305,7 @@ export class Enemy {
     this.chargeTimer = this.stats.charge.time;
     this.chargeWait = this.stats.charge.again;
     this.scene.floatText(this.x, this.drawY - 40, 'Ansturm!', '#ff9a5a');
+    sfx('charge');
   }
 
   // Er erreicht den ersten Hopliten: der fliegt um (der Held hält stand, bekommt aber einen harten Stoss)
@@ -311,6 +314,7 @@ export class Enemy {
     this.lunge(foe.x);
     this.scene.hitFx((this.x + foe.x) / 2, foe.y - 12, 'blunt', 1);
     this.scene.cameras.main.shake(120, 0.003);
+    sfx('knock');
     if (foe.knockDown) {
       // false: er fällt nicht um (Held mit den Flügeln des Ikarus), dann kämpfen sie weiter
       if (foe.knockDown(this.stats.charge.knock, this.x) !== false) this.blocker = null;
@@ -362,6 +366,7 @@ export class Enemy {
     const { duration, slow } = this.stats.web;
     this.body.setFlipX(tower.x < this.x);
     this.anim.strike(350);
+    sfx('web');
     const ball = scene.add.image(this.x, this.drawY - 6, 'fx-webball').setDepth(27);
     const tx = tower.x;
     const ty = tower.y - 26;
@@ -400,6 +405,7 @@ export class Enemy {
     this.anim.strike(600);
     const scene = this.scene;
     scene.floatText(this.x, this.drawY - 34, 'Schrei!', '#ff6a5a');
+    sfx('scream');
     // Schallringe breiten sich am Boden aus
     for (let i = 0; i < 3; i++) {
       const ring = scene.add.ellipse(this.x, this.y, 20, 8).setStrokeStyle(3, 0xff5a4a, 0.9).setDepth(8);
@@ -433,7 +439,10 @@ export class Enemy {
         texture: 'fx-spark', count: 6, speed: [20, 60], angle: [220, 320], life: 450, tint: [0xff9a20, 0xffd850], scale: [1, 0.1],
       });
     }
-    if (angry) this.scene.floatText(this.x, this.drawY - 26, 'Das Rudel heult!', '#ff8a3a');
+    if (angry) {
+      this.scene.floatText(this.x, this.drawY - 26, 'Das Rudel heult!', '#ff8a3a');
+      sfx('growl');
+    }
     if (import.meta.env.DEV && angry) console.log(`[gegner] Rudel wütend: ${angry} Hunde rasen los`);
   }
 
@@ -442,6 +451,7 @@ export class Enemy {
   // Zerbricht: Funken sprühen auf Hopliten und Helden in der Nähe
   sparkBurst() {
     const { radius, damage } = this.stats.sparks;
+    sfx('sparks');
     particles(this.scene, this.x, this.y - 6, {
       texture: 'fx-spark', count: 14, speed: [60, 150], angle: [0, 360], life: 380,
       tint: [0xffe0a0, 0xff9a3a], scale: [1, 0.1],
@@ -676,6 +686,7 @@ export class Enemy {
       // zerfällt in einen Knochenhaufen
       this.body.setTexture('enemy-skeleton-bones');
       this.boneBurst();
+      sfx('bones');
       this.draw();
       this.scene.floatText(this.x, this.drawY - 24, 'steht wieder auf …', '#e0d8c0');
       return;
@@ -819,6 +830,13 @@ export class Enemy {
     scene.time.delayedCall(80, () => body.active && body.clearTint());
     const back = body.flipX ? 1 : -1; // nach hinten = weg von der Blickrichtung
     const kind = this.cowTimer > 0 ? 'cow' : this.stats.sprite;
+    // Geräusch je nach Gegner
+    if (this.stats.boss) sfx('bossDown');
+    else if (kind === 'skeleton') sfx('bones');
+    else if (this.flying && kind !== 'cow') sfx('fall');
+    else if (kind === 'golem') sfx('stone');
+    else if (kind === 'cow') sfx('poof', { vol: 0.4 });
+    else sfx('die');
 
     if (kind === 'skeleton') {
       // zerfällt in einen Knochenhaufen
@@ -935,6 +953,7 @@ export class Enemy {
         ease: 'Bounce.easeOut',
         onComplete: () => {
           helm.setDepth(9);
+          sfx('sword', { vol: 3 });
           scene.floatText(helm.x, helm.y - 20, 'Klirr!', '#c8c8d4');
         },
       });

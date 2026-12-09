@@ -1,6 +1,7 @@
 import { TOWERS, BUILD_ORDER, SELL_REFUND } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { loadSeenFoes } from '../data/save.js';
+import { sfx } from '../audio/sound.js';
 
 const FONT = 'Georgia, serif';
 const D = 90; // über allem anderen
@@ -81,6 +82,7 @@ export class Help {
     });
     this.page = null;
     this.show(this.tab);
+    sfx('page');
     if (import.meta.env.DEV) console.log('[hilfe] offen');
   }
 
@@ -132,6 +134,7 @@ export class Help {
       ['H', 'Händler: Ausrüstung und Tränke für den Helden (zwischen den Wellen).'],
       ['Leertaste', 'Pause'],
       ['T', 'Tempo 1× oder 2×'],
+      ['M', 'Ton aus oder an (auch mit dem Lautsprecher oben rechts)'],
       ['?', 'Diese Hilfe'],
     ];
     this.page.add(s.add.text(130, 130, 'Held und Kampf', { fontFamily: FONT, fontSize: '18px', fontStyle: '700', color: GOLD }));

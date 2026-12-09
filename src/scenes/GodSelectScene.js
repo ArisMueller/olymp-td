@@ -3,6 +3,7 @@ import { GODS, GOD_ORDER } from '../data/gods.js';
 import { HEROES } from '../data/heroes.js';
 import { campaignEntry } from '../data/campaign.js';
 import { selectCard, selectHeader } from '../ui/SelectCard.js';
+import { clickSounds } from '../audio/sound.js';
 
 import { BUTTON_FONT } from '../ui/gameStyle.js';
 
@@ -14,6 +15,7 @@ export class GodSelectScene extends Phaser.Scene {
   }
 
   create(data) {
+    clickSounds(this);
     const campaign = data.campaign || null;
     this.heroId = campaign ? campaign.heroId : data.heroId;
     this.add.image(0, 0, 'bg-temple').setOrigin(0, 0);

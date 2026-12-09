@@ -1,4 +1,5 @@
 import { particles } from '../art/effects.js';
+import { sfx } from '../audio/sound.js';
 
 // Ein Geschoss (Pfeil, Magiekugel oder Speer) fliegt seinem Ziel hinterher, bis es trifft.
 // Ist das Ziel schon vorher besiegt (oder liegt am Boden), verschwindet das Geschoss.
@@ -68,6 +69,7 @@ export class Projectile {
       t.takeDamage(this.damage, this.damageType, this.from ? 'ranged' : this.src); // 'ranged': Geschoss eines Gegners
       if (this.onHit) this.onHit(t);
       this.done = true;
+      sfx(this.from ? 'enemyHit' : 'hit');
       // kleine Funken beim Treffer
       particles(this.scene, t.x, ty - 4, {
         count: this.isOrb ? 10 : 5,

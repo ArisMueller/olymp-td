@@ -3,6 +3,7 @@ import { HEROES, HERO_ORDER } from '../data/heroes.js';
 import { createUnitTextures } from '../art/units.js';
 import { createScreenTextures } from '../art/screens.js';
 import { selectCard, selectHeader } from '../ui/SelectCard.js';
+import { clickSounds } from '../audio/sound.js';
 
 // Nach dem Startbildschirm: Man wählt einen der drei Helden (im Tempel, auf Marmortafeln).
 export class HeroSelectScene extends Phaser.Scene {
@@ -11,6 +12,7 @@ export class HeroSelectScene extends Phaser.Scene {
   }
 
   create() {
+    clickSounds(this);
     createUnitTextures(this);
     createScreenTextures(this);
     this.add.image(0, 0, 'bg-temple').setOrigin(0, 0);

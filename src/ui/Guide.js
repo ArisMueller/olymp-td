@@ -1,5 +1,6 @@
 import { TOWERS } from '../data/towers.js';
 import { tutorialDone, markTutorialDone, tipSeen, markTipSeen } from '../data/save.js';
+import { sfx } from '../audio/sound.js';
 
 const FONT = 'Georgia, serif';
 const D = 75; // über der Leiste unten und dem Händler, unter der Hilfe
@@ -90,6 +91,7 @@ export class Guide {
     this.layoutBubble();
     this.bubble.setVisible(true).setAlpha(0);
     s.tweens.add({ targets: this.bubble, alpha: 1, duration: 200 });
+    sfx('bubble');
   }
 
   layoutBubble() {

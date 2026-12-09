@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Enemy } from './Enemy.js';
 import { particles } from '../art/effects.js';
 import { KERB_MOUTH } from '../art/kerberos.js';
+import { sfx } from '../audio/sound.js';
 
 // Kerberos, der dreiköpfige Wächter der Unterwelt (Boss in Welle 11 auf Karte 4).
 // Entscheid des Nutzers: KK1 KF1 KF2 KG1 KA1 KR1, Aussehen KL1 KX1.
@@ -182,6 +183,7 @@ export class Kerberos extends Enemy {
         this.pose = 'a2';
         if (target.dead || Math.hypot(target.x - this.x, target.y - this.y) > this.stats.heads.range + 20) return;
         this.scene.hitFx(target.x, target.y - 14, 'blade', 1.2);
+        sfx('bite');
         target.takeDamage(this.stats.damage * this.stats.bite.hit);
         this.scene.floatText(target.x, target.y - 44, 'Biss!', '#ff8a6a');
         this.scene.cameras.main.shake(100, 0.003);
@@ -195,12 +197,14 @@ export class Kerberos extends Enemy {
     this.body.setFlipX(target.x < this.x);
     const angle = Math.atan2(target.y - this.y, target.x - this.x);
     const a = this.begin('fire', 1300, 'a1', { angle, flameClock: 0 });
+    sfx('growl');
     a.at.push({ t: 120, fn: () => this.smokePuff() });
     a.at.push({
       t: 400,
       fn: () => {
         this.pose = 'fire';
         a.flames = true;
+        sfx('flame');
         const half = Phaser.Math.DegToRad(f.angle / 2);
         this.scene.gazeCone(this.x, this.y, angle, f.range, half, 0xff7a20);
         this.say('Feuer!', '#ffb040');
@@ -253,6 +257,7 @@ export class Kerberos extends Enemy {
       t: 150,
       fn: () => {
         this.say('AUUUUH!', '#ffb060');
+        sfx('howl');
         this.rings(h.radius, 0xff9a40);
         const scared = this.foesNear(h.radius).filter((s) => typeof s.scare === 'function');
         for (const s of scared) s.scare(h.flee);
@@ -288,6 +293,7 @@ export class Kerberos extends Enemy {
       t: 200,
       fn: () => {
         this.say('AUUUUUUUH!', '#ff8a3a', -10);
+        sfx('howl', { vol: 1.3 });
         this.scene.cameras.main.shake(400, 0.004);
         this.rings(160, 0xff5a2a);
         this.scene.spawnAtEntrances(c.type, c.count);
@@ -306,6 +312,8 @@ export class Kerberos extends Enemy {
     this.body.setFlipX(spot.x < this.x);
     this.begin('crouch', j.warn, 'crouch', { spot });
     this.say('Knurr …', '#ff8a6a');
+    sfx('growl');
+    sfx('warn');
     this.tip('jump', 'Tipp: Der rote Kreis zeigt, wo Kerberos landet. Wer dort steht, fällt um!');
   }
 
@@ -355,6 +363,7 @@ export class Kerberos extends Enemy {
     this.blocker = null;
     this.scene.cameras.main.shake(120, 0.003);
     this.scene.dustPuff(this.x, this.y + 6);
+    sfx('toss');
   }
 
   // Fliegt den Weg entlang (in einem hohen Bogen über alle hinweg)
@@ -382,6 +391,7 @@ export class Kerberos extends Enemy {
     this.aimGfx.clear();
     scene.cameras.main.shake(300, 0.008);
     scene.dustPuff(this.x, this.y + 6);
+    sfx('boom', { vol: 1.3 });
     particles(scene, this.x, this.y + 4, {
       texture: 'fx-smoke', count: 14, speed: [40, 110], angle: [150, 390], life: 600,
       tint: [0x6a6058, 0x4a4440], scale: [1.2, 2.4], alpha: [0.6, 0], depth: 7,
@@ -426,6 +436,7 @@ export class Kerberos extends Enemy {
     a.zClock -= delta;
     if (a.zClock > 0) return;
     a.zClock = 650;
+    sfx('snore');
     const m = this.mouth(['top', 'front', 'bot'][Math.floor(Math.random() * 3)]);
     const z = this.scene.add
       .text(m.x, m.y - 10, 'z', { fontFamily: 'Georgia, serif', fontSize: '16px', color: '#dff2ff', stroke: '#000000', strokeThickness: 3 })

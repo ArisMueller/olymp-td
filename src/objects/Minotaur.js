@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Enemy } from './Enemy.js';
 import { particles, arcTween } from '../art/effects.js';
 import { MINO_EYES, MINO_NOSE, MINO_HAND } from '../art/minotaur.js';
+import { sfx } from '../audio/sound.js';
 
 // Der Minotaurus, Boss im Labyrinth (Entscheid des Nutzers: B3 F2 F3 G1 P2 A2 R1, Aussehen M1 X1 Y1).
 // Er stapft wie ein normaler Gegner den Weg entlang und schlägt mit der Doppelaxt zu, dazu:
@@ -149,6 +150,8 @@ export class Minotaur extends Enemy {
       this.body.setFlipX(victim.x < this.x);
     }
     this.scene.floatText(this.x, this.body.y - this.body.displayHeight / 2 - 24, 'Schnaub!', '#ff8a6a');
+    sfx('scrape');
+    sfx('warn');
     if (!this.tipShown) {
       this.tipShown = true;
       this.scene.announce('Tipp: Geh dem roten Pfeil aus dem Weg! Nach dem Ansturm ist er erschöpft: dann zuschlagen!');
@@ -227,6 +230,7 @@ export class Minotaur extends Enemy {
     this.blocker = null;
     this.scene.floatText(this.x, this.body.y - this.body.displayHeight / 2 - 24, 'Ansturm!', '#ff6a4a');
     this.scene.cameras.main.shake(150, 0.004);
+    sfx('charge', { vol: 1.5 });
   }
 
   // Rennt den Weg entlang, wirft alle im Weg zur Seite
@@ -253,6 +257,7 @@ export class Minotaur extends Enemy {
       const ny = dx / len;
       const side = (u.x - this.x) * nx + (u.y - this.y) * ny >= 0 ? 1 : -1;
       this.scene.hitFx(u.x, u.y - 12, 'blunt', 1.2);
+      sfx('knock');
       u.takeDamage(this.stats.damage * r.hit);
       if (!u.dead && u.knockDown) u.knockDown(r.knock, this.x, { x: nx * side * 32, y: ny * side * 32 });
       this.scene.cameras.main.shake(120, 0.004);
@@ -277,6 +282,7 @@ export class Minotaur extends Enemy {
   startTired() {
     const r = this.stats.rush;
     this.begin('tired', r.tired, 'tired');
+    sfx('snore', { vol: 0.8 }); // schweres Keuchen
     this.scene.floatText(this.x, this.body.y - this.body.displayHeight / 2 - 24, 'Erschöpft! Doppelter Schaden', '#9fd0ff');
   }
 
@@ -296,12 +302,14 @@ export class Minotaur extends Enemy {
     if (!ok) {
       // ausgewichen: er greift ins Leere
       this.begin('swipe', 500, 'grab');
+      sfx('swing');
       this.scene.floatText(this.x, this.body.y - this.body.displayHeight / 2 - 24, 'Daneben!', '#ffe27a');
       return;
     }
     const scene = this.scene;
     this.body.setFlipX(victim.x < this.x);
     victim.seize();
+    sfx('growl');
     const a = this.begin('grab', 1350, 'grab', { victim });
     a.at.push({ t: 260, fn: () => (this.pose = 'lift') });
     a.at.push({ t: 820, fn: () => (this.pose = 'grab') });
@@ -345,6 +353,7 @@ export class Minotaur extends Enemy {
             if (import.meta.env.DEV) console.log(`[minotaur] geschleudert: ${hero ? 'Held' : 'Hoplit'}`);
             victim.takeDamage(this.stats.damage * g.throw);
             scene.cameras.main.shake(160, 0.005);
+            sfx('boom', { vol: 0.8 });
             scene.dustPuff(lx, ly + 6);
             particles(scene, lx, ly, {
               texture: 'fx-pebble', count: 6, speed: [40, 100], angle: [200, 340], gravity: 320, life: 450,
@@ -370,6 +379,7 @@ export class Minotaur extends Enemy {
     const scene = this.scene;
     const r = this.stats.roar;
     scene.cameras.main.shake(500, 0.006);
+    sfx('roar');
     scene.floatText(this.x, this.body.y - this.body.displayHeight / 2 - 30, 'GRROOOAAARR!', '#ff6a4a');
     this.steam(0, 0, 8);
     // Ein Ring aus Staub breitet sich aus
@@ -413,6 +423,7 @@ export class Minotaur extends Enemy {
         const h = this.handPos('grab');
         a.rock = scene.add.image(h.x, h.y, 'fx-boulder').setDepth(31);
         a.holding = true;
+        sfx('stone');
         particles(scene, h.x, h.y, {
           texture: 'fx-pebble', count: 7, speed: [30, 90], angle: [180, 360], gravity: 300, life: 450,
           tint: [0x8a8090, 0x5a5460], rotate: [0, 360],
@@ -451,12 +462,14 @@ export class Minotaur extends Enemy {
       scene.tweens.add({ targets: rock, alpha: 0, duration: 200, onComplete: () => rock.destroy() });
       return;
     }
+    sfx('toss');
     arcTween(scene, rock, rock.x, rock.y, tower.x, tower.y - 30, {
       height: 90,
       duration: 600,
       spin: 540,
       onComplete: () => {
         scene.cameras.main.shake(140, 0.004);
+        sfx('boom');
         particles(scene, tower.x, tower.y - 24, {
           texture: 'fx-pebble', count: 9, speed: [40, 120], angle: [190, 350], gravity: 320, life: 500,
           tint: [0x8a8090, 0x5a5460], rotate: [0, 360],
@@ -480,6 +493,7 @@ export class Minotaur extends Enemy {
     this.baseTint = 0xffb4a8; // leicht rötlich
     this.tintState = null; // Farbe neu setzen
     this.scene.announce('Der Minotaurus ist wütend! Er rennt schneller und stürmt öfter', true);
+    sfx('roar', { vol: 1.3 });
     this.scene.cameras.main.shake(300, 0.006);
     this.scene.burst(this.x, this.y, 80, 0xff3a1a);
     this.moveTimer = Math.min(this.moveTimer, 1500);

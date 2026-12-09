@@ -10,6 +10,7 @@ import { HEROES } from '../data/heroes.js';
 import { WAVES_MAP1, WAVES_MAP2, WAVES_MAP3, WAVES_MAP4 } from '../data/waves.js';
 import { campaignEntry } from '../data/campaign.js';
 import { GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS } from '../data/items.js';
+import { clickSounds } from '../audio/sound.js';
 
 // Nur zum Testen (?landkarte): ein Held nach Karte 1 (oder nach Karte 2) mit ein paar Items
 function testCampaign(heroId, end) {
@@ -39,6 +40,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create() {
+    clickSounds(this);
     this.refreshContinue = null;
     // Testmodi (nur auf dem eigenen PC): direkt ins Spiel oder in die Bildergalerie
     const params = new URLSearchParams(window.location.search);

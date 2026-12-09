@@ -37,6 +37,7 @@ import { createMap4Background } from '../art/map4Background.js';
 import { createEffectTextures, particles, decal, ringBurst, arcTween } from '../art/effects.js';
 import { createItemTextures, gearIconKey, potionIconKey, trophyIconKey } from '../art/items.js';
 import { stoneCrumble } from '../art/stone.js';
+import { sfx, playAmbient, stopAmbient, clickSounds, toggleMuted, isMuted } from '../audio/sound.js';
 
 const FONT = 'Georgia, serif';
 // Die Karten: Daten, Wellen und Landschaft
@@ -148,6 +149,10 @@ export class GameScene extends Phaser.Scene {
     if (new URLSearchParams(window.location.search).has('trophy')) this.hero.trophies.push(...TROPHY_ORDER);
     this.createInventory();
     this.help = new Help(this); // Knopf «?» oben rechts
+    this.createSoundButton(); // Lautsprecher daneben (Taste M)
+    clickSounds(this);
+    playAmbient(this.mapId); // leise Umgebung: Meer, Wind, Labyrinth, Unterwelt
+    this.events.once('shutdown', () => stopAmbient());
     this.updateHud();
 
     this.input.on('pointerdown', (pointer, over) => this.onPointerDown(pointer, over));
@@ -319,10 +324,12 @@ export class GameScene extends Phaser.Scene {
     const { spot, circle } = entry;
     if (this.gold < cost) {
       this.floatText(spot.x, spot.y - 40, 'Zu wenig Gold', '#ff8a7a');
+      sfx('nope');
       return;
     }
 
     this.gold -= cost;
+    sfx('build');
     const tower =
       def.kind === 'barracks'
         ? new Barracks(this, type, def, spot.x, spot.y, this.nearestOnPaths(spot.x, spot.y).path)
@@ -395,10 +402,12 @@ export class GameScene extends Phaser.Scene {
     const cost = tower.upgradeCost;
     if (this.gold < cost) {
       this.floatText(tower.x, tower.y - 40, 'Zu wenig Gold', '#ff8a7a');
+      sfx('nope');
       return;
     }
     this.gold -= cost;
     tower.upgrade();
+    sfx('upgrade');
     // Was die neue Stufe kann (z. B. «2 Pfeile auf einmal!»)
     const perk = tower.stats.perk;
     this.floatText(tower.x, tower.y - 40, perk ? `Stufe ${tower.level + 1}: ${perk}` : 'Stufe ' + (tower.level + 1), '#e9c25a');
@@ -408,6 +417,7 @@ export class GameScene extends Phaser.Scene {
   sell(entry) {
     const tower = entry.tower;
     this.gold += tower.sellValue;
+    sfx('sell');
     this.floatText(tower.x, tower.y - 40, `+${tower.sellValue}`, '#e9c25a');
     tower.destroy();
     this.towers = this.towers.filter((t) => t !== tower);
@@ -513,7 +523,7 @@ export class GameScene extends Phaser.Scene {
       .text(16, 10, '', { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc' })
       .setDepth(41);
     this.hintText = this.add
-      .text(1230, 13, '', { fontFamily: FONT, fontSize: '15px', color: '#e9c25a' })
+      .text(1200, 13, '', { fontFamily: FONT, fontSize: '15px', color: '#e9c25a' })
       .setOrigin(1, 0)
       .setDepth(41);
 
@@ -596,6 +606,45 @@ export class GameScene extends Phaser.Scene {
     this.speed = this.speed === 1 ? 2 : 1;
     this.speedLabel.setText(`Tempo ${this.speed}×`);
     this.tweens.timeScale = this.speed;
+  }
+
+  // Lautsprecher-Knopf oben rechts neben «?» (Wahl L1): Klick oder Taste M schaltet alle Töne aus und an
+  createSoundButton() {
+    const x = 1222;
+    const y = 22;
+    this.soundButton = this.add.circle(x, y, 15, 0x2b1e15).setStrokeStyle(2, 0xe9c25a).setDepth(42).setInteractive({ useHandCursor: true });
+    this.soundIcon = this.add.graphics().setDepth(43);
+    const draw = () => {
+      const g = this.soundIcon.clear();
+      const off = isMuted();
+      g.fillStyle(off ? 0x8a7a68 : 0xf4e9dc);
+      g.fillRect(x - 8, y - 3, 4, 6); // Lautsprecher
+      g.fillTriangle(x - 5, y, x + 1, y - 7, x + 1, y + 7);
+      if (off) {
+        g.lineStyle(2, 0xe0563b);
+        g.lineBetween(x + 3, y - 4, x + 9, y + 4);
+        g.lineBetween(x + 9, y - 4, x + 3, y + 4);
+      } else {
+        g.lineStyle(2, 0xf4e9dc);
+        g.beginPath();
+        g.arc(x + 1, y, 5, -0.8, 0.8);
+        g.strokePath();
+        g.beginPath();
+        g.arc(x + 1, y, 9, -0.8, 0.8);
+        g.strokePath();
+      }
+    };
+    draw();
+    const toggle = () => {
+      const off = toggleMuted();
+      draw();
+      if (!off) sfx('click');
+      this.floatText(x - 40, 56, off ? 'Ton aus' : 'Ton an', '#e9c25a');
+    };
+    this.soundButton.on('pointerover', () => this.soundButton.setFillStyle(0x4a3220));
+    this.soundButton.on('pointerout', () => this.soundButton.setFillStyle(0x2b1e15));
+    this.leftClick(this.soundButton, toggle);
+    this.input.keyboard.on('keydown-M', toggle);
   }
 
   // ---------- Held und seine Leiste unten in der Mitte ----------
@@ -682,6 +731,7 @@ export class GameScene extends Phaser.Scene {
     if (hero.dead) return;
     if (hero.abilityCooldowns[index] > 0) {
       this.floatText(hero.x, hero.y - 40, 'Noch nicht bereit', '#ff8a7a');
+      sfx('nope');
       return;
     }
     this.startAiming('hero', index);
@@ -877,6 +927,7 @@ export class GameScene extends Phaser.Scene {
     this.rallyMode = null;
     this.hideRange();
     this.shop.open();
+    sfx('page');
   }
 
   // Fächer neu zeichnen (nach Kauf, Verkauf oder Trank)
@@ -924,9 +975,11 @@ export class GameScene extends Phaser.Scene {
   pay(cost) {
     if (this.gold < cost) {
       this.floatText(640, 560, 'Nicht genug Gold', '#ff8a7a');
+      sfx('nope');
       return false;
     }
     this.gold -= cost;
+    sfx('buy');
     return true;
   }
 
@@ -986,6 +1039,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.pay(cost)) return;
     g.rarity += 1;
     g.spent += cost;
+    sfx('upgrade');
     if (g.rarity === 3) this.announce(`${GEAR[g.id].name} ist jetzt legendär!`, false);
     this.afterShopping();
   }
@@ -998,6 +1052,7 @@ export class GameScene extends Phaser.Scene {
     const g = this.hero[list][slot];
     if (!g) return;
     this.gold += this.gearRefund(g);
+    sfx('coin');
     this.hero[list][slot] = null;
     this.hero.health = Math.min(this.hero.health, this.hero.maxHealth);
     this.afterShopping();
@@ -1055,9 +1110,12 @@ export class GameScene extends Phaser.Scene {
         this.burst(hero.x, hero.y, 40, 0x6fd16f);
         this.floatText(hero.x, hero.y - 40, 'Nektar!', '#6fd16f');
         this.consumePotion(slot);
+        sfx('potion');
         break;
       case 'hermes':
         hero.hermesTimer = def.duration;
+        sfx('potion');
+        sfx('gust', { vol: 0.5 });
         this.floatText(hero.x, hero.y - 40, 'Schnell wie Hermes!', '#9fc8ff');
         this.consumePotion(slot);
         break;
@@ -1072,6 +1130,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'pomegranate':
         hero.pomTimer = def.duration;
+        sfx('potion');
         this.burst(hero.x, hero.y, 40, 0xe0203a);
         this.floatText(hero.x, hero.y - 40, 'Granatapfel!', '#ff6a7a');
         this.consumePotion(slot);
@@ -1109,6 +1168,7 @@ export class GameScene extends Phaser.Scene {
       tint: [0xffffff, 0xbfe6ff], scale: [1.4, 0.2],
     });
     this.cameras.main.shake(120, 0.003);
+    sfx('gust');
     this.floatText(hero.x, hero.y - 50, 'Aiolos!', '#bfe6ff');
     if (import.meta.env.DEV) console.log(`[item] Aiolos bläst ${hit} Gegner zurück`);
     return true;
@@ -1126,6 +1186,8 @@ export class GameScene extends Phaser.Scene {
       n++;
     }
     this.floatText(this.hero.x, this.hero.y - 50, 'Pfeile der Artemis!', '#cfe4ff');
+    sfx('potion');
+    for (let i = 0; i < 3; i++) this.time.delayedCall(150 + i * 110, () => sfx('arrow', { vol: 2 }));
     if (import.meta.env.DEV) console.log(`[item] Artemis: ${n} Türme schneller`);
   }
 
@@ -1155,6 +1217,7 @@ export class GameScene extends Phaser.Scene {
       });
     }
     this.floatText(hero.x, hero.y - 50, 'Flutwelle!', '#5ac8ff');
+    sfx('splash', { vol: 2.5 });
     if (import.meta.env.DEV) console.log('[item] Flutwelle');
   }
 
@@ -1188,6 +1251,7 @@ export class GameScene extends Phaser.Scene {
     particles(this, x, y, { count: 18, speed: [60, 200], life: 420, tint: [0xfff6c8, 0xffffff, 0x8fd3ff] });
     this.burst(x, y, def.radius, 0xfff6c8);
     this.cameras.main.shake(90, 0.003);
+    sfx('ring');
     if (import.meta.env.DEV) console.log(`[item] Blitzring trifft ${n} Gegner`);
   }
 
@@ -1210,6 +1274,7 @@ export class GameScene extends Phaser.Scene {
       duration: 380,
       ease: 'Bounce.easeOut',
       onComplete: () => {
+        sfx('knock');
         particles(this, spot.x, spot.y, {
           texture: 'fx-smoke', count: 14, speed: [30, 90], life: 600, tint: [0xc9b08a, 0xa08a6a], scale: [1, 1.8], alpha: [0.7, 0], depth: 14,
         });
@@ -1259,12 +1324,14 @@ export class GameScene extends Phaser.Scene {
     });
     particles(this, h.x, h.y - 24, { count: 14, speed: [60, 160], tint: [0xe9c25a, 0xfff4b0], life: 500 });
     this.cameras.main.shake(120, 0.004);
+    sfx('horse');
     this.floatText(h.x, h.y - 80, 'Überraschung!', '#e9c25a');
     if (import.meta.env.DEV) console.log('[item] Krieger springen aus dem Pferd');
   }
 
   // Leier des Orpheus: eine kleine goldene Note steigt über dem Helden auf
   lyreNote(hero) {
+    sfx('lyre');
     const note = this.add.image(hero.x + (Math.random() - 0.5) * 24, hero.y - 40, 'fx-note').setDepth(30).setAlpha(0.95);
     this.tweens.add({
       targets: note,
@@ -1297,6 +1364,7 @@ export class GameScene extends Phaser.Scene {
       spin: 540,
       onComplete: () => {
         pot.destroy();
+        sfx('fire');
         this.fireZones.push({ x, y, def, timer: def.duration, tick: 0, gfx: this.makeFireZone(x, y, def.radius) });
         this.burst(x, y, def.radius, 0xffa040);
         particles(this, x, y, { texture: 'fx-pebble', count: 10, speed: [60, 160], gravity: 300, life: 500, tint: 0xa0522d });
@@ -1323,6 +1391,7 @@ export class GameScene extends Phaser.Scene {
       spin: 360,
       onComplete: () => {
         bag.destroy();
+        sfx('caltrops');
         // die Spitzen verteilen sich auf dem Boden
         const spikes = [];
         const count = Math.round(def.radius / 4);
@@ -1476,6 +1545,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.godCooldowns[index] > 0) {
       this.floatText(btn.rect.x, 620, 'Noch nicht bereit', '#ff8a7a');
+      sfx('nope');
       return;
     }
     if (power.target === 'none') {
@@ -1504,10 +1574,12 @@ export class GameScene extends Phaser.Scene {
       }
       case 'eagle': {
         this.spawnEagle(power);
+        sfx('eagle');
         this.announce('Der Adler des Zeus kreist über dem Schlachtfeld!');
         break;
       }
       case 'fear': {
+        sfx('fear');
         this.burst(x, y, power.radius, 0x8b1a1a);
         // dunkler Rauch, der nach aussen quillt
         particles(this, x, y, {
@@ -1529,6 +1601,7 @@ export class GameScene extends Phaser.Scene {
       case 'warriors': {
         const p = this.nearestOnPaths(x, y);
         this.warBands.push(new WarBand(this, power, p));
+        sfx('warcry');
         this.burst(p.x, p.y, power.radius + 20, this.god.color);
         // Die Krieger erscheinen in einer Staubwolke mit roten Funken
         particles(this, p.x, p.y + 6, {
@@ -1561,10 +1634,12 @@ export class GameScene extends Phaser.Scene {
           })
           .setDepth(27);
         this.curseZones.push({ x, y, power, timer: power.duration, gfx, glow });
+        sfx('curse');
         this.burst(x, y, power.radius, 0xb36ad8);
         break;
       }
       case 'cow': {
+        sfx('poof');
         this.burst(x, y, power.radius, 0xffffff);
         let moo = 0;
         for (const e of inArea(power.radius)) {
@@ -1634,6 +1709,7 @@ export class GameScene extends Phaser.Scene {
 
   // Zeus' Blitz: gezackte Linie vom Himmel, Wackeln, Lichtblitz
   lightning(x, y) {
+    sfx('thunder');
     // Pixel-Blitz vom oberen Rand bis zum Ziel, kurz zweimal aufflackernd
     const bolt = this.add.image(x, y, `fx-bolt-${Phaser.Math.Between(0, 2)}`).setOrigin(0.5, 1).setDepth(48);
     bolt.setScale(Phaser.Math.FloatBetween(0.9, 1.2), Math.max(0.3, (y - 30) / bolt.height));
@@ -1695,6 +1771,7 @@ export class GameScene extends Phaser.Scene {
       // Sturzflug auf die Beute
       if (moveTo(eagle.prey.x, eagle.prey.drawY, 650)) {
         eagle.prey.takeDamage(power.damage, 'physical');
+        sfx('dive');
         this.burst(eagle.x, eagle.y, 26, 0xf2d35b);
         particles(this, eagle.x, eagle.y, { texture: 'fx-feather', count: 6, speed: [40, 100], gravity: 80, life: 700, rotate: [0, 360] });
         eagle.prey = null;
@@ -1754,6 +1831,7 @@ export class GameScene extends Phaser.Scene {
     this.spawnTimer = 0;
     this.waveIndex += 1;
     this.announce(`Welle ${this.waveIndex}: Steuere deinen Helden mit Rechtsklick!`);
+    sfx('waveStart');
     this.updateHud();
     this.guide?.on('waveStart');
   }
@@ -1774,6 +1852,8 @@ export class GameScene extends Phaser.Scene {
     // welcher Weg: in der Welle festgelegt, sonst abwechselnd
     const path = this.paths[next.path ?? this.spawnSide++ % this.paths.length];
     this.enemies.push(new Kind(this, stats, path, this.healthFactorNow()));
+    if (stats.flying) sfx('wings'); // Flieger kommen mit Flügelschlagen
+    if (stats.boss) sfx(stats.kind === 'medusa' ? 'hiss' : stats.kind === 'kerberos' ? 'howl' : stats.kind === 'hades' ? 'laugh' : 'roar'); // ein Boss betritt die Karte
     if (!this.seenTypes.has(next.type)) {
       this.seenTypes.add(next.type);
       if (!this.testRun) markFoeSeen(next.type); // fürs Gegner-Buch in der Hilfe
@@ -1841,6 +1921,8 @@ export class GameScene extends Phaser.Scene {
     if (import.meta.env.DEV) console.log('[minotaur] Vorbote');
     this.announce('Die Erde bebt … tief im Labyrinth brüllt etwas Gewaltiges!', true);
     this.cameras.main.shake(1200, 0.007);
+    sfx('quake');
+    this.time.delayedCall(500, () => sfx('roar'));
     this.floatText(640, 250, 'GRRROOOAAARR!', '#ff6a4a');
     for (let i = 0; i < 7; i++) {
       particles(this, 100 + Math.random() * 1080, 80 + Math.random() * 500, {
@@ -1937,6 +2019,7 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: glow, radius: 12, alpha: 0, duration: 600, onComplete: () => glow.destroy() });
     this.time.delayedCall(350, () => {
       if (!this.towers.includes(tower)) return;
+      sfx('zap');
       const to = { x: tower.x, y: tower.y - 40 };
       const g = this.add.graphics().setDepth(30);
       const pts = [from];
@@ -1966,6 +2049,8 @@ export class GameScene extends Phaser.Scene {
     if (import.meta.env.DEV) console.log('[hades] steht auf');
     this.announce('Hades erhebt sich von seinem Thron! Jetzt kämpft er selbst', true);
     this.cameras.main.shake(800, 0.006);
+    sfx('quake');
+    sfx('laugh');
     if (!t || t.gone) return;
     t.gone = true;
     this.tweens.killTweensOf(t.hades);
@@ -1991,6 +2076,7 @@ export class GameScene extends Phaser.Scene {
     e.tintState = null;
     e.draw();
     // steigt aus dem Boden
+    sfx('rise');
     e.body.setScale(1, 0.2);
     this.tweens.add({ targets: e.body, scaleY: 1, duration: 450, ease: 'Back.easeOut' });
     particles(this, f.x, f.y, {
@@ -2010,6 +2096,8 @@ export class GameScene extends Phaser.Scene {
     this.announce('Hades ist besiegt! Die Unterwelt bricht zusammen …', true);
     this.time.delayedCall(900, () => {
       this.cameras.main.shake(1600, 0.01);
+      sfx('quake', { vol: 1.3 });
+      this.time.delayedCall(700, () => sfx('quake'));
       for (const cy of this.map.caves || []) {
         for (let i = 0; i < 6; i++) {
           this.time.delayedCall(i * 180, () =>
@@ -2060,6 +2148,7 @@ export class GameScene extends Phaser.Scene {
     [0, 450, 900].forEach((ms, i) =>
       this.time.delayedCall(300 + ms, () => {
         this.floatText(80 + i * 16, cy - 30 - i * 6, 'WUFF!', '#ff9a40');
+        sfx('bark', { vol: 1.3 });
         this.cameras.main.shake(180, 0.004);
       })
     );
@@ -2080,6 +2169,7 @@ export class GameScene extends Phaser.Scene {
         texture: 'fx-smoke', count: 12, speed: [20, 70], life: 700, tint: [0x4e9a3e, 0x2f6a2a], scale: [1.2, 2.2], alpha: [0.7, 0], depth: 25,
       });
     smoke();
+    sfx('hiss');
     this.tweens.add({ targets: img, alpha: 1, duration: 600 });
     // Augen laden sich auf, dann trifft der Blick den nächsten Turm
     this.tweens.add({ targets: eyes, alpha: 1, radius: 8, delay: 700, duration: g.warn });
@@ -2091,6 +2181,8 @@ export class GameScene extends Phaser.Scene {
       }
       if (best) {
         img.setFlipX(best.x < perch.x);
+        sfx('gaze');
+        sfx('stone');
         best.petrify(8000);
         this.gazeFlash({ x: eyes.x, y: eyes.y }, { x: best.x, y: best.y - 30 });
         this.floatText(best.x, best.y - 70, 'Versteinert!', '#d8d4c8');
@@ -2133,6 +2225,7 @@ export class GameScene extends Phaser.Scene {
     hero.trophies.push(id);
     const t = TROPHIES[id];
     this.announce(`Du hast das ${t.name} erbeutet! Taste ${t.key}: einmal pro Welle`, true);
+    this.time.delayedCall(1800, () => sfx('star'));
     this.updateInventory();
     this.guide?.on('trophy');
   }
@@ -2161,6 +2254,8 @@ export class GameScene extends Phaser.Scene {
     }
     hero.headUsed = true;
     hero.anim.strike(300);
+    sfx('gaze');
+    if (hit) sfx('stone');
     this.gazeCone(hero.x, hero.y, angle, t.range, half);
     this.floatText(hero.x, hero.y - 50, hit ? `Medusenhaupt! ${hit} zu Stein` : 'Medusenhaupt!', '#b8ff80');
     this.updateInventory();
@@ -2186,6 +2281,8 @@ export class GameScene extends Phaser.Scene {
     hero.hornUsed = true;
     this.floatText(hero.x, hero.y - 50, 'Horn des Minotaurus!', '#ffb060');
     this.cameras.main.shake(150, 0.003);
+    sfx('horn');
+    sfx('charge');
     hero.hornCharge(tx, ty, (hx, hy) => {
       if (++dust % 3 === 0) {
         particles(this, hx, hy + 8, {
@@ -2223,7 +2320,10 @@ export class GameScene extends Phaser.Scene {
       hit += 1;
     }
     [-22, 0, 22].forEach((dx, i) =>
-      this.time.delayedCall(i * 140, () => this.floatText(hero.x + dx, hero.y - 46 - i * 4, 'WUFF!', '#ff9a40'))
+      this.time.delayedCall(i * 140, () => {
+        this.floatText(hero.x + dx, hero.y - 46 - i * 4, 'WUFF!', '#ff9a40');
+        sfx('bark');
+      })
     );
     for (let i = 0; i < 3; i++) {
       const ring = this.add.ellipse(hero.x, hero.y + 6, 24, 10).setStrokeStyle(3, 0xff9a40, 0.9).setDepth(8);
@@ -2274,6 +2374,7 @@ export class GameScene extends Phaser.Scene {
     const jumps = tower.stats.chain || 0;
     const onHit = jumps > 0 ? (t) => this.chainOrb(t, jumps, tower.stats.damage * 0.75, new Set([t]), look) : null;
     this.projectiles.push(new Projectile(this, tower.x + dx, fromY, target, tower.stats.damage, look, type, onHit));
+    sfx(tower.def.magic ? 'orb' : 'arrow');
   }
 
   // Die Magiekugel springt vom getroffenen Gegner zum nächsten in der Nähe (jeder Sprung schwächer)
@@ -2299,6 +2400,7 @@ export class GameScene extends Phaser.Scene {
   // Athenes Speerwurf (Auto-Angriff)
   fireHeroProjectile(hero, target, damage, onHit) {
     const look = { shape: 'arrow', key: 'fx-hero-spear', speed: 600, src: 'hero' };
+    sfx('throw');
     this.projectiles.push(new Projectile(this, hero.x, hero.y - 12, target, damage, look, 'physical', onHit));
   }
 
@@ -2317,6 +2419,7 @@ export class GameScene extends Phaser.Scene {
   // Zentauren werfen Speere auf Hopliten und den Helden
   fireEnemySpear(enemy, soldier, damage) {
     const look = { shape: 'arrow', key: enemy.stats.ranged.key || 'fx-javelin', speed: 450, from: enemy };
+    sfx('throw', { vol: 0.4 });
     this.projectiles.push(new Projectile(this, enemy.x, enemy.drawY, soldier, damage, look));
   }
 
@@ -2339,6 +2442,7 @@ export class GameScene extends Phaser.Scene {
     const mark = this.add.image(x, y, 'fx-target').setDepth(8).setScale(radius / 32).setAlpha(0.6);
     const shadow = this.add.ellipse(fromX, fromY, 26, 9, 0x000000, 0.3).setDepth(9);
     this.tweens.add({ targets: shadow, x, y, duration: 450 });
+    sfx('toss');
     arcTween(this, rock, fromX, fromY - 20, x, y - 8, {
       height: 110,
       duration: 450,
@@ -2357,6 +2461,7 @@ export class GameScene extends Phaser.Scene {
 
   // Aufprall am Boden: Risse, Staubwolke, fliegende Steinchen, leichtes Wackeln
   impact(x, y, radius, color) {
+    sfx('boom');
     decal(this, x, y + 2, 'fx-crack', { scale: radius / 48, life: 2500 });
     particles(this, x, y, {
       texture: 'fx-smoke',
@@ -2398,6 +2503,7 @@ export class GameScene extends Phaser.Scene {
             particles(this, sx, sy, { texture: 'fx-smoke', count: 3, speed: [10, 30], life: 300, tint: 0xd9c08a, scale: [0.6, 1] });
             this.tweens.add({ targets: spear, alpha: 0, delay: 250, duration: 250, onComplete: () => spear.destroy() });
             if (!hits) return;
+            sfx('rain');
             for (const e of this.enemies) {
               if (e.targetable && Math.hypot(e.x - x, e.drawY - y) <= radius + e.stats.size / 2) {
                 e.takeDamage(damage, 'physical', 'hero');
@@ -2439,6 +2545,7 @@ export class GameScene extends Phaser.Scene {
     }
     // Der Speer fliegt sichtbar die Linie entlang und hinterlässt eine Lichtspur
     const magic = type === 'magic';
+    sfx(magic ? 'zap' : 'throw', { vol: magic ? 1 : 1.4 });
     const sy1 = y1 - 12;
     const angle = Math.atan2(y2 - sy1, x2 - x1);
     const trail = this.add.graphics().setDepth(30);
@@ -2485,6 +2592,7 @@ export class GameScene extends Phaser.Scene {
 
   // Herkules' Keulenwirbel: ein Bogen kreist um ihn herum
   clubSpin(hero, radius) {
+    sfx('spin');
     const swoosh = this.add.image(hero.x, hero.y - 6, 'fx-swoosh').setDepth(18).setScale(radius / 30);
     this.tweens.add({
       targets: swoosh,
@@ -2504,12 +2612,14 @@ export class GameScene extends Phaser.Scene {
 
   // Yannicks Verwirrung: Sterne und Spiralen fliegen umher
   confuseBurst(x, y, radius) {
+    sfx('confuse');
     particles(this, x, y, { texture: 'fx-star', count: 22, speed: [radius * 0.6, radius * 1.4], life: 700, tint: [0xb36ad8, 0xf2d35b, 0xffffff], rotate: [0, 360] });
     this.burst(x, y, radius, 0x9b59b6);
   }
 
   // Yannicks Klammern beginnt: grüne Wand rund um ihn (pulsiert), Staub beim Breitmachen
   clinchStart(hero, radius) {
+    sfx('clinch');
     const ring = this.add.image(hero.x, hero.y, 'fx-ring').setTint(0x7dcea0).setDepth(8).setScale(0.2);
     this.tweens.add({ targets: ring, scale: radius / 64, duration: 200, ease: 'Back.easeOut' });
     const pulse = this.tweens.add({ targets: ring, alpha: { from: 0.9, to: 0.4 }, duration: 350, yoyo: true, repeat: -1 });
@@ -2557,6 +2667,7 @@ export class GameScene extends Phaser.Scene {
 
   // Stufenaufstieg: goldene Funken steigen auf
   levelUpFx(hero) {
+    sfx('levelUp');
     particles(this, hero.x, hero.y, {
       texture: 'fx-star',
       count: 16,
@@ -2683,6 +2794,7 @@ export class GameScene extends Phaser.Scene {
           reward *= 5;
           this.burst(enemy.x, enemy.y - 10, 40, 0xf0c040);
           this.floatText(enemy.x, enemy.y - 44, 'Zu Gold!', '#ffd860');
+          sfx('coin');
         }
         reward = Math.round(reward);
         this.gold += reward;
@@ -2703,6 +2815,7 @@ export class GameScene extends Phaser.Scene {
         this.lives -= enemy.stats.livesCost || 1;
         if (import.meta.env.DEV) console.log(`[tor] ${enemy.stats.sprite} kommt durch (Welle ${this.waveIndex})`);
         this.guide?.on('lifeLost');
+        sfx('lifeLost');
         enemy.destroy();
         return false;
       }
@@ -2737,10 +2850,13 @@ export class GameScene extends Phaser.Scene {
     this.stopAiming();
     this.updateHud();
     this.hideRange();
+    stopAmbient();
     if (won) {
+      sfx('victory');
       this.showVictory();
       return;
     }
+    sfx('defeat');
 
     // Niederlage: der Stand nach der letzten geschafften Welle bleibt,
     // so kann man auf dem Startbildschirm mit «Weiterspielen» die verlorene Welle nochmals versuchen
@@ -2820,10 +2936,12 @@ export class GameScene extends Phaser.Scene {
         delay: 600 + i * 380,
         duration: 420,
         ease: 'Back.easeOut',
-        onStart: () =>
+        onStart: () => {
+          sfx('star', { vol: 0.8 });
           particles(this, x, y, {
             texture: 'fx-spark', count: 12, speed: [60, 160], life: 500, tint: [0xffd860, 0xffffff], scale: [1.2, 0.1], depth: D + 3,
-          }),
+          });
+        },
       });
     }
 

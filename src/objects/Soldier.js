@@ -1,5 +1,6 @@
 import { Animator } from './Animator.js';
 import { stoneKey, stoneCrumble } from '../art/stone.js';
+import { sfx } from '../audio/sound.js';
 
 // Ein Hoplit aus der Kaserne. Er steht am Sammelplatz, läuft zu Gegnern in der Nähe,
 // hält sie auf und kämpft mit ihnen. Fällt er, kommt nach einer Weile ein neuer.
@@ -134,6 +135,7 @@ export class Soldier {
           this.anim.strike(160);
           this.kickX = left ? -3 : 3;
           this.scene.hitFx(this.target.x, this.target.drawY - 12, 'blade', 0.7);
+          sfx('sword');
           this.target.takeDamage(this.stats.damage, 'physical');
           this.cooldown = this.stats.attackDelay;
         }

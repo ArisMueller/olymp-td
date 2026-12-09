@@ -9,6 +9,7 @@ import {
 } from '../data/heroes.js';
 import { GEAR, GEAR_SLOTS, CHEST_SLOTS, POTION_SLOTS, POTIONS } from '../data/items.js';
 import { particles } from '../art/effects.js';
+import { sfx } from '../audio/sound.js';
 import { Animator } from './Animator.js';
 import { stoneKey, stoneCrumble } from '../art/stone.js';
 
@@ -292,6 +293,7 @@ export class Hero {
           else if (this.ranged) this.scene.fireHeroProjectile(this, this.target, dmg, onHit);
           else {
             this.scene.hitFx(this.target.x, this.target.drawY - 12, 'blunt', crit ? 1.6 : 1);
+            sfx('swing', { vol: crit ? 1.4 : 1 });
             this.target.takeDamage(dmg, 'physical', 'hero');
             onHit(this.target);
           }
@@ -520,6 +522,7 @@ export class Hero {
       this.pomTimer = 0;
       this.health = this.maxHealth * POTIONS.pomegranate.revive;
       this.scene.floatText(this.x, this.y - 40, 'Persephones Granatapfel!', '#ff6a7a');
+      sfx('heroBack');
       this.scene.burst(this.x, this.y, 60, 0xe0203a);
       this.draw();
       return;
@@ -530,12 +533,15 @@ export class Hero {
       this.scene.consumePotion(coin);
       this.health = this.maxHealth * 0.5;
       this.scene.floatText(this.x, this.y - 40, 'Charon schickt dich zurück!', '#e9c25a');
+      sfx('coin');
+      sfx('heroBack');
       this.scene.burst(this.x, this.y, 60, 0xe9c25a);
       this.draw();
       return;
     }
     this.endClinch();
     this.dead = true;
+    sfx('heroDown');
     this.scene.guide?.on('heroDown');
     this.knockTimer = 0;
     this.seized = false;
@@ -581,6 +587,7 @@ export class Hero {
   }
 
   revive() {
+    if (this.scene.phase === 'wave') sfx('heroBack'); // kommt am Tor zurück
     this.dead = false;
     this.health = this.maxHealth;
     this.x = this.respawnPoint.x;
@@ -607,6 +614,7 @@ export class Hero {
     this.poisonTimer = 0;
     this.body.clearTint();
     stoneCrumble(this.scene, this.x, this.y - 10, 5);
+    sfx('stone');
     this.scene.floatText(this.x, this.y - 50, 'Versteinert!', '#d8d4c8');
     this.draw();
   }
@@ -651,6 +659,7 @@ export class Hero {
     this.draw();
     this.scene.tweens.killTweensOf(this.body);
     this.scene.tweens.add({ targets: this.body, angle: -away * 90, duration: 220, ease: 'Quad.easeOut' });
+    sfx('knock');
     this.scene.floatText(this.x, this.y - 44, 'Umgeworfen!', '#ff8a7a');
   }
 
@@ -863,6 +872,7 @@ export class Hero {
           scene.floatText(unit.x, unit.y - 22, '+', '#7ec8ff');
         }
         used = true;
+        sfx('shield');
         scene.burst(this.x, this.y, ab.radius, 0x5b9bd8);
         break;
       }
@@ -902,6 +912,7 @@ export class Hero {
       }
       case 'kempa': {
         const p = clampToRange(ab.castRange);
+        sfx('whistle'); // Schiedsrichterpfiff beim Kempa-Trick (Wahl S2)
         this.leap(p.x, p.y, () => {
           const hit = near(ground, this.x, this.y, ab.radius);
           for (const e of hit) {
@@ -917,6 +928,7 @@ export class Hero {
 
     if (!used) {
       scene.floatText(this.x, this.y - 40, 'Kein Ziel in der Nähe', '#ff8a7a');
+      sfx('nope');
       return false;
     }
     this.abilityCooldowns[index] = this.cooldownOf(index);
