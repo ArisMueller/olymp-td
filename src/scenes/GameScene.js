@@ -123,6 +123,7 @@ export class GameScene extends Phaser.Scene {
     this.curseZones = []; // Hera: Gebiete mit Fluch
     this.eagles = []; // Zeus: Adler am Himmel
     this.fireZones = []; // Griechisches Feuer am Boden
+    this.trojanHorses = []; // Trojanische Pferde auf dem Weg
     this.caltropZones = []; // Fussangeln am Boden
     this.seenTypes = new Set(); // welche Gegnerarten schon aufgetaucht sind (für die Hinweise)
     this.fallen = []; // die zuletzt besiegten Gegner (Hades lässt sie als Schatten wieder aufstehen)
@@ -690,6 +691,7 @@ export class GameScene extends Phaser.Scene {
     else if (kind === 'god') used = this.useGodPower(index, x, y);
     else if (this.hero.potions[index] && this.hero.potions[index].id === 'caltrops') used = this.throwCaltrops(index, x, y);
     else if (this.hero.potions[index] && this.hero.potions[index].id === 'aiolos') used = this.blowAiolos(index, x, y);
+    else if (this.hero.potions[index] && this.hero.potions[index].id === 'trojan') used = this.placeTrojanHorse(index, x, y);
     else used = this.throwFire(index, x, y);
     if (used) this.stopAiming();
     this.updateHeroPanel();
@@ -710,7 +712,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'god') return this.phase === 'wave' && this.godCooldowns[index] <= 0;
     if (kind === 'item') {
       const p = this.hero.potions[index];
-      return !this.hero.dead && this.phase === 'wave' && p && (p.id === 'fire' || p.id === 'caltrops' || p.id === 'aiolos');
+      return !this.hero.dead && this.phase === 'wave' && p && (p.id === 'fire' || p.id === 'caltrops' || p.id === 'aiolos' || p.id === 'trojan');
     }
     return !this.hero.dead && this.hero.abilityCooldowns[index] <= 0;
   }
@@ -756,8 +758,10 @@ export class GameScene extends Phaser.Scene {
     }
     // Zielpunkt höchstens so weit wie die Reichweite
     const k = Math.min(1, range / d);
-    const tx = hero.x + dx * k;
-    const ty = hero.y + dy * k;
+    let tx = hero.x + dx * k;
+    let ty = hero.y + dy * k;
+    // Das Trojanische Pferd steht immer auf dem Weg
+    if (ab === POTIONS.trojan) ({ x: tx, y: ty } = this.nearestOnPaths(tx, ty));
     const r = ab.target === 'enemy' ? 30 : ab.radius;
     g.fillStyle(0xe9c25a, 0.18).fillCircle(tx, ty, r);
     g.lineStyle(2, 0xe9c25a, 0.9).strokeCircle(tx, ty, r);
@@ -1044,6 +1048,7 @@ export class GameScene extends Phaser.Scene {
       case 'fire':
       case 'caltrops':
       case 'aiolos':
+      case 'trojan':
         this.startAiming('item', slot);
         break;
       case 'artemis':
@@ -1135,6 +1140,111 @@ export class GameScene extends Phaser.Scene {
     }
     this.floatText(hero.x, hero.y - 50, 'Flutwelle!', '#5ac8ff');
     if (import.meta.env.DEV) console.log('[item] Flutwelle');
+  }
+
+  // Blitzring des Zeus: ein grosser Blitzschlag trifft alle Gegner rund um das Ziel
+  // (legendär: sie sind kurz gelähmt). Trifft er den unsichtbaren Hades, wird er wieder sichtbar.
+  ringBolt(hero, target, factor) {
+    const def = GEAR.zeusRing;
+    const x = target.x;
+    const y = target.y;
+    let n = 0;
+    for (const e of this.enemies) {
+      if (!e.targetable || Math.hypot(e.x - x, e.y - y) > def.radius + e.stats.size / 2) continue;
+      if (e.hidden && typeof e.reveal === 'function') {
+        e.reveal();
+        this.floatText(e.x, e.drawY - 50, 'Vom Blitz enthüllt!', '#fff6c8');
+        if (!this.ringRevealTip) {
+          this.ringRevealTip = true;
+          this.announce('Der Blitzring hat Hades enthüllt: Jetzt treffen ihn die Türme wieder!');
+        }
+      }
+      e.takeDamage(hero.damage * factor, 'magic', 'hero');
+      if (hero.hasLegendary('zeusRing') && !e.stats.boss) e.stun(def.stun);
+      n++;
+    }
+    // Pixel-Blitz vom Himmel, kleiner als Zeus' eigener Blitz und ohne Bildschirm-Blitz
+    const bolt = this.add.image(x, y, `fx-bolt-${Phaser.Math.Between(0, 2)}`).setOrigin(0.5, 1).setDepth(48);
+    bolt.setScale(0.75, Math.max(0.3, (y - 30) / bolt.height));
+    this.tweens.add({ targets: bolt, alpha: { from: 1, to: 0.3 }, duration: 50, yoyo: true, repeat: 1 });
+    this.tweens.add({ targets: bolt, alpha: 0, delay: 200, duration: 160, onComplete: () => bolt.destroy() });
+    decal(this, x, y + 3, 'fx-scorch', { scale: def.radius / 72, life: 1800 });
+    particles(this, x, y, { count: 18, speed: [60, 200], life: 420, tint: [0xfff6c8, 0xffffff, 0x8fd3ff] });
+    this.burst(x, y, def.radius, 0xfff6c8);
+    this.cameras.main.shake(90, 0.003);
+    if (import.meta.env.DEV) console.log(`[item] Blitzring trifft ${n} Gegner`);
+  }
+
+  // Trojanisches Pferd: steht auf dem Weg; die Gegner davor staunen, dann springen Krieger heraus
+  placeTrojanHorse(slot, tx, ty) {
+    const hero = this.hero;
+    const p = hero.potions[slot];
+    if (!p || p.id !== 'trojan' || hero.dead) return false;
+    const def = POTIONS.trojan;
+    const d = Math.hypot(tx - hero.x, ty - hero.y);
+    const k = Math.min(1, def.castRange / (d || 1));
+    const spot = this.nearestOnPaths(hero.x + (tx - hero.x) * k, hero.y + (ty - hero.y) * k);
+    this.consumePotion(slot);
+    // Das Pferd rollt von oben herein und setzt mit einer Staubwolke auf
+    const horse = this.add.image(spot.x, spot.y - 120, 'fx-trojan').setOrigin(0.5, 0.9).setDepth(11).setAlpha(0);
+    this.tweens.add({
+      targets: horse,
+      y: spot.y,
+      alpha: 1,
+      duration: 380,
+      ease: 'Bounce.easeOut',
+      onComplete: () => {
+        particles(this, spot.x, spot.y, {
+          texture: 'fx-smoke', count: 14, speed: [30, 90], life: 600, tint: [0xc9b08a, 0xa08a6a], scale: [1, 1.8], alpha: [0.7, 0], depth: 14,
+        });
+      },
+    });
+    const ring = this.add.ellipse(spot.x, spot.y, def.radius * 2, def.radius * 1.5).setStrokeStyle(2, 0xe9c25a, 0.5).setDepth(3);
+    this.trojanHorses.push({ x: spot.x, y: spot.y, def, timer: def.wonder, horse, ring, band: null, said: false });
+    this.floatText(spot.x, spot.y - 70, 'Ein Geschenk?', '#e9c25a');
+    if (import.meta.env.DEV) console.log(`[item] Trojanisches Pferd bei ${Math.round(spot.x)},${Math.round(spot.y)}`);
+    return true;
+  }
+
+  updateTrojanHorses(delta) {
+    this.trojanHorses = this.trojanHorses.filter((h) => {
+      if (!h.band) {
+        h.timer -= delta;
+        let staring = 0;
+        for (const e of this.enemies) {
+          if (!e.targetable || e.stats.boss || e.stats.ghost) continue;
+          if (Math.hypot(e.x - h.x, (e.y - h.y) / 0.75) > h.def.radius + e.stats.size / 2) continue;
+          e.stun(250, 'wonder');
+          staring++;
+        }
+        if (staring > 0 && !h.said) {
+          h.said = true;
+          this.floatText(h.x + 30, h.y - 54, 'Ooh!', '#ffffff');
+        }
+        h.ring.setAlpha(0.5 + 0.3 * Math.sin(h.timer / 120));
+        if (h.timer <= 0) this.openTrojanHorse(h);
+        return true;
+      }
+      if (!h.band.done) return true;
+      // Die Krieger sind fertig: das Pferd verblasst
+      this.tweens.add({ targets: h.horse, alpha: 0, duration: 500, onComplete: () => h.horse.destroy() });
+      return false;
+    });
+  }
+
+  openTrojanHorse(h) {
+    h.ring.destroy();
+    h.horse.setTexture('fx-trojan-open');
+    const band = new WarBand(this, { ...h.def, hoplites: true }, { x: h.x, y: h.y });
+    this.warBands.push(band);
+    h.band = band;
+    particles(this, h.x, h.y - 20, {
+      texture: 'fx-smoke', count: 16, speed: [40, 120], life: 600, tint: [0xc9b08a, 0xe8d8b8], scale: [1, 2], alpha: [0.8, 0], depth: 30,
+    });
+    particles(this, h.x, h.y - 24, { count: 14, speed: [60, 160], tint: [0xe9c25a, 0xfff4b0], life: 500 });
+    this.cameras.main.shake(120, 0.004);
+    this.floatText(h.x, h.y - 80, 'Überraschung!', '#e9c25a');
+    if (import.meta.env.DEV) console.log('[item] Krieger springen aus dem Pferd');
   }
 
   // Leier des Orpheus: eine kleine goldene Note steigt über dem Helden auf
@@ -1503,6 +1613,7 @@ export class GameScene extends Phaser.Scene {
     this.eagles = this.eagles.filter((eagle) => this.updateEagle(eagle, delta));
     this.updateFireZones(delta, time);
     this.updateCaltropZones(delta);
+    this.updateTrojanHorses(delta);
   }
 
   // Zeus' Blitz: gezackte Linie vom Himmel, Wackeln, Lichtblitz
@@ -3000,6 +3111,13 @@ export class GameScene extends Phaser.Scene {
         if (wind >= 0 && near && Math.hypot(near.x - h.x, near.y - h.y) < 200) this.blowAiolos(wind, near.x, near.y);
         const bows = h.potions.findIndex((p) => p && p.id === 'artemis');
         if (bows >= 0 && this.enemies.filter((e) => e.targetable).length >= 6) this.usePotion(bows);
+        // Trojanisches Pferd: wenn mindestens 4 täuschbare Gegner in der Nähe sind
+        const horse = h.potions.findIndex((p) => p && p.id === 'trojan');
+        const fools = this.enemies.filter((e) => e.targetable && !e.stats.boss && !e.stats.ghost && Math.hypot(e.x - h.x, e.y - h.y) < 280);
+        if (horse >= 0 && fools.length >= 4 && this.trojanHorses.length === 0) {
+          this.placeTrojanHorse(horse, fools[0].x, fools[0].y);
+          console.log('[autotest] Trojanisches Pferd gestellt');
+        }
         let target = null;
         for (const e of this.enemies) {
           if (!h.canAttack(e) || Math.hypot(e.x - h.x, e.y - h.y) > 350) continue;

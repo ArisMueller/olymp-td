@@ -143,9 +143,22 @@ export const GEAR = {
     special: 'Der Held flattert hoch: Er wird nicht umgeworfen und nicht gepackt (Stierkrieger, Minotaurus).',
     legendary: 'Der Held schwebt: Brahm und Yanndalf treffen auch Flieger.',
   },
+  // ab Karte 4 beim Händler (Wahl «Z3», 09.12.)
+  zeusRing: {
+    name: 'Blitzring des Zeus',
+    icon: '⚡',
+    stat: 'bolt',
+    values: [0.8, 1.2, 1.7, 2.3], // so viel vom Schaden des Helden macht der grosse Blitzschlag
+    fromMap: 4,
+    charge: 6000, // so lange lädt sich der Ring auf (nur in Wellen)
+    radius: 70, // alle Gegner so nah am Ziel werden getroffen
+    stun: 1000, // legendär: so lange sind die Getroffenen gelähmt (Bosse nicht)
+    special: 'Trifft der Blitz den unsichtbaren Hades, wird er wieder sichtbar, und die Türme treffen ihn.',
+    legendary: 'Der Blitzschlag lähmt die getroffenen Gegner 1 Sekunde lang (Bosse nicht).',
+  },
 };
 
-export const GEAR_ORDER = ['sword', 'hoplon', 'boots', 'belt', 'amulet', 'fleece', 'laurel', 'string', 'mirror', 'lionskin', 'torch', 'midas', 'trident', 'lyre', 'wings'];
+export const GEAR_ORDER = ['sword', 'hoplon', 'boots', 'belt', 'amulet', 'fleece', 'laurel', 'string', 'mirror', 'lionskin', 'torch', 'midas', 'trident', 'lyre', 'wings', 'zeusRing'];
 
 // Belohnungen von Bossen: bleiben über alle Karten, eigenes Fach neben den Tränken
 export const TROPHIES = {
@@ -214,6 +227,8 @@ export function statText(stat, v) {
       return `${pct} % Schaden auch an Gegnern daneben`;
     case 'lyre':
       return `Gegner in der Nähe ${pct} % langsamer`;
+    case 'bolt':
+      return `Alle 6 s ein Blitzschlag (${pct} % Schaden)`;
     default:
       return '';
   }
@@ -300,6 +315,23 @@ export const POTIONS = {
     speed: 2, // so viel schneller schiessen die Türme
     desc: 'Alle Türme schiessen 10 Sekunden lang doppelt so schnell. Spinnennetze auf den Türmen fallen sofort ab.',
   },
+  // ab Karte 4 beim Händler (Wahl «T1», 09.12.)
+  trojan: {
+    name: 'Trojanisches Pferd',
+    icon: '🐴',
+    cost: 60,
+    fromMap: 4,
+    target: 'point', // wird wie eine Fähigkeit gezielt, das Pferd steht dann auf dem nächsten Weg
+    castRange: 300,
+    radius: 80, // Gegner so nah am Pferd bleiben staunend stehen
+    wonder: 4000, // so lange staunen sie (Bosse und Seelen nicht)
+    count: 4, // dann springen so viele Krieger heraus
+    duration: 15000, // und kämpfen so lange mit
+    health: 160,
+    damage: 14,
+    attackDelay: 800,
+    desc: 'Ein grosses Holzpferd auf den Weg stellen (Richtung Maus): Die Gegner halten es für ein Geschenk und bleiben 4 Sekunden lang staunend stehen. Dann springen 4 Krieger heraus und kämpfen 15 Sekunden lang mit. Bosse und Seelen lassen sich nicht täuschen.',
+  },
 };
 
-export const POTION_ORDER = ['nectar', 'hermes', 'fire', 'obolus', 'pomegranate', 'caltrops', 'aiolos', 'artemis'];
+export const POTION_ORDER = ['nectar', 'hermes', 'fire', 'obolus', 'pomegranate', 'caltrops', 'aiolos', 'artemis', 'trojan'];

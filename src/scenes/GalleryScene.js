@@ -166,6 +166,11 @@ export class GalleryScene extends Phaser.Scene {
         }
       });
       POTION_ORDER.forEach((id, i) => this.add.image(740 + Math.floor(i / 9) * 90, 40 + (i % 9) * 80, potionIconKey(id)).setScale(2));
+      // Trojanisches Pferd auf dem Weg: zu und offen
+      ['fx-trojan', 'fx-trojan-open'].forEach((key, i) => {
+        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.add.image(1010, 150 + i * 220, key).setScale(3);
+      });
       return;
     }
     if (mode === 'fx') {

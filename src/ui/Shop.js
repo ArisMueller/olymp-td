@@ -55,10 +55,10 @@ export class Shop {
     return this.add(this.scene.add.text(x, y, str, { fontFamily: FONT, fontSize: `${size}px`, color, ...extra }));
   }
 
-  button(x, y, w, label, color, enabled, onClick) {
+  button(x, y, w, label, color, enabled, onClick, h = 30) {
     const rect = this.add(
       this.scene.add
-        .rectangle(x, y, w, 30, enabled ? 0x3a2a1c : 0x241a12)
+        .rectangle(x, y, w, h, enabled ? 0x3a2a1c : 0x241a12)
         .setStrokeStyle(2, color)
         .setInteractive({ useHandCursor: enabled })
     );
@@ -150,19 +150,22 @@ export class Shop {
     const pgap = potionList.length > 4 ? 44 : 54;
     // Viele Tränke (ab Karte 3): zwei Spalten, damit das Feld mit den Details frei bleibt
     const twoCols = potionList.length > 6;
+    // ab 9 Tränken (Karte 4) fünf Reihen: etwas enger, damit sie über dem Feld mit den Details bleiben
+    const rowGap = potionList.length > 8 ? 52 : 62;
     potionList.forEach((id, i) => {
       const p = POTIONS[id];
       if (twoCols) {
         const x0 = 776 + (i % 2) * 176;
-        const y = 178 + Math.floor(i / 2) * 62;
-        const row = this.add(scene.add.rectangle(x0 + 86, y, 170, 58, 0x2a2017).setInteractive());
+        const y = 178 + Math.floor(i / 2) * rowGap;
+        const row = this.add(scene.add.rectangle(x0 + 86, y, 170, rowGap - 4, 0x2a2017).setInteractive());
         row.on('pointerover', () => this.showInfo(id));
-        this.add(scene.add.image(x0 + 18, y - 4, potionIconKey(id)));
-        const name = this.text(x0 + 38, y - 25, p.name, 13, '#f4e9dc');
+        this.add(scene.add.image(x0 + 18, y - 2, potionIconKey(id)));
+        const name = this.text(x0 + 38, y - rowGap / 2 + 6, p.name, 13, '#f4e9dc');
         if (name.width > 128) name.setScale(128 / name.width);
         const can = scene.canAddPotion(id);
         const label = can ? `Kaufen ${p.cost}` : 'Kein Platz';
-        this.button(x0 + 118, y + 12, 92, label, 0x5b9bd8, can && gold >= p.cost, () => scene.buyPotion(id));
+        const btnH = rowGap < 60 ? 24 : 30;
+        this.button(x0 + 118, y + rowGap / 2 - 3 - btnH / 2, 92, label, 0x5b9bd8, can && gold >= p.cost, () => scene.buyPotion(id), btnH);
         return;
       }
       const y = 175 + i * pgap;

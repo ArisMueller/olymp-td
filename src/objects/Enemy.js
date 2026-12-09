@@ -627,7 +627,7 @@ export class Enemy {
     this.draw();
   }
 
-  // kind: 'stun' (betäubt) oder 'held' (festgehalten)
+  // kind: 'stun' (betäubt), 'held' (festgehalten) oder 'wonder' (staunt das Trojanische Pferd an)
   stun(ms, kind = 'stun') {
     if (!this.targetable) return;
     this.stunTimer = Math.max(this.stunTimer, ms);
@@ -760,7 +760,7 @@ export class Enemy {
     // verflucht, langsam, brennt. Kühe brauchen kein Zeichen, man sieht sie ja.
     let icon = '';
     if (this.stoneTimer > 0) icon = '';
-    else if (this.stunTimer > 0) icon = this.stunKind === 'held' ? 'held' : 'stun';
+    else if (this.stunTimer > 0) icon = this.stunKind === 'held' || this.stunKind === 'wonder' ? this.stunKind : 'stun';
     else if (this.cowTimer > 0) icon = '';
     else if (this.fearTimer > 0) icon = 'fear';
     else if (this.confuseTimer > 0) icon = 'confuse';

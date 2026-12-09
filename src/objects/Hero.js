@@ -75,6 +75,8 @@ export class Hero {
     this.attackCooldown = 0;
     this.shieldTimer = 0;
     this.attackCount = 0; // zählt die Angriffe (Athene: jeder dritte Speer durchbohrt)
+    this.ringCharge = 0; // Blitzring des Zeus: lädt sich in Wellen auf
+    this.ringSpark = 0;
     this.leaping = false; // mitten im Kempa-Sprung
     this.clinch = null; // Yannicks Klammern läuft gerade (Daten der Wand)
 
@@ -224,6 +226,7 @@ export class Hero {
       this.refreshTint();
     }
     this.playLyre(delta);
+    this.chargeRing(delta);
     // Gift: verliert laufend Leben
     if (this.poisonTimer > 0) {
       this.poisonTimer -= delta;
@@ -351,6 +354,20 @@ export class Hero {
     if (this.lyreNotes === 0) this.scene.lyreNote(this);
   }
 
+  // Blitzring des Zeus: lädt sich während der Wellen auf; ist er voll, knistern Funken um den Helden
+  chargeRing(delta) {
+    if (this.bonus('bolt') <= 0 || this.scene.phase !== 'wave') return;
+    const full = GEAR.zeusRing.charge;
+    this.ringCharge = Math.min(full, this.ringCharge + delta);
+    if (this.ringCharge < full) return;
+    this.ringSpark -= delta;
+    if (this.ringSpark > 0) return;
+    this.ringSpark = 350;
+    particles(this.scene, this.x + (Math.random() - 0.5) * 22, this.y - 14 - Math.random() * 22, {
+      count: 2, speed: [10, 40], life: 260, tint: [0xfff6c8, 0x8fd3ff, 0xffffff], scale: [1, 0.2], depth: 18,
+    });
+  }
+
   // Flügel des Ikarus: wer sie trägt, wird nicht umgeworfen und nicht gepackt
   get winged() {
     return this.gear.some((g) => g && g.id === 'wings');
@@ -374,6 +391,12 @@ export class Hero {
       particles(this.scene, enemy.x, enemy.drawY - 12, { count: 6, speed: [30, 80], life: 360, tint: [0x5ac8ff, 0xbfe6ff, 0xffffff], angle: [200, 340] });
       // legendär: jeder 5. Angriff eine Flutwelle
       if (this.hasLegendary('trident') && this.attackCount % def.flood.every === 0) this.scene.floodWave(this, enemy.x, enemy.y);
+    }
+    // Blitzring des Zeus: ist er aufgeladen, wird dieser Treffer zum grossen Blitzschlag
+    const bolt = this.bonus('bolt');
+    if (bolt > 0 && this.ringCharge >= GEAR.zeusRing.charge && enemy.targetable) {
+      this.ringCharge = 0;
+      this.scene.ringBolt(this, enemy, bolt);
     }
     // Fackel der Hekate: Zusatzschaden mit Feuer, das durch Rüstung und Magie-Schutz geht
     const fire = this.bonus('fire');

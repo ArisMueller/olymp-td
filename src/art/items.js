@@ -385,6 +385,38 @@ const DRAW = {
       p.px(14, 13, m.accent);
     }
   },
+
+  zeusRing(p, t, m) {
+    // Blitzring des Zeus: Ring aus Metall, oben ein Zickzack-Blitz statt eines Steins (legendär: kleine Blitze daneben)
+    for (let y = 6; y < 16; y++) {
+      for (let x = 1; x < 16; x++) {
+        const outer = ((x + 0.5 - 8) / 7) ** 2 + ((y + 0.5 - 11.5) / 4.3) ** 2;
+        const inner = ((x + 0.5 - 8) / 4.8) ** 2 + ((y + 0.5 - 11.5) / 2.3) ** 2;
+        if (outer > 1 || inner < 1) continue;
+        p.px(x, y, y < 10 ? m.light : y > 13 ? m.dark : m.metal);
+      }
+    }
+    // Fassung oben auf dem Ring und ein grosser Zickzack-Blitz
+    p.rect(5, 6, 6, 2, m.dark);
+    p.rect(6, 6, 4, 1, m.metal);
+    const bolt = t === 0 ? '#e8d890' : '#fff26a';
+    const boltDark = t === 0 ? '#b8a860' : '#e0b020';
+    const rows = [[9, 12], [8, 11], [7, 10], [5, 11], [7, 10], [6, 9]]; // je Zeile von x bis x
+    rows.forEach(([a, b], y) => {
+      for (let x = a; x < b; x++) p.px(x, y, x === a ? '#ffffff' : x === b - 1 ? boltDark : bolt);
+    });
+    if (m.gem) {
+      p.px(2, 11, m.gem);
+      p.px(13, 11, m.gem);
+    }
+    if (t >= 2) {
+      p.px(1, 4, m.accent);
+      p.px(15, 6, m.accent);
+    }
+    if (t === 3) {
+      for (const [x, y] of [[2, 1], [3, 2], [2, 3], [13, 1], [14, 2], [13, 3]]) p.px(x, y, '#fff26a');
+    }
+  },
 };
 
 const POTION_DRAW = {
@@ -474,7 +506,90 @@ const POTION_DRAW = {
     for (const [x, y] of [[2, 0], [1, 1], [0, 2], [0, 3], [0, 4], [1, 5], [2, 6]]) p.px(x, y, '#f4f1d0'); // Mondsichel
     p.px(1, 2, '#fffbe8');
   },
+  trojan(p) {
+    // Trojanisches Pferd: kleines Holzpferd auf einem Brett mit Rädern
+    p.rect(2, 12, 12, 2, '#5a3a1e'); // Brett
+    p.ellipse(4, 14.5, 1.6, 1.6, '#3a2614'); // Räder
+    p.ellipse(12, 14.5, 1.6, 1.6, '#3a2614');
+    for (const x of [4, 6, 10, 12]) p.rect(x, 9, 1, 3, '#8a5a2e'); // Beine
+    p.ellipse(8.5, 8, 5, 2.6, '#b8844a'); // Bauch
+    p.line(5, 6, 14, 6, '#d4a066');
+    p.line(4, 7, 3, 2, '#b8844a'); // Hals
+    p.line(5, 7, 4, 2, '#a8763e');
+    p.rect(1, 1, 4, 2, '#b8844a'); // Kopf
+    p.px(0, 2, '#a8763e');
+    p.px(3, 1, INK); // Auge
+    p.px(4, 0, '#8a5a2e'); // Ohr
+    p.line(5, 2, 6, 6, '#5a3a1e'); // Mähne
+    p.line(14, 7, 15, 10, '#5a3a1e'); // Schweif
+    p.rect(7, 8, 3, 2, '#7a5228'); // Klappe
+    p.px(9, 9, '#e9c25a');
+  },
 };
+
+// Grosses Trojanisches Pferd auf dem Weg (52 × 54, fein): Holz in Planken, auf Rädern; offen mit Klappe und Seil
+function drawTrojanHorse(open) {
+  return (p) => {
+    const wood = '#b8844a';
+    const light = '#d4a066';
+    const dark = '#8a5a2e';
+    const deep = '#5a3a1e';
+    // Brett mit Rädern
+    p.rect(6, 43, 42, 4, deep);
+    p.rect(6, 43, 42, 1, dark);
+    for (const x of [12, 26, 40]) {
+      p.ellipse(x, 49, 4, 4, '#3a2614');
+      p.ellipse(x, 49, 2, 2, '#6a4a2a');
+      p.px(x, 49, '#c8a040');
+    }
+    // Beine (vorne links, hinten rechts)
+    for (const x of [14, 19, 33, 38]) {
+      p.rect(x, 30, 3, 13, x === 19 || x === 38 ? dark : wood);
+      p.rect(x, 30, 1, 13, x === 19 || x === 38 ? deep : light);
+      p.rect(x - 1, 41, 5, 2, deep); // Huf
+    }
+    // Bauch aus Planken
+    p.ellipse(27, 26, 17, 8.5, wood);
+    for (const y of [21, 25, 29]) {
+      for (let x = 11; x < 44; x++) {
+        if (((x + 0.5 - 27) / 17) ** 2 + ((y + 0.5 - 26) / 8.5) ** 2 < 0.92) p.px(x, y, dark);
+      }
+    }
+    p.ellipse(26, 21, 12, 2.5, light);
+    for (const x of [16, 24, 32, 39]) p.px(x, 23, deep); // Nägel
+    // Hals schräg nach oben links, Kopf mit Maul, Ohren, Auge und goldenem Zaumzeug
+    for (let i = 0; i < 6; i++) p.line(13 + i, 26, 6 + i, 9, i < 2 ? light : i > 4 ? dark : wood);
+    p.ellipse(6, 8, 6, 4, wood);
+    p.rect(0, 8, 6, 4, '#a8763e'); // Maul
+    p.px(0, 9, deep);
+    p.rect(1, 11, 4, 1, dark);
+    p.px(6, 6, INK); // Auge
+    p.px(7, 5, '#ffffff');
+    p.line(9, 4, 10, 0, dark); // Ohren
+    p.line(11, 4, 12, 1, wood);
+    p.line(3, 7, 9, 10, '#e9c25a'); // Zaumzeug
+    p.px(9, 10, '#fff4b0');
+    // Mähne und Schweif
+    for (let i = 0; i < 16; i++) p.px(12 + Math.round(i * 0.45), 5 + i, i % 3 === 0 ? '#3a2614' : deep);
+    p.line(43, 22, 48, 33, deep);
+    p.line(44, 22, 49, 31, '#3a2614');
+    p.line(45, 23, 47, 35, deep);
+    // Klappe im Bauch
+    if (open) {
+      p.rect(22, 29, 10, 4, '#1c130d'); // dunkles Loch
+      p.rect(22, 33, 2, 8, dark); // Klappe hängt herunter
+      p.line(28, 33, 29, 43, '#d8c090'); // Seil
+      p.px(28, 36, '#b8a070');
+      p.px(29, 40, '#b8a070');
+    } else {
+      p.rect(22, 29, 10, 1, deep);
+      p.rect(22, 32, 10, 1, deep);
+      p.rect(22, 29, 1, 4, deep);
+      p.rect(31, 29, 1, 4, deep);
+      p.px(30, 31, '#e9c25a'); // Griff
+    }
+  };
+}
 
 // Medusenhaupt (Belohnung für den Sieg über Medusa): grünes Gesicht mit Schlangen und leuchtenden Augen
 function drawMedusaHead(p) {
@@ -528,6 +643,8 @@ export function createItemTextures(scene) {
     p.line(1, 1, 5, 5, '#5a6070');
     p.line(3, 0, 3, 4, '#d8dee8');
   }, { px: 2, outline: OUTLINE });
+  makeTexture(scene, 'fx-trojan', 52, 54, drawTrojanHorse(false), { px: 1, outline: OUTLINE });
+  makeTexture(scene, 'fx-trojan-open', 52, 54, drawTrojanHorse(true), { px: 1, outline: OUTLINE });
   for (const id of GEAR_ORDER) {
     TIERS.forEach((m, t) => {
       makeTexture(

@@ -12,7 +12,9 @@ export class WarBand {
     this.y = point.y;
     this.rally = { x: point.x, y: point.y };
     this.timer = power.duration;
-    this.soldierColor = 0xe0563b;
+    // Krieger des Ares sind rot; aus dem Trojanischen Pferd springen griechische Elite-Hopliten (power.hoplites)
+    this.soldierColor = power.hoplites ? null : 0xe0563b;
+    this.level = power.hoplites ? 2 : 0;
     // Werte für die Krieger (gleiche Namen wie bei den Kasernen-Stufen)
     this.stats = {
       health: power.health,

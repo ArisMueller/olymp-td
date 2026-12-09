@@ -325,6 +325,13 @@ const STATUS = {
     for (let x = 2; x < 8; x += 2) p.px(x, 3, '#3a8a5a');
     p.rect(2, 7, 5, 2, '#5aae80');
   },
+  // staunt (Trojanisches Pferd): goldenes Ausrufezeichen mit Glanz
+  wonder(p) {
+    p.rect(3, 0, 3, 6, '#e9c25a');
+    p.rect(4, 0, 1, 5, '#fff4b0');
+    p.rect(3, 7, 3, 2, '#e9c25a');
+    p.px(4, 7, '#fff4b0');
+  },
   // Angst: blasser Geist mit grossen Augen
   fear(p) {
     p.ellipse(4.5, 4, 4, 4, '#e8e0f8');
