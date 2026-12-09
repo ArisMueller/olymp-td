@@ -344,7 +344,7 @@ export const ENEMIES = {
     sprite: 'kerberos', // Bild in art/kerberos.js
     kind: 'kerberos', // eigenes Verhalten (objects/Kerberos.js)
     name: 'Kerberos',
-    health: 2700,
+    health: 2400,
     speed: 27,
     reward: 300,
     damage: 26,
@@ -378,7 +378,7 @@ export const ENEMIES = {
     sprite: 'hades', // Bild in art/hades.js
     kind: 'hades', // eigenes Verhalten (objects/Hades.js)
     name: 'Hades',
-    health: 3000,
+    health: 2700,
     speed: 24,
     reward: 250,
     damage: 32,
@@ -398,7 +398,7 @@ export const ENEMIES = {
     // Licht der Oberwelt: zwischen x from und x to (Tor) nimmt er bis zu (1 + taken)-mal so viel Schaden
     light: { from: 700, to: 1212, taken: 1.2 },
     // Vom Thron aus (Wellen from bis 11): alle every ms lähmt er einen Turm daze ms lang
-    throne: { from: 6, first: 12000, every: 25000, daze: 2500 },
+    throne: { from: 6, first: 12000, every: 32000, daze: 2500 },
     intro: 'ENDBOSS: Hades, Herr der Unterwelt! Er wird unsichtbar und ruft die Toten zurück',
   },
 

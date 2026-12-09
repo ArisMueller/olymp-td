@@ -832,7 +832,7 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ONE', () => this.usePotion(0));
     this.input.keyboard.on('keydown-TWO', () => this.usePotion(1));
 
-    // Fächer für Belohnungen von Bossen (Medusenhaupt Taste R, Horn des Minotaurus Taste T, Halsband des Kerberos Taste Z),
+    // Fächer für Belohnungen von Bossen (Medusenhaupt Taste R, Horn des Minotaurus Taste G, Halsband des Kerberos Taste Z),
     // erscheinen erst, wenn man sie hat
     const useTrophy = { medusaHead: () => this.useMedusaHead(), minotaurHorn: () => this.useMinotaurHorn(), kerberosCollar: () => this.useKerberosCollar() };
     this.trophySlots = {};
@@ -2034,7 +2034,7 @@ export class GameScene extends Phaser.Scene {
     this.updateInventory();
   }
 
-  // Horn des Minotaurus (Taste T): der Held stürmt los (Richtung Maus) und wirft alle Gegner auf seinem Weg um
+  // Horn des Minotaurus (Taste G): der Held stürmt los (Richtung Maus) und wirft alle Gegner auf seinem Weg um
   useMinotaurHorn() {
     if (this.state !== 'playing' || this.paused) return;
     const hero = this.hero;

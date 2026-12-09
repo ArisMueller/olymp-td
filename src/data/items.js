@@ -161,12 +161,12 @@ export const TROPHIES = {
   },
   minotaurHorn: {
     name: 'Horn des Minotaurus',
-    key: 'T',
+    key: 'G',
     range: 240, // so weit stürmt der Held
     width: 40, // wer so nah an seinem Weg ist, wird umgeworfen
     damage: 2, // so viel mal sein normaler Schaden
     stun: 2000, // so lange liegen die Gegner am Boden (Bosse halb so lange)
-    desc: 'Taste T, einmal pro Welle: Der Held stürmt los (Richtung Maus) und wirft alle Gegner auf seinem Weg um.',
+    desc: 'Taste G, einmal pro Welle: Der Held stürmt los (Richtung Maus) und wirft alle Gegner auf seinem Weg um.',
     color: '#ffb060',
     ring: 0xff8a3a,
   },
