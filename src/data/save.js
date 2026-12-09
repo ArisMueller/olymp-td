@@ -95,6 +95,60 @@ export function loadFinished() {
   return null;
 }
 
+// Einführung mit Hermes (Wahl «W1»): kommt beim ersten Spiel von selbst, danach nur, wenn man sie
+// auf dem Startbildschirm wieder einschaltet. Dazu: welche Tipps schon kamen und welche Gegner man
+// schon gesehen hat (für das Gegner-Buch der Hilfe). Alles bleibt auch bei einem neuen Spiel erhalten.
+const GUIDE_KEY = 'olymp-td-guide';
+
+function loadGuide() {
+  try {
+    const data = JSON.parse(localStorage.getItem(GUIDE_KEY));
+    if (data && typeof data === 'object') return { done: !!data.done, tips: data.tips || [], foes: data.foes || [] };
+  } catch {
+    // nichts gespeichert
+  }
+  return { done: false, tips: [], foes: [] };
+}
+
+function saveGuide(data) {
+  try {
+    localStorage.setItem(GUIDE_KEY, JSON.stringify(data));
+  } catch {
+    // nicht schlimm
+  }
+}
+
+export function tutorialDone() {
+  return loadGuide().done;
+}
+
+export function markTutorialDone() {
+  saveGuide({ ...loadGuide(), done: true });
+}
+
+// «Einführung nochmals»: Einführung und alle Tipps kommen wieder (das Gegner-Buch bleibt)
+export function resetTutorial() {
+  saveGuide({ ...loadGuide(), done: false, tips: [] });
+}
+
+export function tipSeen(id) {
+  return loadGuide().tips.includes(id);
+}
+
+export function markTipSeen(id) {
+  const g = loadGuide();
+  if (!g.tips.includes(id)) saveGuide({ ...g, tips: [...g.tips, id] });
+}
+
+export function loadSeenFoes() {
+  return loadGuide().foes;
+}
+
+export function markFoeSeen(type) {
+  const g = loadGuide();
+  if (!g.foes.includes(type)) saveGuide({ ...g, foes: [...g.foes, type] });
+}
+
 export function clearSave() {
   try {
     localStorage.removeItem(KEY);

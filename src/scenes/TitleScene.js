@@ -5,7 +5,7 @@ import { createTitleTextures, RIFT, HOUSES, hillTop } from '../art/titleArt.js';
 import { Animator } from '../objects/Animator.js';
 import { goldTitle, goldButton, BUTTON_FONT } from '../ui/gameStyle.js';
 import { DIFFICULTIES, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from '../data/difficulty.js';
-import { loadGame, loadFinished } from '../data/save.js';
+import { loadGame, loadFinished, tutorialDone, resetTutorial } from '../data/save.js';
 import { HEROES } from '../data/heroes.js';
 import { WAVES_MAP1, WAVES_MAP2, WAVES_MAP3, WAVES_MAP4 } from '../data/waves.js';
 import { campaignEntry } from '../data/campaign.js';
@@ -42,7 +42,7 @@ export class TitleScene extends Phaser.Scene {
     this.refreshContinue = null;
     // Testmodi (nur auf dem eigenen PC): direkt ins Spiel oder in die Bildergalerie
     const params = new URLSearchParams(window.location.search);
-    if (import.meta.env.DEV && (params.has('autotest') || params.has('fxdemo'))) {
+    if (import.meta.env.DEV && (params.has('autotest') || params.has('fxdemo') || params.has('tutorial'))) {
       this.scene.start('GameScene', { heroId: params.get('hero') || 'herkules', godId: params.get('god') || 'zeus' });
       return;
     }
@@ -242,6 +242,22 @@ export class TitleScene extends Phaser.Scene {
       }).setDepth(11);
     }
     this.createDifficultyChoice();
+    // Einführung schon gesehen (Wahl «W1»): Hier lässt sie sich für das nächste neue Spiel wieder einschalten
+    if (tutorialDone()) {
+      const link = this.add
+        .text(24, 696, 'Einführung nochmals', {
+          fontFamily: BUTTON_FONT, fontSize: '16px', fontStyle: '700', color: '#e9c25a', stroke: '#1a0406', strokeThickness: 4,
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(11)
+        .setInteractive({ useHandCursor: true });
+      link.on('pointerover', () => link.setColor('#fff0b0'));
+      link.on('pointerout', () => link.setColor('#e9c25a'));
+      link.on('pointerdown', () => {
+        resetTutorial();
+        link.disableInteractive().setColor('#bfe6a0').setText('Hermes erklärt beim nächsten neuen Spiel alles nochmals ✓');
+      });
+    }
     this.input.keyboard.once('keydown-ENTER', go);
     this.input.keyboard.once('keydown-SPACE', go);
   }

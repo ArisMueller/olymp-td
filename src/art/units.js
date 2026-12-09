@@ -1027,6 +1027,87 @@ function drawHera(p, pose) {
   });
 }
 
+// Kleiner weisser Flügel (für Hut und Sandalen von Hermes); dir = 1 zeigt nach hinten oben
+function tinyWing(p, x, y, size = 3) {
+  for (let i = 0; i < size; i++) {
+    p.rect(x - i - 1, y - i, i + 2, 1, '#ffffff');
+    p.px(x - i - 1, y - i, '#d8dce6');
+  }
+  p.px(x, y + 1, '#c8ccd6');
+}
+
+// Heroldsstab des Hermes: goldener Stab, zwei Schlangen, Flügel oben
+function caduceus(p, x, top, bottom) {
+  const gold = '#e9c25a';
+  p.rect(x, top, 1, bottom - top, gold);
+  p.rect(x + 1, top, 1, bottom - top, darken(gold, 0.3));
+  p.rect(x - 1, top - 2, 4, 2, lighten(gold, 0.3)); // Knauf
+  tinyWing(p, x - 1, top - 1, 3);
+  p.rect(x + 2, top - 2, 2, 1, '#ffffff');
+  p.rect(x + 3, top - 3, 2, 1, '#ffffff');
+  // zwei Schlangen winden sich um den Stab
+  for (let i = 0; i < 4; i++) {
+    const y = top + 2 + i * 3;
+    p.px(x - 1, y, '#5aa84f');
+    p.px(x + 2, y + 1, '#3f8a3a');
+    p.px(x - 1, y + 2, '#3f8a3a');
+    p.px(x + 2, y + 2, '#5aa84f');
+  }
+}
+
+// Hermes, der Götterbote (erklärt in der Einführung): junges Gesicht, braune Locken,
+// Flügelhut, kurzes weisses Gewand, himmelblauer Umhang, Flügelsandalen, Heroldsstab
+function drawHermes(p, pose) {
+  const gold = '#e9c25a';
+  const cloak = '#3f8fd0';
+  humanoid(p, {
+    pose,
+    grip: 'throw',
+    skin: '#e8b890',
+    arm: '#e8b890',
+    torso: '#f4f1ea',
+    chest: (p) => {
+      p.line(10, 14, 17, 20, cloak); // Umhang über die Schulter
+      p.line(11, 14, 18, 20, cloak);
+      p.px(10, 14, gold); // Spange
+    },
+    belt: gold,
+    skirt: '#f4f1ea',
+    legs: '#e8b890',
+    boots: '#b08a3a',
+    lower: (p, st) => {
+      // Flügel an den Sandalen
+      tinyWing(p, 9 + st.d1, 30 - st.l1, 3);
+      tinyWing(p, 14 + st.d2, 30 - st.l2, 3);
+    },
+    behind: (p, pose) => {
+      const f = pose.step ? -1 : 0;
+      p.rect(5 + f, 13, 5, 12, cloak); // kurzer Umhang weht nach hinten
+      p.rect(4 + f, 22, 4, 4, cloak);
+      p.rect(5 + f, 13, 1, 12, lighten(cloak, 0.3));
+    },
+    head: (p) => {
+      // braune Locken unter dem Hut
+      p.ellipse(13, 6, 5, 2.5, '#5a3418');
+      p.rect(9, 5, 3, 6, '#5a3418');
+      for (let x = 9; x <= 17; x += 2) p.px(x, 7, '#7a4a24');
+      // runder Reisehut (Petasos) mit breiter Krempe und zwei Flügeln
+      p.rect(7, 3, 15, 2, gold);
+      p.rect(7, 3, 15, 1, lighten(gold, 0.35));
+      p.rect(7, 4, 15, 1, darken(gold, 0.25));
+      p.ellipse(14, 2, 4, 2.2, gold);
+      p.ellipse(13, 1.5, 2, 1, lighten(gold, 0.35));
+      tinyWing(p, 9, 2, 4);
+      p.rect(15, 10, 2, 1, '#b05a4a'); // Lächeln
+      p.px(17, 9, '#b05a4a');
+    },
+    weapon: (p, act, h) => {
+      if (act === 'idle') caduceus(p, 22, 8, 33);
+      else caduceus(p, h.x, h.y - 12, h.y + 6);
+    },
+  });
+}
+
 // ---------- Hopliten der Kaserne und Krieger des Ares ----------
 
 function drawHoplite(colors) {
@@ -1183,6 +1264,7 @@ export function createUnitTextures(scene) {
   figure(scene, 'god-zeus', drawZeus);
   figure(scene, 'god-ares', drawAres);
   figure(scene, 'god-hera', drawHera);
+  figure(scene, 'god-hermes', drawHermes); // Hermes erklärt in der Einführung
 
   figure(scene, 'unit-hoplite-0', drawHoplite(RECRUIT_COLORS));
   figure(scene, 'unit-hoplite-1', drawHoplite(HOPLITE_COLORS));

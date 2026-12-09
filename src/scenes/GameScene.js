@@ -9,7 +9,9 @@ import { WAVES_MAP1, WAVES_MAP2, WAVES_MAP3, WAVES_MAP4, WAVE_HEALTH_GROWTH } fr
 import { HEROES, XP_RADIUS, XP_FACTOR } from '../data/heroes.js';
 import { GODS } from '../data/gods.js';
 import { DIFFICULTIES, loadDifficulty } from '../data/difficulty.js';
-import { saveGame, clearSave, saveCampaign } from '../data/save.js';
+import { saveGame, clearSave, saveCampaign, markFoeSeen } from '../data/save.js';
+import { Guide } from '../ui/Guide.js';
+import { Help } from '../ui/Help.js';
 import { campaignEntry, nextMapId, starsForLives, heroProgress } from '../data/campaign.js';
 import { goldButton, makeStarTextures, makeSoftGlow, BUTTON_FONT } from '../ui/gameStyle.js';
 import { RARITIES, GEAR, GEAR_COSTS, GEAR_SELL_REFUND, POTIONS, POTION_STACK, TROPHIES, TROPHY_ORDER } from '../data/items.js';
@@ -105,12 +107,14 @@ export class GameScene extends Phaser.Scene {
     if (testStart > 1) this.waveIndex = Math.min(this.waves.length, testStart) - 1;
     // Testläufe speichern nicht (sonst wäre der echte Spielstand weg)
     const q = new URLSearchParams(window.location.search);
-    this.testRun = this.testMedusa || testStart > 1 || !!testGold || q.has('trophy') || q.has('landkarte') || !!testMap;
+    this.testRun = this.testMedusa || testStart > 1 || !!testGold || q.has('trophy') || q.has('landkarte') || q.has('tutorial') || !!testMap;
     this.spawnQueue = []; // Gegner, die in der aktuellen Welle noch kommen
     this.spawnTimer = 0;
     this.state = 'playing'; // 'playing', 'won' oder 'lost'
     this.phase = 'build'; // 'build' oder 'wave'
     this.paused = false;
+    this.guideHold = false; // Einführung: Das Spiel wartet, bis der Spieler den Schritt gemacht hat
+    this.isNewGame = !resume && !campaign;
     this.speed = 1;
     this.rallyMode = null; // Kaserne, deren Sammelplatz gerade verschoben wird
 
@@ -143,6 +147,7 @@ export class GameScene extends Phaser.Scene {
     // Testlink: ?trophy gibt dem Helden alle Belohnungen von Bossen (Medusenhaupt, Horn des Minotaurus)
     if (new URLSearchParams(window.location.search).has('trophy')) this.hero.trophies.push(...TROPHY_ORDER);
     this.createInventory();
+    this.help = new Help(this); // Knopf «?» oben rechts
     this.updateHud();
 
     this.input.on('pointerdown', (pointer, over) => this.onPointerDown(pointer, over));
@@ -158,6 +163,9 @@ export class GameScene extends Phaser.Scene {
       if (!this.testRun) clearSave(); // ein neues Spiel ersetzt den alten Spielstand
       this.announce('Bauphase: Baue Türme, dann starte die erste Welle');
     }
+    // Hermes: Einführung beim ersten Spiel und Tipps beim ersten Mal
+    this.guide = new Guide(this);
+    if (campaign) this.guide?.on('newMap');
     this.startAutotest();
   }
 
@@ -215,6 +223,7 @@ export class GameScene extends Phaser.Scene {
     if (clicked) {
       if (hero.orderAttack(clicked)) {
         this.clickMarker(clicked.x, clicked.drawY, 0xff5d4a);
+        this.guide?.on('heroCommand');
         return;
       }
       this.floatText(hero.x, hero.y - 40, 'Flieger erreicht er nicht', '#ff8a7a');
@@ -223,6 +232,7 @@ export class GameScene extends Phaser.Scene {
     const cy = Phaser.Math.Clamp(y, 60, 640);
     hero.orderMove(cx, cy);
     this.clickMarker(cx, cy, 0x7dff7a);
+    this.guide?.on('heroCommand');
   }
 
   // ---------- Karte ----------
@@ -322,6 +332,7 @@ export class GameScene extends Phaser.Scene {
     circle.disableInteractive();
     circle.clearTint();
     this.towers.push(tower);
+    this.guide?.on('build', type);
 
     tower.base.on('pointerover', () => {
       if (!this.menu.isOpen) this.showTowerArea(tower);
@@ -502,7 +513,7 @@ export class GameScene extends Phaser.Scene {
       .text(16, 10, '', { fontFamily: FONT, fontSize: '22px', color: '#f4e9dc' })
       .setDepth(41);
     this.hintText = this.add
-      .text(1264, 13, '', { fontFamily: FONT, fontSize: '15px', color: '#e9c25a' })
+      .text(1230, 13, '', { fontFamily: FONT, fontSize: '15px', color: '#e9c25a' })
       .setOrigin(1, 0)
       .setDepth(41);
 
@@ -663,7 +674,8 @@ export class GameScene extends Phaser.Scene {
     if (ab.target === 'self') {
       this.stopAiming();
       const p = this.input.activePointer;
-      hero.useAbility(index, p.worldX, p.worldY);
+      if (hero.useAbility(index, p.worldX, p.worldY)) this.guide?.on('heroAbility', index);
+      else this.guide?.on('abilityFail', index);
       this.updateHeroPanel();
       return;
     }
@@ -681,6 +693,7 @@ export class GameScene extends Phaser.Scene {
     const buttons = { hero: this.abilityButtons, god: this.godButtons, item: this.potionSlots };
     buttons[kind][index].rect.setStrokeStyle(3, 0xffffff);
     this.drawAim();
+    this.guide?.on('aimStart', kind);
   }
 
   // Linksklick beim Zielen: Fähigkeit, Götterkraft oder Trank auslösen
@@ -693,6 +706,8 @@ export class GameScene extends Phaser.Scene {
     else if (this.hero.potions[index] && this.hero.potions[index].id === 'aiolos') used = this.blowAiolos(index, x, y);
     else if (this.hero.potions[index] && this.hero.potions[index].id === 'trojan') used = this.placeTrojanHorse(index, x, y);
     else used = this.throwFire(index, x, y);
+    if (used && kind === 'hero') this.guide?.on('heroAbility', index);
+    if (used && kind === 'god') this.guide?.on('godPower', index);
     if (used) this.stopAiming();
     this.updateHeroPanel();
   }
@@ -830,6 +845,7 @@ export class GameScene extends Phaser.Scene {
     this.leftClick(this.shopButton, () => this.openShop());
 
     this.input.keyboard.on('keydown-H', () => {
+      if (this.help && this.help.isOpen) return;
       if (this.shop.isOpen) this.shop.close();
       else this.openShop();
     });
@@ -1464,7 +1480,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (power.target === 'none') {
       this.stopAiming();
-      this.useGodPower(index, 0, 0);
+      if (this.useGodPower(index, 0, 0)) this.guide?.on('godPower', index);
       return;
     }
     this.startAiming('god', index);
@@ -1708,6 +1724,7 @@ export class GameScene extends Phaser.Scene {
   startWave() {
     if (this.state !== 'playing' || this.phase !== 'build') return;
     if (this.waveIndex >= this.waves.length) return;
+    if (this.guide && !this.guide.allowWaveStart()) return; // Einführung: erst bauen
 
     this.menu.close();
     this.shop.close();
@@ -1738,6 +1755,7 @@ export class GameScene extends Phaser.Scene {
     this.waveIndex += 1;
     this.announce(`Welle ${this.waveIndex}: Steuere deinen Helden mit Rechtsklick!`);
     this.updateHud();
+    this.guide?.on('waveStart');
   }
 
   updateSpawning(delta) {
@@ -1758,7 +1776,9 @@ export class GameScene extends Phaser.Scene {
     this.enemies.push(new Kind(this, stats, path, this.healthFactorNow()));
     if (!this.seenTypes.has(next.type)) {
       this.seenTypes.add(next.type);
+      if (!this.testRun) markFoeSeen(next.type); // fürs Gegner-Buch in der Hilfe
       if (stats.intro) this.announce(stats.intro, stats.boss);
+      this.guide?.on('spawn', stats);
     }
   }
 
@@ -2114,6 +2134,7 @@ export class GameScene extends Phaser.Scene {
     const t = TROPHIES[id];
     this.announce(`Du hast das ${t.name} erbeutet! Taste ${t.key}: einmal pro Welle`, true);
     this.updateInventory();
+    this.guide?.on('trophy');
   }
 
   // Medusenhaupt (Taste R): alle Gegner im Kegel vor dem Helden (Richtung Maus) werden zu Stein
@@ -2238,6 +2259,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.testRun) saveGame(this); // nach jeder geschafften Welle speichern
     this.updateHud();
     this.updateInventory();
+    this.guide?.on('waveEnd');
   }
 
   // ---------- Schiessen und Effekte ----------
@@ -2606,7 +2628,15 @@ export class GameScene extends Phaser.Scene {
   // ---------- Spielablauf (läuft viele Male pro Sekunde) ----------
 
   update(time, rawDelta) {
+    this.guide?.update(Math.min(rawDelta, 100));
     if (this.state !== 'playing' || this.paused) return;
+    // Einführung: alles steht still, bis der Spieler den Schritt gemacht hat (nur die Zielvorschau läuft)
+    if (this.guideHold) {
+      if (this.aiming !== null) this.drawAim();
+      this.updateHeroPanel();
+      this.updateGodPanel();
+      return;
+    }
     // Bei Tempo 2× läuft alles doppelt so schnell. Sehr lange Pausen (Tab im Hintergrund)
     // werden begrenzt, damit nichts durch Wände springt.
     const delta = Math.min(rawDelta, 100) * this.speed;
@@ -2672,6 +2702,7 @@ export class GameScene extends Phaser.Scene {
       if (enemy.reachedEnd) {
         this.lives -= enemy.stats.livesCost || 1;
         if (import.meta.env.DEV) console.log(`[tor] ${enemy.stats.sprite} kommt durch (Welle ${this.waveIndex})`);
+        this.guide?.on('lifeLost');
         enemy.destroy();
         return false;
       }

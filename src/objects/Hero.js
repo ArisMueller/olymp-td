@@ -536,6 +536,7 @@ export class Hero {
     }
     this.endClinch();
     this.dead = true;
+    this.scene.guide?.on('heroDown');
     this.knockTimer = 0;
     this.seized = false;
     this.stoneTimer = 0;
@@ -772,6 +773,7 @@ export class Hero {
         this.scene.floatText(this.x, this.y - 34, `Stufe ${this.level}!`, '#e9c25a');
         this.scene.levelUpFx(this);
       }
+      this.scene.guide?.on('levelUp');
     }
     if (this.level >= HERO_MAX_LEVEL) this.xp = 0;
   }
