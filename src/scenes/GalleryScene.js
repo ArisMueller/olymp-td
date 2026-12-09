@@ -14,6 +14,8 @@ import { MAP4 } from '../data/map4.js';
 import { FOES2_KEYS } from '../art/foes2.js';
 import { FOES3_KEYS } from '../art/foes3.js';
 import { FOES4_KEYS } from '../art/foes4.js';
+import { KERB_POSES } from '../art/kerberos.js';
+import { HADES_POSES } from '../art/hades.js';
 import { MINO_POSES } from '../art/minotaur.js';
 
 // Nur zum Testen auf dem eigenen PC (?gallery): zeigt alle Pixel-Bilder gross nebeneinander.
@@ -49,6 +51,57 @@ export class GalleryScene extends Phaser.Scene {
       }
       return;
     }
+    // ?gallery=kerberos: Kerberos in allen Posen (gross), unten in Spielgrösse neben Hoplit, Höllenhund, Held und Minotaurus
+    if (mode === 'kerberos') {
+      this.add.rectangle(640, 360, 1280, 720, 0x3e4a46);
+      KERB_POSES.forEach((name, i) => {
+        const key = name ? `enemy-kerberos-${name}` : 'enemy-kerberos';
+        this.textures.get(key).setFilter(1);
+        const x = 130 + (i % 5) * 255;
+        const y = 8 + Math.floor(i / 5) * 225;
+        this.add.image(x, y, key).setScale(2.2).setOrigin(0.5, 0);
+        this.add.text(x, y + 196, name || 'stehen', { fontSize: '14px', color: '#ffffff' }).setOrigin(0.5, 0);
+      });
+      const base = 700;
+      this.add.image(330, base, 'unit-hoplite-1').setScale(0.88).setOrigin(0.5, 1);
+      this.add.image(390, base, 'enemy-hound').setOrigin(0.5, 1);
+      this.add.image(450, base, 'hero-herkules').setScale(1.25 * 1.12).setOrigin(0.5, 1);
+      this.add.image(550, base, 'enemy-minotaur').setOrigin(0.5, 1);
+      this.add.image(680, base, 'enemy-kerberos').setOrigin(0.5, 1);
+      this.add.image(810, base, 'enemy-kerberos-fire').setOrigin(0.5, 1);
+      this.add.image(940, base, stoneKey(this, 'enemy-kerberos')).setOrigin(0.5, 1);
+      this.add.image(1070, base, 'enemy-kerberos-sleep').setOrigin(0.5, 1);
+      return;
+    }
+    // ?gallery=hades: Hades in allen Posen (gross), sein Thron, unten in Spielgrösse neben Hoplit, Held, Minotaurus und Kerberos
+    if (mode === 'hades') {
+      this.add.rectangle(640, 360, 1280, 720, 0x3e4a46);
+      HADES_POSES.forEach((name, i) => {
+        const key = name ? `enemy-hades-${name}` : 'enemy-hades';
+        this.textures.get(key).setFilter(1);
+        const x = 95 + i * 160;
+        this.add.image(x, 6, key).setScale(1.9).setOrigin(0.5, 0);
+        this.add.text(x, 226, name || 'stehen', { fontSize: '14px', color: '#ffffff' }).setOrigin(0.5, 0);
+      });
+      // der Thron (gross) mit dem sitzenden Hades, daneben leer
+      for (const k of ['hades-throne', 'enemy-hades-sit', 'fx-hades-helm']) this.textures.get(k).setFilter(1);
+      this.add.image(160, 480, 'hades-throne').setScale(2).setOrigin(0.5, 1);
+      this.add.image(168, 496, 'enemy-hades-sit').setScale(2).setOrigin(0.5, 1);
+      this.add.image(360, 480, 'hades-throne').setScale(2).setOrigin(0.5, 1);
+      this.add.image(470, 470, 'fx-hades-helm').setScale(3);
+      const base = 700;
+      this.add.image(560, base, 'unit-hoplite-1').setScale(0.88).setOrigin(0.5, 1);
+      this.add.image(610, base, 'hero-herkules').setScale(1.25 * 1.12).setOrigin(0.5, 1);
+      this.add.image(700, base, 'enemy-minotaur').setOrigin(0.5, 1);
+      this.add.image(820, base, 'enemy-kerberos').setOrigin(0.5, 1);
+      this.add.image(930, base, 'enemy-hades').setOrigin(0.5, 1);
+      this.add.image(1010, base, 'enemy-hades-cast').setOrigin(0.5, 1);
+      this.add.image(1090, base, 'enemy-hades').setOrigin(0.5, 1).setTint(0xb4a4cc);
+      this.add.image(1180, base - 6, 'hades-throne').setOrigin(0.5, 1);
+      this.add.image(1184, base + 2, 'enemy-hades-sit').setOrigin(0.5, 1);
+      return;
+    }
+
     // ?gallery=minotaurus: der Minotaurus in allen Posen (gross), unten in Spielgrösse neben Hoplit, Stierkrieger und Held
     if (mode === 'minotaurus') {
       this.add.rectangle(640, 360, 1280, 720, 0x3a3440);

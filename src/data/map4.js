@@ -43,6 +43,11 @@ export const MAP4 = {
 
   lostText: 'Die Unterwelt ist hinauf in die Oberwelt gestiegen.',
 
+  // Hades sitzt von Anfang an auf seinem Thron am Styx (Mitte unten des Throns)
+  hadesThrone: { x: 785, y: 215 },
+  // die drei Höhlen links (für den Vorboten von Kerberos und das Ende, wenn sie einstürzen)
+  caves: [120, 350, 580],
+
   // 15 Bauplätze, gesetzt vom Spieler mit dem Bauplatz-Werkzeug (08.12.)
   buildSpots: [
     { x: 130, y: 195 },

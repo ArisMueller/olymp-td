@@ -170,10 +170,19 @@ export const TROPHIES = {
     color: '#ffb060',
     ring: 0xff8a3a,
   },
+  kerberosCollar: {
+    name: 'Halsband des Kerberos',
+    key: 'Z',
+    radius: 150, // so nah müssen die Gegner beim Helden sein
+    fear: 3000, // so lange fliehen sie zurück (Bosse halb so lange)
+    desc: 'Taste Z, einmal pro Welle: Drei Hundeköpfe bellen, und alle Gegner in der Nähe fliehen 3 s zurück.',
+    color: '#ff9a40',
+    ring: 0xff7a20,
+  },
 };
 
 // Reihenfolge der Belohnungs-Fächer
-export const TROPHY_ORDER = ['medusaHead', 'minotaurHorn'];
+export const TROPHY_ORDER = ['medusaHead', 'minotaurHorn', 'kerberosCollar'];
 
 // So wird ein Bonus im Laden angezeigt
 export function statText(stat, v) {

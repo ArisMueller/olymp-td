@@ -192,7 +192,7 @@ export class Tower extends Building {
   // Die count Gegner in Reichweite, die am weitesten gelaufen sind
   findTargets(enemies, count) {
     const range = this.range;
-    const inRange = enemies.filter((e) => e.targetable && Math.hypot(e.x - this.x, e.y - this.y) <= range);
+    const inRange = enemies.filter((e) => e.targetable && !e.hidden && Math.hypot(e.x - this.x, e.y - this.y) <= range);
     inRange.sort((a, b) => b.traveled - a.traveled);
     return inRange.slice(0, count);
   }

@@ -1,6 +1,8 @@
 import { makeTexture, OUTLINE, lighten, darken } from './pixel.js';
 import { createMedusaTextures } from './medusa.js';
 import { createMinotaurTextures } from './minotaur.js';
+import { createKerberosTextures } from './kerberos.js';
+import { createHadesTextures } from './hades.js';
 import { createFoes2Textures } from './foes2.js';
 import { createFoes3Textures } from './foes3.js';
 import { createFoes4Textures } from './foes4.js';
@@ -1168,6 +1170,8 @@ export function createUnitTextures(scene) {
   creature(scene, 'enemy-crab', 80, 56, drawCrab, ['', 'w1', 'w2', 'a1', 'a2']);
   createMedusaTextures(scene); // Medusa und ihre Schlangen (art/medusa.js)
   createMinotaurTextures(scene); // der Minotaurus (art/minotaur.js)
+  createKerberosTextures(scene); // Kerberos (art/kerberos.js)
+  createHadesTextures(scene); // Hades, sein Thron und sein Helm (art/hades.js)
   createFoes2Textures(scene); // Steinwächter, Bronze-Kranich, Schatten-Hoplit (art/foes2.js)
   createFoes3Textures(scene); // Stiermensch, Höhlenspinne, Bronzekäfer (art/foes3.js)
   createFoes4Textures(scene); // Seele mit Fährgeld, Erinye, Flammenhund (art/foes4.js)

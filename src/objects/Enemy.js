@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Animator } from './Animator.js';
 import { particles } from '../art/effects.js';
 import { stoneKey, stoneCrumble } from '../art/stone.js';
+import { HADES_HELM } from '../art/hades.js';
 
 // Ein Gegner läuft den Weg entlang, bis er besiegt wird oder das Stadttor erreicht.
 // Er ist eine Pixel-Figur (art/units.js) mit Lebensbalken.
@@ -885,6 +886,58 @@ export class Enemy {
         ],
       });
       fadeOut(2400, 700);
+    } else if (kind === 'kerberos') {
+      // Kerberos sinkt zu Boden, seine Flammen erlöschen in Rauch, dann kippt er zur Seite
+      body.setTexture('enemy-kerberos-sleep');
+      scene.cameras.main.shake(300, 0.006);
+      for (let i = 0; i < 4; i++) {
+        scene.time.delayedCall(i * 250, () =>
+          particles(scene, this.x + (Math.random() - 0.5) * 50, this.y - 16, {
+            texture: 'fx-smoke', count: 6, speed: [10, 40], angle: [240, 300], life: 900,
+            tint: [0x5a4a40, 0x2a2420], scale: [1, 2.2], alpha: [0.7, 0], depth: 11,
+          })
+        );
+      }
+      scene.tweens.add({
+        targets: body,
+        angle: back * 12,
+        y: body.y + 6,
+        delay: 700,
+        duration: 400,
+        ease: 'Quad.easeIn',
+        onComplete: () => {
+          scene.cameras.main.shake(300, 0.008);
+          dust(this.x, this.y + 4, 16);
+        },
+      });
+      fadeOut(2400, 700);
+    } else if (kind === 'hades') {
+      // Hades zerfällt zu schwarzem Rauch, sein Helm fällt klirrend zu Boden
+      body.setAlpha(1);
+      scene.cameras.main.shake(500, 0.008);
+      for (let i = 0; i < 7; i++) {
+        scene.time.delayedCall(i * 200, () =>
+          particles(scene, this.x + (Math.random() - 0.5) * 30, body.y - 30 + Math.random() * 50, {
+            texture: 'fx-smoke', count: 8, speed: [15, 50], angle: [240, 300], life: 1100,
+            tint: [0x2a1a3a, 0x060408], scale: [1.2, 2.6], alpha: [0.8, 0], depth: 12,
+          })
+        );
+      }
+      scene.tweens.add({ targets: body, alpha: 0, scaleX: 1.15, y: body.y - 12, delay: 300, duration: 1400, onComplete: () => body.destroy() });
+      const flip = body.flipX ? -1 : 1;
+      const helm = scene.add.image(body.x + HADES_HELM.dx * flip, body.y + HADES_HELM.dy, 'fx-hades-helm').setDepth(12);
+      scene.tweens.add({
+        targets: helm,
+        y: this.y + 12,
+        angle: flip * 100,
+        delay: 500,
+        duration: 600,
+        ease: 'Bounce.easeOut',
+        onComplete: () => {
+          helm.setDepth(9);
+          scene.floatText(helm.x, helm.y - 20, 'Klirr!', '#c8c8d4');
+        },
+      });
     } else if (kind === 'golem') {
       // Der Steinwächter zerfällt in Brocken, das grüne Leuchten erlischt
       stoneCrumble(scene, this.x, this.y - 26, 10);

@@ -587,17 +587,19 @@ export class Hero {
     this.draw();
   }
 
-  poison(ms, dps) {
+  // fire: brennt (Feuer von Kerberos) statt vergiftet: gleich viel Schaden, nur orange statt grün
+  poison(ms, dps, fire = false) {
     if (this.dead || this.stoneTimer > 0) return;
     this.poisonTimer = Math.max(this.poisonTimer, ms);
     this.poisonDps = dps;
+    this.poisonFire = fire;
     this.refreshTint();
   }
 
   refreshTint() {
     if (this.dead || this.stoneTimer > 0) return;
     if (this.shieldTimer > 0) this.body.setTint(0x9fd0ff);
-    else if (this.poisonTimer > 0) this.body.setTint(0xa8f090);
+    else if (this.poisonTimer > 0) this.body.setTint(this.poisonFire ? 0xffa070 : 0xa8f090);
     else this.body.clearTint();
   }
 

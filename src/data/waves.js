@@ -148,7 +148,7 @@ export const WAVES_MAP3 = [
 // Die Wellen der Karte 4 (Unterwelt), 12 Wellen. Gegner kommen abwechselnd aus den drei Höhlen;
 // path: 0 (oben), 1 (Mitte) oder 2 (unten) schickt eine ganze Gruppe durch dieselbe Höhle.
 // Neue Gegner: Seelen der Toten (Welle 1), Höllenhunde im Rudel (Welle 2), Erinyen (Welle 3).
-// Später kommen noch: in Welle 11 Kerberos und in Welle 12 Hades selbst.
+// Bosse: Kerberos in Welle 11 (Vorbote in Welle 6) und Hades selbst in Welle 12 (sitzt von Anfang an auf seinem Thron).
 export const WAVES_MAP4 = [
   // 1: Aufwärmen, die ersten Seelen gehen durch die Hopliten hindurch
   [
@@ -183,8 +183,9 @@ export const WAVES_MAP4 = [
     { type: 'crane', count: 10, gap: 240 },
     { type: 'hound', count: 6, gap: 240, path: 0 },
   ],
-  // 6
+  // 6: aus der mittleren Höhle bellt es dreimal (Vorbote von Kerberos)
   [
+    { event: 'kerberosOmen', count: 1, gap: 2500 },
     { type: 'golem', count: 3, gap: 1800 },
     { type: 'erinys', count: 5, gap: 1000 },
     { type: 'hound', count: 6, gap: 240, path: 2 },
@@ -223,25 +224,28 @@ export const WAVES_MAP4 = [
     { type: 'soul', count: 12, gap: 450 },
     { type: 'hound', count: 7, gap: 220, path: 1 },
   ],
-  // 11: (vorläufig) hier kommt später Kerberos
+  // 11: Kerberos kommt aus der mittleren Höhle (er ruft selbst noch Höllenhunde aus allen Höhlen)
   [
-    { type: 'centaur', count: 6, gap: 900 },
-    { type: 'golem', count: 5, gap: 1300 },
-    { type: 'hound', count: 8, gap: 200, path: 0 },
-    { type: 'hound', count: 8, gap: 200, path: 2 },
-    { type: 'soul', count: 14, gap: 400 },
-    { type: 'erinys', count: 6, gap: 800 },
+    { type: 'centaur', count: 5, gap: 900 },
+    { type: 'hound', count: 7, gap: 200, path: 0 },
+    { type: 'soul', count: 8, gap: 450 },
+    { type: 'kerberos', count: 1, gap: 3500, path: 1 },
+    { type: 'golem', count: 3, gap: 1500 },
+    { type: 'erinys', count: 5, gap: 800 },
+    { type: 'hound', count: 7, gap: 200, path: 2 },
   ],
-  // 12: (vorläufig) hier kommt später Hades
+  // 12: Hades steht von seinem Thron auf und kommt selbst aus der mittleren Höhle (die zuletzt
+  // besiegten Gegner lässt er als Schatten wieder aufstehen)
   [
-    { type: 'bullman', count: 6, gap: 1000 },
-    { type: 'erinys', count: 8, gap: 700 },
-    { type: 'golem', count: 6, gap: 1200 },
-    { type: 'soul', count: 16, gap: 400 },
-    { type: 'hound', count: 8, gap: 200, path: 0 },
-    { type: 'hound', count: 8, gap: 200, path: 1 },
-    { type: 'hound', count: 8, gap: 200, path: 2 },
-    { type: 'hoplite', count: 8, gap: 700 },
+    { type: 'bullman', count: 5, gap: 1000 },
+    { type: 'erinys', count: 6, gap: 700 },
+    { type: 'soul', count: 10, gap: 400 },
+    { type: 'hound', count: 6, gap: 200, path: 0 },
+    { event: 'hadesRise', count: 1, gap: 3500 },
+    { type: 'hades', count: 1, gap: 3000, path: 1 },
+    { type: 'golem', count: 4, gap: 1300 },
+    { type: 'hound', count: 6, gap: 200, path: 2 },
+    { type: 'hoplite', count: 6, gap: 700 },
   ],
 ];
 

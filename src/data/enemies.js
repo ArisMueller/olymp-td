@@ -339,6 +339,69 @@ export const ENEMIES = {
     intro: 'BOSS: Der Minotaurus! Weiche dem roten Pfeil aus und schlag zu, wenn er erschöpft ist',
   },
 
+  // Kerberos, der dreiköpfige Wächter der Unterwelt (Karte 4, Welle 11). Seine Fähigkeiten stehen in objects/Kerberos.js.
+  kerberos: {
+    sprite: 'kerberos', // Bild in art/kerberos.js
+    kind: 'kerberos', // eigenes Verhalten (objects/Kerberos.js)
+    name: 'Kerberos',
+    health: 2700,
+    speed: 27,
+    reward: 300,
+    damage: 26,
+    attackDelay: 1300,
+    size: 64,
+    color: 0x262020,
+    armor: 0.3,
+    magicResist: 0.25,
+    livesCost: 10,
+    boss: true,
+    // Drei Köpfe: zuerst nach first ms, dann alle every ms greift der nächste Kopf an (Biss, Feuer, Heulen),
+    // sobald jemand näher als range ist
+    heads: { first: 2500, every: 2600, range: 110 },
+    bite: { hit: 2.2 }, // Biss: so viel mal sein Schaden
+    // Feuerkegel: range weit, angle Grad offen; hit-mal Schaden sofort, dann brennen sie burn ms lang (dps-mal Schaden pro Sekunde)
+    fire: { range: 130, angle: 70, hit: 0.6, burn: 3000, dps: 0.3 },
+    howl: { radius: 120, flee: 1500 }, // Heulen: Hopliten so nah fliehen flee ms
+    // Rudel rufen: alle every ms rennt aus jeder Höhle count-mal type heraus
+    call: { first: 7000, every: 12000, type: 'hound', count: 1 },
+    // Riesensprung, wenn ihn jemand aufhält: duckt sich warn ms, springt distance Bildpunkte (speed, height hoch);
+    // wer bei der Landung näher als radius ist, bekommt hit-mal Schaden und liegt knock ms am Boden
+    jump: { first: 4000, every: 9000, warn: 900, distance: 150, speed: 300, height: 40, radius: 60, hit: 1, knock: 2000 },
+    // Leier des Orpheus: steht der Held mit der Leier näher als radius, schläft er alle every ms time ms lang
+    // und nimmt dann taken-mal so viel Schaden
+    sleep: { first: 3000, every: 15000, time: 3000, taken: 2, radius: 170 },
+    intro: 'BOSS: Kerberos, der dreiköpfige Wächter! Mit der Leier des Orpheus schläft er ein',
+  },
+
+  // Hades, Herr der Unterwelt: der Endboss (Karte 4, Welle 12). Seine Fähigkeiten stehen in objects/Hades.js.
+  hades: {
+    sprite: 'hades', // Bild in art/hades.js
+    kind: 'hades', // eigenes Verhalten (objects/Hades.js)
+    name: 'Hades',
+    health: 3000,
+    speed: 24,
+    reward: 250,
+    damage: 32,
+    attackDelay: 1400,
+    size: 46,
+    color: 0x26222e,
+    armor: 0.35,
+    magicResist: 0.35,
+    livesCost: 20, // kommt er durchs Tor, ist alles verloren
+    boss: true,
+    // Helm der Unsichtbarkeit: zuerst nach first ms, dann alle every ms für time ms unsichtbar (die Türme treffen ihn nicht)
+    helm: { first: 5000, every: 15000, time: 4000 },
+    // Totenheer: alle every ms stehen die count zuletzt besiegten Gegner als Schatten auf (mit health-mal so viel Leben)
+    army: { first: 8000, every: 14000, count: 5, health: 0.6 },
+    // Schwarze Flammen ab halbem Leben: schneller, Helm und Totenheer öfter (Faktor für die Wartezeit)
+    rage: { at: 0.5, speed: 1.3, often: 0.6 },
+    // Licht der Oberwelt: zwischen x from und x to (Tor) nimmt er bis zu (1 + taken)-mal so viel Schaden
+    light: { from: 700, to: 1212, taken: 1.2 },
+    // Vom Thron aus (Wellen from bis 11): alle every ms lähmt er einen Turm daze ms lang
+    throne: { from: 6, first: 12000, every: 25000, daze: 2500 },
+    intro: 'ENDBOSS: Hades, Herr der Unterwelt! Er wird unsichtbar und ruft die Toten zurück',
+  },
+
   snake: {
     sprite: 'snake', // Bild in art/medusa.js
     name: 'Schlange',

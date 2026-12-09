@@ -18,6 +18,9 @@ import { Shop } from '../ui/Shop.js';
 import { Enemy } from '../objects/Enemy.js';
 import { Medusa } from '../objects/Medusa.js';
 import { Minotaur } from '../objects/Minotaur.js';
+import { Kerberos } from '../objects/Kerberos.js';
+import { Hades } from '../objects/Hades.js';
+import { HADES_TIP } from '../art/hades.js';
 import { Tower } from '../objects/Tower.js';
 import { Barracks, nearestPointOnPath } from '../objects/Barracks.js';
 import { Projectile } from '../objects/Projectile.js';
@@ -122,6 +125,8 @@ export class GameScene extends Phaser.Scene {
     this.fireZones = []; // Griechisches Feuer am Boden
     this.caltropZones = []; // Fussangeln am Boden
     this.seenTypes = new Set(); // welche Gegnerarten schon aufgetaucht sind (für die Hinweise)
+    this.fallen = []; // die zuletzt besiegten Gegner (Hades lässt sie als Schatten wieder aufstehen)
+    this.endingHold = 0; // nach dem Sieg über Hades: so lange noch das Ende ansehen, bevor das Siegbild kommt
 
     this.input.mouse.disableContextMenu(); // Rechtsklick ist für den Helden, nicht fürs Browsermenü
 
@@ -228,6 +233,7 @@ export class GameScene extends Phaser.Scene {
     createEffectTextures(this);
     createItemTextures(this);
     MAPS[this.mapId].background(this, this.map);
+    if (this.map.hadesThrone) this.createHadesThrone();
   }
 
   showRange(x, y, radius) {
@@ -826,9 +832,9 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ONE', () => this.usePotion(0));
     this.input.keyboard.on('keydown-TWO', () => this.usePotion(1));
 
-    // Fächer für Belohnungen von Bossen (Medusenhaupt Taste R, Horn des Minotaurus Taste T),
+    // Fächer für Belohnungen von Bossen (Medusenhaupt Taste R, Horn des Minotaurus Taste T, Halsband des Kerberos Taste Z),
     // erscheinen erst, wenn man sie hat
-    const useTrophy = { medusaHead: () => this.useMedusaHead(), minotaurHorn: () => this.useMinotaurHorn() };
+    const useTrophy = { medusaHead: () => this.useMedusaHead(), minotaurHorn: () => this.useMinotaurHorn(), kerberosCollar: () => this.useKerberosCollar() };
     this.trophySlots = {};
     for (const id of TROPHY_ORDER) {
       const slot = makeSlot(500, useTrophy[id]);
@@ -881,7 +887,7 @@ export class GameScene extends Phaser.Scene {
       ts.rect.setX(x);
       ts.icon.setX(x);
       ts.key.setX(x - 15);
-      const used = id === 'medusaHead' ? hero.headUsed : hero.hornUsed;
+      const used = { medusaHead: hero.headUsed, minotaurHorn: hero.hornUsed, kerberosCollar: hero.collarUsed }[id];
       ts.icon.setTexture(trophyIconKey(id)).setAlpha(used ? 0.35 : 1);
       ts.rect.setStrokeStyle(2, used ? 0x4a3a2c : TROPHIES[id].ring);
     }
@@ -1604,6 +1610,7 @@ export class GameScene extends Phaser.Scene {
     const wave = this.waves[this.waveIndex];
     this.hero.headUsed = false; // Medusenhaupt: einmal pro Welle
     this.hero.hornUsed = false; // Horn des Minotaurus: einmal pro Welle
+    this.hero.collarUsed = false; // Halsband des Kerberos: einmal pro Welle
     for (const group of wave) {
       // Besondere Ereignisse (z. B. Medusa schaut als Vorbote vorbei) statt Gegnern
       if (group.event) {
@@ -1634,7 +1641,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const stats = this.scaledStats(next.type);
-    const Kind = stats.kind === 'medusa' ? Medusa : stats.kind === 'minotaur' ? Minotaur : Enemy;
+    const Kind = { medusa: Medusa, minotaur: Minotaur, kerberos: Kerberos, hades: Hades }[stats.kind] || Enemy;
     // welcher Weg: in der Welle festgelegt, sonst abwechselnd
     const path = this.paths[next.path ?? this.spawnSide++ % this.paths.length];
     this.enemies.push(new Kind(this, stats, path, this.healthFactorNow()));
@@ -1736,6 +1743,198 @@ export class GameScene extends Phaser.Scene {
       },
       onComplete: () => this.tweens.add({ targets: shadow, alpha: 0, duration: 400, onComplete: () => shadow.destroy() }),
     });
+  }
+
+  // ---------- Hades ----------
+
+  // Der Thron am Styx: Hades sitzt von Anfang an darauf und schaut zu (Entscheid HA1)
+  createHadesThrone() {
+    const t = this.map.hadesThrone;
+    const depth = 5 + t.y / 1000;
+    // schwacher blauer Schein, damit der dunkle Thron sich vom Boden abhebt
+    const glow = this.add.image(t.x, t.y - 40, 'm4-glow').setTint(0x4a7aff).setBlendMode(Phaser.BlendModes.ADD);
+    glow.setDisplaySize(170, 160).setAlpha(0.35).setDepth(depth - 0.01);
+    this.tweens.add({ targets: glow, alpha: 0.2, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const throne = this.add.image(t.x, t.y, 'hades-throne').setOrigin(0.5, 1).setDepth(depth);
+    const hades = this.add.image(t.x + 4, t.y + 8, 'enemy-hades-sit').setOrigin(0.5, 1).setDepth(depth + 0.001);
+    // er atmet ruhig
+    this.tweens.add({ targets: hades, scaleY: 1.012, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // blaue Flammen auf den beiden Pfosten flackern
+    for (const dx of [-25, 27]) {
+      this.add
+        .particles(t.x + dx, t.y - 82, 'fx-spark', {
+          speedY: { min: -40, max: -15 },
+          speedX: { min: -6, max: 6 },
+          lifespan: 500,
+          scale: { start: 1, end: 0.1 },
+          tint: [0x5a9aff, 0xbae4ff, 0x2a5aff],
+          frequency: 90,
+          blendMode: 'ADD',
+        })
+        .setDepth(depth + 0.002);
+    }
+    this.throne = { x: t.x, y: t.y, throne, hades, timer: ENEMIES.hades.throne.first, gone: false };
+  }
+
+  // Ab Welle 6 greift Hades von seinem Thron aus ein: ab und zu lähmt er einen Turm
+  updateThrone(delta) {
+    const t = this.throne;
+    if (!t || t.gone || this.phase !== 'wave') return;
+    const def = ENEMIES.hades.throne;
+    if (this.waveIndex < def.from || this.waveIndex >= this.waves.length) return;
+    t.timer -= delta;
+    if (t.timer > 0) return;
+    t.timer = def.every;
+    this.throneStrike();
+  }
+
+  // Wo die Zinken seines Zweizacks sind, während er sitzt
+  throneTip() {
+    const h = this.throne.hades;
+    const tip = HADES_TIP.sit;
+    return { x: h.x + tip.dx, y: h.y - h.displayHeight / 2 + tip.dy };
+  }
+
+  throneStrike() {
+    const ready = this.towers.filter((tw) => typeof tw.daze === 'function' && !(tw.dazeTimer > 0) && !(tw.stoneTimer > 0));
+    if (!ready.length) return;
+    const tower = ready[Math.floor(Math.random() * ready.length)];
+    const from = this.throneTip();
+    if (import.meta.env.DEV) console.log('[hades] Thron: lähmt einen Turm');
+    // die Zinken leuchten auf, dann zuckt ein dunkler Blitz zum Turm
+    const glow = this.add.circle(from.x, from.y, 4, 0xbae4ff, 0.9).setDepth(30).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: glow, radius: 12, alpha: 0, duration: 600, onComplete: () => glow.destroy() });
+    this.time.delayedCall(350, () => {
+      if (!this.towers.includes(tower)) return;
+      const to = { x: tower.x, y: tower.y - 40 };
+      const g = this.add.graphics().setDepth(30);
+      const pts = [from];
+      for (let i = 1; i < 7; i++) {
+        const k = i / 7;
+        pts.push({ x: from.x + (to.x - from.x) * k + (Math.random() - 0.5) * 18, y: from.y + (to.y - from.y) * k + (Math.random() - 0.5) * 18 });
+      }
+      pts.push(to);
+      g.lineStyle(7, 0x4a2a8a, 0.8).strokePoints(pts);
+      g.lineStyle(2, 0xd8c8ff, 1).strokePoints(pts);
+      this.tweens.add({ targets: g, alpha: 0, duration: 450, onComplete: () => g.destroy() });
+      particles(this, to.x, to.y, {
+        texture: 'fx-spark', count: 10, speed: [30, 90], life: 450, tint: [0xd8c8ff, 0x6a4aaa], scale: [1.2, 0.2],
+      });
+      tower.daze(ENEMIES.hades.throne.daze);
+      this.floatText(tower.x, tower.y - 84, 'Von Hades gelähmt!', '#c8a8ff');
+      if (!this.throneTipShown) {
+        this.throneTipShown = true;
+        this.announce('Hades greift von seinem Thron am Styx aus ein: er lähmt einen Turm!');
+      }
+    });
+  }
+
+  // Welle 12: Hades steht von seinem Thron auf und verschwindet in Rauch (er kommt gleich aus der mittleren Höhle)
+  hadesRise() {
+    const t = this.throne;
+    if (import.meta.env.DEV) console.log('[hades] steht auf');
+    this.announce('Hades erhebt sich von seinem Thron! Jetzt kämpft er selbst', true);
+    this.cameras.main.shake(800, 0.006);
+    if (!t || t.gone) return;
+    t.gone = true;
+    this.tweens.killTweensOf(t.hades);
+    t.hades.setTexture('enemy-hades-cast').setScale(1).setPosition(t.x + 4, t.y + 2);
+    this.time.delayedCall(900, () => {
+      particles(this, t.x, t.y - 50, {
+        texture: 'fx-smoke', count: 18, speed: [20, 70], life: 900, tint: [0x3a2a50, 0x0a0610], scale: [1.2, 2.6], alpha: [0.8, 0], depth: 31,
+      });
+      this.tweens.add({ targets: t.hades, alpha: 0, duration: 500, onComplete: () => t.hades.destroy() });
+    });
+  }
+
+  // Totenheer: ein gefallener Gegner steht als Schatten wieder auf (violett, schwächer, bringt kein Gold)
+  raiseShadow(f, health, from) {
+    const stats = { ...this.scaledStats(f.type), reward: 0, risen: true, intro: null };
+    const e = new Enemy(this, stats, f.path, this.healthFactorNow() * health);
+    e.x = f.x;
+    e.y = f.y;
+    e.lastX = f.x;
+    e.nextPoint = f.nextPoint;
+    e.traveled = f.traveled;
+    e.baseTint = 0x9a7ad0;
+    e.tintState = null;
+    e.draw();
+    // steigt aus dem Boden
+    e.body.setScale(1, 0.2);
+    this.tweens.add({ targets: e.body, scaleY: 1, duration: 450, ease: 'Back.easeOut' });
+    particles(this, f.x, f.y, {
+      texture: 'fx-smoke', count: 8, speed: [20, 50], angle: [200, 340], life: 600, tint: [0x6a4aaa, 0x2a1a3a], scale: [1, 1.8], alpha: [0.7, 0], depth: 11,
+    });
+    // ein dünner violetter Strahl vom Zweizack zum Auferstandenen
+    const g = this.add.graphics().setDepth(29);
+    g.lineStyle(2, 0xb89aff, 0.8).lineBetween(from.x, from.y, f.x, f.y - 14);
+    this.tweens.add({ targets: g, alpha: 0, duration: 400, onComplete: () => g.destroy() });
+    this.enemies.push(e);
+  }
+
+  // Hades ist besiegt: die Höhlen stürzen ein, alle übrigen Gegner zerfallen, warmes Licht flutet die Unterwelt
+  underworldEnding() {
+    this.endingHold = 6000;
+    if (import.meta.env.DEV) console.log('[hades] besiegt');
+    this.announce('Hades ist besiegt! Die Unterwelt bricht zusammen …', true);
+    this.time.delayedCall(900, () => {
+      this.cameras.main.shake(1600, 0.01);
+      for (const cy of this.map.caves || []) {
+        for (let i = 0; i < 6; i++) {
+          this.time.delayedCall(i * 180, () =>
+            particles(this, 10 + Math.random() * 50, cy - 30 + Math.random() * 20, {
+              texture: 'fx-pebble', count: 6, speed: [30, 90], angle: [60, 120], gravity: 380, life: 650,
+              tint: [0x6a6458, 0x3a3630], rotate: [0, 360], scale: [1.4, 1],
+            })
+          );
+        }
+        // Felsbrocken verschliessen die Höhle
+        const rubble = this.add.graphics().setDepth(4).setAlpha(0);
+        rubble.fillStyle(0x3a3630, 1).fillEllipse(20, cy, 92, 66);
+        rubble.fillStyle(0x4e4840, 1).fillEllipse(10, cy - 12, 40, 24).fillEllipse(36, cy + 8, 34, 22).fillEllipse(8, cy + 18, 30, 18);
+        rubble.fillStyle(0x6a6458, 1).fillEllipse(6, cy - 16, 16, 8).fillEllipse(32, cy + 4, 14, 7);
+        this.tweens.add({ targets: rubble, alpha: 1, duration: 700, delay: 300 });
+        particles(this, 30, cy, {
+          texture: 'fx-smoke', count: 14, speed: [20, 70], life: 900, tint: [0x8a8070, 0x5a5448], scale: [1.4, 2.8], alpha: [0.7, 0], depth: 6,
+        });
+      }
+    });
+    // warmes Licht aus der Oberwelt flutet alles, die übrigen Schatten zerfallen darin
+    this.time.delayedCall(2000, () => {
+      const light = this.add.rectangle(640, 360, 1280, 720, 0xffe8b0, 0).setDepth(40).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: light, fillAlpha: 0.4, duration: 2500, ease: 'Sine.easeIn' });
+      for (const e of this.enemies) {
+        if (!e.targetable) continue;
+        particles(this, e.x, e.drawY - 12, {
+          texture: 'fx-smoke', count: 5, speed: [10, 40], angle: [240, 300], life: 700, tint: [0xfff0c0, 0x8a7a60], alpha: [0.6, 0], depth: 11,
+        });
+        e.takeDamage(1e9, 'pure');
+      }
+    });
+  }
+
+  // Vorbote (Welle 6 in der Unterwelt): aus der mittleren Höhle bellt es dreimal,
+  // und im Dunkeln leuchten drei Paar Augen auf (nur zum Anschauen, er tut nichts)
+  kerberosOmen() {
+    if (import.meta.env.DEV) console.log('[kerberos] Vorbote');
+    const cy = this.map.kerberosCave || 350;
+    this.announce('Aus der mittleren Höhle bellt es dreimal … etwas Riesiges wartet dort!', true);
+    const eyes = [];
+    for (const [x, y] of [[18, cy - 13], [34, cy - 1], [20, cy + 11]]) {
+      // ein schwacher roter Schein um jedes Augenpaar, darin zwei helle Augen
+      eyes.push(this.add.ellipse(x + 4, y, 22, 12, 0xff5a10, 0).setDepth(3).setBlendMode(Phaser.BlendModes.ADD));
+      for (const dx of [0, 8]) eyes.push(this.add.ellipse(x + dx, y, 6, 4, 0xffc030, 0).setDepth(3).setBlendMode(Phaser.BlendModes.ADD));
+    }
+    eyes.forEach((e, i) => this.tweens.add({ targets: e, fillAlpha: i % 3 === 0 ? 0.22 : 1, delay: 300 + Math.floor(i / 3) * 350, duration: 250 }));
+    [0, 450, 900].forEach((ms, i) =>
+      this.time.delayedCall(300 + ms, () => {
+        this.floatText(80 + i * 16, cy - 30 - i * 6, 'WUFF!', '#ff9a40');
+        this.cameras.main.shake(180, 0.004);
+      })
+    );
+    // die Augen blinzeln einmal und verschwinden dann im Dunkeln
+    this.time.delayedCall(2200, () => this.tweens.add({ targets: eyes, scaleY: 0.1, duration: 90, yoyo: true }));
+    this.tweens.add({ targets: eyes, alpha: 0, delay: 3600, duration: 700, onComplete: () => eyes.forEach((e) => e.destroy()) });
   }
 
   // Vorbote (Welle 5 auf dem Bergpass): Medusa erscheint kurz oben, versteinert einen Turm und verschwindet
@@ -1871,6 +2070,38 @@ export class GameScene extends Phaser.Scene {
         this.hitFx(e.x, e.drawY - 12, 'blunt', 1.3);
       }
     });
+    this.updateInventory();
+  }
+
+  // Halsband des Kerberos (Taste Z): drei Hundeköpfe bellen, alle Gegner in der Nähe des Helden fliehen zurück
+  useKerberosCollar() {
+    if (this.state !== 'playing' || this.paused) return;
+    const hero = this.hero;
+    if (!hero.trophies.includes('kerberosCollar')) return;
+    const x = this.trophySlots.kerberosCollar.rect.x;
+    if (this.phase !== 'wave') return this.floatText(x, 590, 'Das Halsband wirkt nur in einer Welle', '#ff8a7a');
+    if (hero.collarUsed) return this.floatText(x, 590, 'In dieser Welle schon eingesetzt', '#ff8a7a');
+    if (hero.dead || hero.stoneTimer > 0) return;
+    const t = TROPHIES.kerberosCollar;
+    hero.collarUsed = true;
+    let hit = 0;
+    for (const e of this.enemies) {
+      if (!e.targetable || Math.hypot(e.x - hero.x, e.y - hero.y) > t.radius) continue;
+      e.fear(e.stats.boss ? t.fear / 2 : t.fear);
+      hit += 1;
+    }
+    [-22, 0, 22].forEach((dx, i) =>
+      this.time.delayedCall(i * 140, () => this.floatText(hero.x + dx, hero.y - 46 - i * 4, 'WUFF!', '#ff9a40'))
+    );
+    for (let i = 0; i < 3; i++) {
+      const ring = this.add.ellipse(hero.x, hero.y + 6, 24, 10).setStrokeStyle(3, 0xff9a40, 0.9).setDepth(8);
+      this.tweens.add({
+        targets: ring, scaleX: (t.radius * 2) / 24, scaleY: (t.radius * 0.9) / 10, alpha: 0, delay: i * 140, duration: 520,
+        ease: 'Quad.easeOut', onComplete: () => ring.destroy(),
+      });
+    }
+    this.cameras.main.shake(200, 0.004);
+    if (import.meta.env.DEV) console.log(`[kerberos] Halsband: ${hit} Gegner fliehen`);
     this.updateInventory();
   }
 
@@ -2319,6 +2550,11 @@ export class GameScene extends Phaser.Scene {
         if (dist <= XP_RADIUS) hero.gainXp(enemy.stats.reward * XP_FACTOR);
         if (dist <= 150) hero.onNearbyKill();
         if (enemy.onDefeat) enemy.onDefeat();
+        // für das Totenheer von Hades merken, wer wo gefallen ist (keine Bosse und keine schon Auferstandenen)
+        if (!enemy.stats.boss && !enemy.stats.risen && enemy.cowTimer <= 0) {
+          this.fallen.push({ type: enemy.stats.sprite, path: enemy.path, x: enemy.x, y: enemy.y, nextPoint: enemy.nextPoint, traveled: enemy.traveled });
+          if (this.fallen.length > 20) this.fallen.shift();
+        }
         enemy.destroy();
         return false;
       }
@@ -2330,6 +2566,9 @@ export class GameScene extends Phaser.Scene {
       }
       return true;
     });
+
+    this.updateThrone(delta);
+    if (this.endingHold > 0) this.endingHold -= delta;
 
     this.updateHud();
     this.updateHeroPanel();
@@ -2343,6 +2582,7 @@ export class GameScene extends Phaser.Scene {
       this.endGame(false);
       return;
     }
+    if (this.endingHold > 0) return; // das Ende von Hades noch ansehen
     if (this.phase === 'wave' && this.spawnQueue.length === 0 && this.enemies.length === 0) {
       this.endWave();
     }

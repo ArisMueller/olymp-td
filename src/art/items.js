@@ -502,11 +502,26 @@ function drawMinotaurHorn(p) {
   p.rect(3, 11, 5, 2, '#e9c25a'); // goldenes Band
   p.px(4, 11, '#fff4b0');
 }
+// Halsband des Kerberos (Belohnung für den Sieg über Kerberos): schwarzes Lederband mit Stacheln und goldener Marke
+function drawKerberosCollar(p) {
+  p.ellipse(8, 8, 8, 8, 'rgba(255,122,32,0.22)');
+  // Ring aus Leder
+  for (let a = 0; a < 360; a += 6) {
+    const r = (a * Math.PI) / 180;
+    p.rect(Math.round(8 + Math.cos(r) * 5.5) - 1, Math.round(8 + Math.sin(r) * 4.5) - 1, 2, 2, a > 180 && a < 360 ? '#4a3424' : '#2a1e18');
+  }
+  // silberne Stacheln oben
+  for (const [x, y] of [[1, 5], [4, 2], [8, 1], [12, 2], [15, 5]]) p.px(x, y, '#e0e0e8');
+  p.ellipse(8, 13, 2.5, 2.5, '#e9c25a'); // Marke
+  p.px(7, 12, '#fff4b0');
+  p.px(8, 14, '#b88a2a');
+}
 export const trophyIconKey = (id) => `trophy-${id}`;
 
 export function createItemTextures(scene) {
   makeTexture(scene, trophyIconKey('medusaHead'), 16, 16, drawMedusaHead, { px: 2, outline: OUTLINE });
   makeTexture(scene, trophyIconKey('minotaurHorn'), 16, 16, drawMinotaurHorn, { px: 2, outline: OUTLINE });
+  makeTexture(scene, trophyIconKey('kerberosCollar'), 16, 16, drawKerberosCollar, { px: 2, outline: OUTLINE });
   // eine einzelne Fussangel am Boden
   makeTexture(scene, 'fx-caltrop', 7, 6, (p) => {
     p.line(0, 4, 6, 2, '#7a8494');
