@@ -149,6 +149,25 @@ export function markFoeSeen(type) {
   if (!g.foes.includes(type)) saveGuide({ ...g, foes: [...g.foes, type] });
 }
 
+// Begrüssung beim allerersten Öffnen (Wahl «Übergabe: E1»): kommt nur einmal
+const GREET_KEY = 'olymp-td-greeted';
+
+export function greeted() {
+  try {
+    return !!localStorage.getItem(GREET_KEY);
+  } catch {
+    return true; // ohne Speicher lieber nicht jedes Mal begrüssen
+  }
+}
+
+export function markGreeted() {
+  try {
+    localStorage.setItem(GREET_KEY, String(Date.now()));
+  } catch {
+    // nicht schlimm
+  }
+}
+
 export function clearSave() {
   try {
     localStorage.removeItem(KEY);

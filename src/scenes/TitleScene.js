@@ -5,7 +5,8 @@ import { createTitleTextures, RIFT, HOUSES, hillTop } from '../art/titleArt.js';
 import { Animator } from '../objects/Animator.js';
 import { goldTitle, goldButton, BUTTON_FONT } from '../ui/gameStyle.js';
 import { DIFFICULTIES, DIFFICULTY_ORDER, loadDifficulty, saveDifficulty } from '../data/difficulty.js';
-import { loadGame, loadFinished, tutorialDone, resetTutorial } from '../data/save.js';
+import { loadGame, loadFinished, tutorialDone, resetTutorial, greeted } from '../data/save.js';
+import { Greeting } from '../ui/Greeting.js';
 import { HEROES } from '../data/heroes.js';
 import { WAVES_MAP1, WAVES_MAP2, WAVES_MAP3, WAVES_MAP4 } from '../data/waves.js';
 import { campaignEntry } from '../data/campaign.js';
@@ -89,9 +90,13 @@ export class TitleScene extends Phaser.Scene {
       this.createHorde();
       this.createHeroes();
     }
+    // ?kartenbild (nur Testserver): Titelbild ohne Knöpfe, Titel in der Mitte, als Bild für die Druckkarte
+    this.cardShot = import.meta.env.DEV && params.has('kartenbild');
     this.createTitle();
     // Zahnrad oben rechts: Einstellungen (Wahl «Extras: S1»)
-    this.settings = new Settings(this, { x: 1244, y: 34, r: 20, depth: 20 });
+    if (!this.cardShot) this.settings = new Settings(this, { x: 1244, y: 34, r: 20, depth: 20 });
+    // Beim allerersten Öffnen: Geburtstagsgruss auf einer Schriftrolle (Wahl «Übergabe: E1»), Test: ?gruss
+    if (!this.cardShot && (!greeted() || (import.meta.env.DEV && params.has('gruss')))) this.greeting = new Greeting(this);
     // Geräusche (Wahl «Extras: D4»): vorher Grollen und Knistern, danach Meer und Möwen
     playAmbient(this.peace ? 'titlePeace' : 'title');
     this.events.once('shutdown', () => stopAmbient());
@@ -289,7 +294,7 @@ export class TitleScene extends Phaser.Scene {
   // Titel im Spiel-Stil und der goldene Knopf «Spielen» (auch mit Enter oder Leertaste)
   createTitle() {
     // Mit Lorbeerkranz etwas kleiner und weiter rechts, damit links Platz für den Zweig ist
-    const tx = this.peace ? 452 : 430;
+    const tx = this.cardShot ? 640 : this.peace ? 452 : 430;
     const logo = goldTitle(this, tx, 88, TITLE, this.peace ? { size: 60 } : {});
     if (this.peace) this.addLaurel(logo);
     this.tweens.add({ targets: logo, scale: 1.025, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -309,6 +314,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11);
 
+    if (this.cardShot) return; // Bild für die Druckkarte: ohne Knöpfe
     const start = () => this.scene.start('HeroSelectScene');
     const save = loadGame();
     // Gibt es einen Spielstand, kommt «Weiterspielen» dazu (Enter/Leertaste spielen dann weiter).
@@ -348,7 +354,7 @@ export class TitleScene extends Phaser.Scene {
     // Enter/Leertaste: los (nicht, solange die Einstellungen offen sind)
     let gone = false;
     const key = () => {
-      if (gone || (this.settings && this.settings.isOpen)) return;
+      if (gone || (this.settings && this.settings.isOpen) || (this.greeting && this.greeting.isOpen)) return;
       gone = true;
       go();
     };

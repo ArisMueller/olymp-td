@@ -9,3 +9,7 @@ node_modules/
 
 # Fertig gebautes Spiel (wird automatisch erzeugt)
 dist/
+
+# Zwischendateien der Druckkarte
+druckkarte/_druck.html
+druckkarte/.edge-profil/

@@ -321,5 +321,10 @@ export function createEndingTextures(scene) {
   });
   makeTexture(scene, 'fest-musician', 16, 26, drawMusician, FINE);
   makeTexture(scene, 'fest-lantern', 5, 7, drawLantern, FINE);
+  createLaurelTexture(scene);
+}
+
+// Nur der Lorbeerzweig (auch für die Begrüssung auf dem Titelbild)
+export function createLaurelTexture(scene) {
   makeTexture(scene, 'fest-laurel', 24, 40, drawLaurel, FINE);
 }
